@@ -15,7 +15,7 @@ export 'enums.dart';
 part 'app_database.g.dart';
 
 /// Current schema (see the migrations; `drift_schemas/` has v8 onwards).
-const appSchemaVersion = 40;
+const appSchemaVersion = 41;
 
 /// JSON array of strings stored in a TEXT column (`tasks.dependsOn`,
 /// `agent_settings.mcpServers`).
@@ -1212,6 +1212,112 @@ class ApproachCritiques extends Table {
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+/// One run of the bug finder (SPEC-117 P1, schema v41): what it scanned and
+/// how it ended. The keys are those of the enums of `bug_contract.dart`.
+@TableIndex(name: 'bug_scans_workspace', columns: {#workspaceId, #startedAt})
+@DataClassName('BugScanRow')
+class BugScans extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get workspaceId =>
+      integer().references(Workspaces, #id, onDelete: KeyAction.cascade)();
+
+  /// `BugScopeKind.key` and its value (folder, ref or `SPEC-NNN`).
+  TextColumn get scopeKind => text()();
+  TextColumn get scopeValue => text().nullable()();
+
+  /// JSON list of `BugFocus.key`.
+  TextColumn get focuses => text()();
+
+  /// `BugScanDepth.key`.
+  TextColumn get depth => text()();
+  BoolColumn get prove => boolean().withDefault(const Constant(true))();
+  IntColumn get tokenCap => integer()();
+  BoolColumn get scheduled => boolean().withDefault(const Constant(false))();
+
+  /// `BugScanState.key`.
+  TextColumn get state => text()();
+  TextColumn get provider => text().nullable()();
+  TextColumn get model => text().nullable()();
+  IntColumn get tokens => integer().withDefault(const Constant(0))();
+
+  /// The commit the scan read (links of the issues, R14).
+  TextColumn get headSha => text().nullable()();
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get finishedAt => dateTime().nullable()();
+  IntColumn get findings => integer().withDefault(const Constant(0))();
+  IntColumn get refuted => integer().withDefault(const Constant(0))();
+  TextColumn get error => text().nullable()();
+}
+
+/// One finding of a scan (SPEC-117 R10, schema v41).
+@TableIndex(name: 'bug_findings_scan', columns: {#scanId})
+@TableIndex(
+  name: 'bug_findings_fingerprint',
+  columns: {#workspaceId, #fingerprint},
+)
+@DataClassName('BugFindingRow')
+class BugFindings extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get scanId =>
+      integer().references(BugScans, #id, onDelete: KeyAction.cascade)();
+
+  /// Copied from the scan: R13 and R16 look findings up by workspace.
+  IntColumn get workspaceId =>
+      integer().references(Workspaces, #id, onDelete: KeyAction.cascade)();
+  TextColumn get fingerprint => text()();
+  TextColumn get title => text()();
+
+  /// `BugFocus.key`.
+  TextColumn get focus => text()();
+  TextColumn get file => text()();
+  TextColumn get symbol => text().nullable()();
+  IntColumn get startLine => integer()();
+  IntColumn get endLine => integer()();
+  TextColumn get snippet => text()();
+  IntColumn get snippetStart => integer()();
+  TextColumn get whatHappens => text()();
+
+  /// JSON list of strings.
+  TextColumn get howToReproduce => text()();
+
+  /// `BugSeverity.key` / `BugConfidence.key`.
+  TextColumn get severity => text()();
+  TextColumn get confidence => text()();
+  TextColumn get suggestedFix => text().nullable()();
+  TextColumn get verification => text().nullable()();
+
+  /// JSON of `BugProof`.
+  TextColumn get proof => text().nullable()();
+
+  /// `BugFindingState.key`.
+  TextColumn get state => text()();
+  IntColumn get issue => integer().nullable()();
+  TextColumn get sessionId => text().nullable()();
+
+  /// `BugDismissReason.key`.
+  TextColumn get dismissReason => text().nullable()();
+  DateTimeColumn get foundAt => dateTime()();
+}
+
+/// The suspicions of a scan that did not become findings (SPEC-117 R6, R8):
+/// knocked down by the refuting pass ([refutedBecause], "Ver por quê") or
+/// left unverified when the scan stopped.
+@TableIndex(name: 'bug_suspicions_scan', columns: {#scanId})
+@DataClassName('BugSuspicionRow')
+class BugSuspicions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get scanId =>
+      integer().references(BugScans, #id, onDelete: KeyAction.cascade)();
+  TextColumn get title => text()();
+
+  /// `BugFocus.key`.
+  TextColumn get focus => text()();
+  TextColumn get file => text()();
+  IntColumn get line => integer()();
+  TextColumn get refutedBecause => text().nullable()();
+  BoolColumn get verified => boolean().withDefault(const Constant(false))();
+}
+
 /// Key/value preferences (see `AppSettingKeys`).
 class AppSettings extends Table {
   TextColumn get key => text()();
@@ -1256,6 +1362,9 @@ class AppSettings extends Table {
     DebtLinks,
     InstructionInterviews,
     ApproachCritiques,
+    BugScans,
+    BugFindings,
+    BugSuspicions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -1693,6 +1802,22 @@ class AppDatabase extends _$AppDatabase {
           // v37: links of the debts and decisions (SPEC-112 R4). Nothing
           // is imported: the files are the source.
           // v39: the interview of the instructions (SPEC-113 R18).
+          // v41: the bug finder (SPEC-117 P1).
+          from40To41: (m, v) async {
+            if (!await _hasTable('bug_scans')) {
+              await m.createTable(v.bugScans);
+              await m.createIndex(v.bugScansWorkspace);
+            }
+            if (!await _hasTable('bug_findings')) {
+              await m.createTable(v.bugFindings);
+              await m.createIndex(v.bugFindingsScan);
+              await m.createIndex(v.bugFindingsFingerprint);
+            }
+            if (!await _hasTable('bug_suspicions')) {
+              await m.createTable(v.bugSuspicions);
+              await m.createIndex(v.bugSuspicionsScan);
+            }
+          },
           // v40: the approach critiques of the gates (SPEC-115 R5).
           from39To40: (m, v) async {
             if (await _hasTable('approach_critiques')) return;

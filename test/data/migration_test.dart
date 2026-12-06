@@ -38,6 +38,11 @@ const v2Sessions =
 /// Drops what came after [version] from a database created with the
 /// current schema and stamps [version] (the next open migrates it again).
 Future<void> downgrade(AppDatabase db, int version) async {
+  if (version < 41) {
+    for (final t in ['bug_suspicions', 'bug_findings', 'bug_scans']) {
+      await db.customStatement('DROP TABLE IF EXISTS $t');
+    }
+  }
   if (version < 40) {
     await db.customStatement('DROP TABLE IF EXISTS approach_critiques');
   }
