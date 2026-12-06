@@ -442,6 +442,33 @@ void main() {
     },
   );
 
+  test('E2E da T6: com "Provar com teste" a barra reserva um quarto para '
+      'a prova (não fica em 97% enquanto os testes rodam)', () {
+    const scope = BugScope.repository();
+    final proving = bugStageShares(
+      const BugScanRequest(scope: scope, focuses: two),
+    );
+    expect(proving.proveStart, .75);
+    expect(proving.verifyStart + proving.verify, closeTo(.75, 1e-9));
+    expect(.05 + proving.hunt, closeTo(proving.verifyStart, 1e-9));
+    final noProof = bugStageShares(
+      const BugScanRequest(scope: scope, focuses: two, prove: false),
+    );
+    expect(noProof.hunt, closeTo(.6, 1e-9));
+    expect(noProof.verifyStart, closeTo(.65, 1e-9));
+    expect(noProof.proveStart, .95);
+    final scheduled = bugStageShares(
+      const BugScanRequest(
+        scope: scope,
+        focuses: two,
+        depth: BugScanDepth.quick,
+        scheduled: true,
+      ),
+    );
+    expect(scheduled.verify, 0);
+    expect(scheduled.proveStart, .95);
+  });
+
   test('a atividade sai dos eventos da execução', () {
     final e = ClaudeEvent.fromJson({
       'type': 'assistant',

@@ -644,7 +644,8 @@ class BugScanService implements BugScanApi {
                 for (final f in focuses) [f],
               ]
             : [focuses];
-        final huntShare = req.depth.verifies ? 0.6 : 0.95;
+        final shares = bugStageShares(req);
+        final huntShare = shares.hunt;
         final candidates = <BugCandidate>[];
         final fps = <String>{};
         for (var i = 0; i < passes.length; i++) {
@@ -711,7 +712,7 @@ class BugScanService implements BugScanApi {
             _emit(
               run,
               stage: BugScanStage.verify,
-              fraction: 0.65 + 0.3 * b / batches.length,
+              fraction: shares.verifyStart + shares.verify * b / batches.length,
             );
             final out = await _pass(
               run,
@@ -784,7 +785,7 @@ class BugScanService implements BugScanApi {
       }
       // --- provar (R7, T2) ---
       if (state == BugScanState.done && req.prove && !req.scheduled) {
-        await _prove(run, kept);
+        await _prove(run, kept, start: bugStageShares(req).proveStart);
       }
     } catch (e) {
       if (run.stopRequested) {
@@ -971,7 +972,11 @@ class BugScanService implements BugScanApi {
   }
 
   /// R7: a test for each serious finding, when T2 and a test command exist.
-  Future<void> _prove(_ScanRun run, List<BugFinding> kept) async {
+  Future<void> _prove(
+    _ScanRun run,
+    List<BugFinding> kept, {
+    double start = .95,
+  }) async {
     final serious = [
       for (final f in kept)
         if (f.severity.serious) f,
@@ -992,7 +997,7 @@ class BugScanService implements BugScanApi {
       _emit(
         run,
         stage: BugScanStage.prove,
-        fraction: 0.95 + 0.05 * i / serious.length,
+        fraction: start + (1 - start) * i / serious.length,
       );
       _activity(run, 'Escreve um teste para "${f.title}"');
       try {
@@ -1067,6 +1072,25 @@ class BugScanService implements BugScanApi {
       ? '${scope.label} · ${error ?? 'erro desconhecido'}'
       : '${scope.label} · $f$r';
   return (title: title, body: body);
+}
+
+/// How the progress bar is split between the stages (R9). "Provar com
+/// teste" writes and runs a test per serious finding, minutes each: with it
+/// on, it gets a quarter of the bar, so the bar and "~N restantes" do not
+/// sit at 97% while the tests run (E2E da T6).
+({double hunt, double verifyStart, double verify, double proveStart})
+bugStageShares(BugScanRequest req) {
+  final proving = req.prove && !req.scheduled;
+  final verifies = req.depth.verifies;
+  final proveStart = proving ? .75 : .95;
+  final verify = verifies ? (proving ? .2 : .3) : 0.0;
+  final hunt = proveStart - .05 - verify;
+  return (
+    hunt: hunt,
+    verifyStart: .05 + hunt,
+    verify: verify,
+    proveStart: proveStart,
+  );
 }
 
 /// Two suspicions of different passes that are the same bug: same file,
