@@ -461,6 +461,12 @@ void main() {
             'input': {'pattern': 'save('},
           },
           {'type': 'thinking', 'thinking': 'O await vem antes da trava.'},
+          {
+            'type': 'tool_use',
+            'id': 't3',
+            'name': 'StructuredOutput',
+            'input': {'suspicions': <Object>[]},
+          },
         ],
         'usage': {
           'input_tokens': 10,
@@ -473,6 +479,7 @@ void main() {
       'Lê lib/a.dart',
       'Busca "save("',
       'Pensa: O await vem antes da trava.',
+      'Escreve o resultado',
     ]);
     expect(bugTokensOf(e), 115);
   });

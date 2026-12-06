@@ -122,6 +122,7 @@ List<String> bugActivityOf(ClaudeEvent e, String repoRoot) {
               '${input['path'] == null ? '' : ' em ${rel(input['path'])}'}',
         ToolUseBlock(name: 'Glob', :final input) =>
           'Procura ${cut('${input['pattern'] ?? ''}', 60)}',
+        ToolUseBlock(name: 'StructuredOutput') => 'Escreve o resultado',
         ToolUseBlock(:final name) => name,
         ThinkingBlock(:final thinking) when thinking.trim().isNotEmpty =>
           'Pensa: ${cut(thinking, 90)}',
