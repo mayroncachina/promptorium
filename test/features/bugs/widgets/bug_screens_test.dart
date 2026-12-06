@@ -5,6 +5,8 @@ import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/bugs/widgets/bug_finding_detail.dart';
 import 'package:promptorium/features/bugs/widgets/bug_issues_dialog.dart';
 import 'package:promptorium/features/bugs/widgets/bugs_tab.dart';
+import 'package:promptorium/features/settings/settings_sections.dart';
+import 'package:promptorium/ui/shell/navigation.dart';
 
 import 'bug_fakes.dart';
 
@@ -82,6 +84,23 @@ void main() {
       await settle(tester);
       expect(h.api.requests.single.prove, isFalse);
       expect(h.api.requests.single.tokenCap, 120000);
+    });
+
+    testWidgets('E2E da T6: o link do agente abre Modelo e consumo, onde '
+        'fica a linha "Bug finder"', (tester) async {
+      final h = BugHarness();
+      final c = await h.pump(tester, BugsTab(workspace: testWorkspace));
+      expect(
+        find.text('trocar em Configurações › Modelo e consumo'),
+        findsOneWidget,
+      );
+      await tester.tap(key('bug-agent-providers'));
+      await tester.pump();
+      expect(
+        c.read(selectedSettingsSectionProvider),
+        SettingsSection.consumption,
+      );
+      expect(c.read(navigationProvider), AppSection.settings);
     });
 
     testWidgets('no focus marked: no start', (tester) async {

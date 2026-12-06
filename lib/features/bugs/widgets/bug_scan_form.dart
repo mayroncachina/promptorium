@@ -134,10 +134,13 @@ class _BugScanFormState extends ConsumerState<BugScanForm> {
     if (id != null) widget.onStarted(id);
   }
 
+  /// The "Bug finder" row (provider, model and effort) lives in Modelo e
+  /// consumo, next to the other kinds of run (SPEC-100 R9), not in
+  /// Provedores (E2E da T6).
   void _openProviders() {
     ref
         .read(selectedSettingsSectionProvider.notifier)
-        .select(SettingsSection.providers);
+        .select(SettingsSection.consumption);
     ref.read(navigationProvider.notifier).go(AppSection.settings);
   }
 
@@ -473,7 +476,7 @@ class _BugScanFormState extends ConsumerState<BugScanForm> {
           style: bugMono.copyWith(fontSize: 12),
         ),
         BugLink(
-          'trocar em Configurações › Provedores',
+          'trocar em Configurações › Modelo e consumo',
           key: const ValueKey('bug-agent-providers'),
           onTap: _openProviders,
         ),
