@@ -210,12 +210,70 @@ Nenhuma. As quatro decisões de implementação (P1–P4) foram fechadas em 06/1
 ## Critérios de aceite
 
 - [ ] A aba Bugs roda uma varredura nos quatro escopos, com a estimativa antes e o progresso durante.
-- [ ] A varredura não escreve nada no repositório; só o "Provar com teste" usa uma worktree descartável, que some no fim.
+- [x] A varredura não escreve nada no repositório; só o "Provar com teste" usa uma worktree descartável, que some no fim.
 - [ ] Na profundidade padrão, uma suspeita que um chamador já trata é derrubada e aparece em "Ver por quê".
-- [ ] Um achado alto ou crítico vem com um teste que falha hoje e passa com a correção, quando há comando de teste.
-- [ ] Ao bater o teto de tokens, a varredura para e guarda o que já foi conferido.
-- [ ] "Criar issues" cria no GitHub e no GitLab, com labels, marcador e link fixado no SHA; uma issue com o mesmo marcador é ligada em vez de criada.
-- [ ] O selo da issue segue o estado, e o achado fica resolvido quando a issue fecha concluída ou por merge.
+- [x] Um achado alto ou crítico vem com um teste que falha hoje e passa com a correção, quando há comando de teste.
+- [x] Ao bater o teto de tokens, a varredura para e guarda o que já foi conferido.
+- [x] "Criar issues" cria no GitHub e no GitLab, com labels, marcador e link fixado no SHA; uma issue com o mesmo marcador é ligada em vez de criada.
+- [x] O selo da issue segue o estado, e o achado fica resolvido quando a issue fecha concluída ou por merge.
 - [ ] Um achado descartado não volta na varredura seguinte, nem na máquina de outra pessoa que tenha o `bugs-descartados.yml`.
-- [ ] "Corrigir agora" abre uma sessão numa worktree nova, com o achado no prompt.
-- [ ] A varredura agendada roda com o app aberto, recupera o horário perdido e só avisa nos altos ou críticos.
+- [x] "Corrigir agora" abre uma sessão numa worktree nova, com o achado no prompt.
+- [x] A varredura agendada roda com o app aberto, recupera o horário perdido e só avisa nos altos ou críticos.
+
+## Ponta a ponta
+
+Feito em 06/12/2026 com o app compilado (`flutter build linux --release`), dados isolados (`XDG_DATA_HOME` próprio), num Xephyr, pilotado com xdotool. Os repositórios foram os de teste, `mayroncachina/promptorium-e2e` no GitHub e no GitLab, com o módulo `pedidos/` (4 arquivos, 77 linhas) e sete bugs plantados: corrida no `pagar` (a trava liga depois do `await`), token fixo no código e gravado no log, `except: pass` que devolve True, `next()` sem padrão, `ordenados[0]` com lista vazia, `range(len - 1)` e arquivo aberto num `return` antecipado. A isca foi `preco_medio`, que divide por `len(itens)`, mas o único chamador já devolve 0 para a lista vazia. O `config.yml` tem `testes: "python3 -m unittest {arquivo}"`. O provedor foi o real: Claude Code, opus, esforço alto.
+
+| # | Cenário | GitHub | GitLab |
+|---|---|---|---|
+| 1 | Formulário e a linha "Bug finder" | ok: aba depois de Saúde, quatro escopos com a contagem de arquivos e linhas, seis focos ligados, Provar desligado e explicado quando não há `testes:`, linha em Modelo e consumo › Provedor por tipo | ok (Provar desligado sem `testes:`) |
+| 2 | Padrão com prova | ok: 7 min, 247.372 tokens, 19 suspeitas, 1 derrubada ("Ver por quê"), 18 achados, 6 com "teste falha", sino. Os 7 plantados foram achados; a isca nem foi suspeita | rápida: 37 s, 21.220 tokens, 7 achados, os 7 plantados |
+| 3 | Somente leitura | ok: `git status` igual, a worktree da prova sumiu, `git worktree list` igual | ok |
+| 4 | Teto (120 mil) | ok: parou em 120.477, guardou as 13 suspeitas como não conferidas (a tela não as mostrava: corrigido) | — |
+| 5 | Parar | ok: parada em 21 s, 18.680 tokens, nenhum processo do agente sobrou | — |
+| 6–7 | Issues | ok: #22 e #23 uma por achado, #24 agrupada; labels `bug`, `bug-finder` e gravidade; marcador; link `#L17-L26` fixado no SHA; aviso da #21 parecida e "Comentar na #21"; na varredura seguinte, selo #22 e #21 sem sugerir outra; #23 fechada concluída → resolvido; #24 fechada não planejada → descartados | ok: #8 e #9, link `/-/blob/<sha>/pedidos/checkout.py#L17-26`, mesmo marcador do GitHub; #8 fechada → `concluída` e resolvido |
+| 8 | Descartar | ok: motivo, `bugs-descartados.yml` com fp, título, motivo, data e autor; não virou achado nas varreduras seguintes (na do teto voltou reescrito como suspeita não conferida, o caso que 41135218 trata); "Desfazer descarte" tira a linha | — |
+| 9 | Corrigir agora | ok: worktree `fix/bug-937987ce` e sessão com o achado, a correção e "o que fazer" no prompt | — |
+| 10 | Débito e spec | ok: "Virar débito" abre o registro preenchido (DT, motivo, onde, origem com o fp) e oferece o commit; "Virar uma spec" criou a SPEC-013, tipo `correcao`, com um R por achado | — |
+| 11 | Rodar sozinho | ok: "Toda semana" grava `bugs.agendar: semanal`; semanal atrasada roda na abertura com o aviso (36 mil tokens, 9 achados) | ok: "Após merge na main" + commit na main → rápida agendada, sem prova, só nas mudanças do merge (48 mil tokens, 6 achados em `cupom.py`) |
+
+Gasto total das varreduras: cerca de 592 mil tokens (247 mil da padrão com prova, 120 mil do teto, 66 mil de uma padrão com dois focos, 48 e 36 mil das agendadas, 34, 21 e 19 mil das rápidas). Os tokens da prova não entram no total da varredura (fica em aberto).
+
+### Bugs corrigidos
+
+| SHA | O que era |
+|---|---|
+| 281cf79c | O mesmo bug, visto por dois focos, virava dois achados. Agora o passe seguinte recebe o que já foi apontado, e o repetido (mesmo arquivo, linhas que se cruzam, título parecido) vira uma suspeita só. |
+| 3c37dd1e | A atividade mostrava `StructuredOutput`; agora "Escreve o resultado". |
+| cb6318c6 | "falha hoje" mostrava o `OK` do teste depois da correção; agora mostra o erro de antes. |
+| c0893b9f | A aba Bugs não conferia as issues ao abrir; só o Quadro fazia isso. |
+| 1244a53f | "Virar débito" gravava o `DEBITO_TECNICO.md` sem perguntar; agora abre o registro preenchido (R18). |
+| 7cc88144 | O aviso com ação ("Abrir sessão") não sumia nunca. |
+| 90a2a382 | Diálogo de issues: o título não seguia o botão, e a prévia agrupada não mostrava o título real. |
+| 26bbaf6a | Com a prova ligada, a barra ficava em 97% "~9 s restantes" durante minutos; agora a prova tem a sua parte da barra. |
+| f5856f29 | O link do agente levava a Provedores; a linha "Bug finder" fica em Modelo e consumo. |
+| 2bd509c4 | Uma varredura com menos focos marcava "não encontrado de novo" o que era de um foco que ela não procurou. |
+| 41135218 | O agente reescreve o título a cada varredura, e a impressão digital mudava: um achado com a issue cancelada voltava como novo. Uma suspeita nova agora herda a impressão de um achado do mesmo arquivo e símbolo com título parecido. |
+| d6d549a8 | Depois da rápida, o painel dizia "A conferência não derrubou nenhuma suspeita", mas a rápida não confere. |
+| 9a897f69 | Na varredura que parou no teto, as suspeitas não conferidas não apareciam. |
+| 99f06bec | A agendada tocava o sino duas vezes (serviço e agendador). |
+| c7929de1 | O título da semanal mostrava o SHA inteiro. |
+| 5459b3b5 | Entre títulos parecidos, a herança da impressão (41135218) agora prefere o achado com issue, descarte ou correção. |
+
+### Prints
+
+[Provedor](../mockups/spec-117/e2e/e01-provedor-bug-finder.png) · [formulário](../mockups/spec-117/e2e/e02-form-repositorio.png) · [pasta](../mockups/spec-117/e2e/e03-form-pasta.png) · [caçando](../mockups/spec-117/e2e/e04-varredura-cacando.png) · [conferindo](../mockups/spec-117/e2e/e05-varredura-conferindo.png) · [provando](../mockups/spec-117/e2e/e06-varredura-provando.png) · [achados](../mockups/spec-117/e2e/e07-achados.png) · [Ver por quê](../mockups/spec-117/e2e/e08-ver-por-que.png) · [detalhe](../mockups/spec-117/e2e/e09-detalhe.png) · [issue parecida](../mockups/spec-117/e2e/e10-criar-issues-parecida.png) · [issues criadas](../mockups/spec-117/e2e/e11-issues-criadas.png) · [agrupada](../mockups/spec-117/e2e/e12-issue-agrupada.png) · [fechada → resolvido](../mockups/spec-117/e2e/e13-issue-fechada-resolvido.png) · [descartado](../mockups/spec-117/e2e/e14-descartado.png) · [Corrigir agora](../mockups/spec-117/e2e/e15-corrigir-agora-sessao.png) · [Provar desligado](../mockups/spec-117/e2e/e16-provar-desabilitado.png) · [GitLab rápida](../mockups/spec-117/e2e/e17-gitlab-achados-rapida.png) · [GitLab issues](../mockups/spec-117/e2e/e18-gitlab-issues-criadas.png) · [GitLab fechada](../mockups/spec-117/e2e/e19-gitlab-issue-fechada.png) · [Parar](../mockups/spec-117/e2e/e20-parar-durante.png) · [teto caçando](../mockups/spec-117/e2e/e21-teto-cacando.png) · [parou no teto](../mockups/spec-117/e2e/e22-teto-parou.png) · [agendada após merge](../mockups/spec-117/e2e/e23-agendada-apos-merge.png) · [Rodar sozinho](../mockups/spec-117/e2e/e24-rodar-sozinho-semanal.png) · [descartados](../mockups/spec-117/e2e/e25-descartados.png) · [Virar débito](../mockups/spec-117/e2e/e26-virar-debito.png) · [semanal atrasada](../mockups/spec-117/e2e/e27-agendada-semanal.png)
+
+![Achados com prova](../mockups/spec-117/e2e/e07-achados.png)
+
+![Parou no teto](../mockups/spec-117/e2e/e22-teto-parou.png)
+
+### Fica em aberto
+
+- Critérios sem marca: os escopos "Repositório inteiro" e "Arquivos de uma spec" só foram vistos no formulário (os testes de widget cobrem a varredura); a isca não foi suspeita na padrão, então o "chamador já trata" não foi visto derrubando (a derrubada real foi outra: "pagar devolve None", condição impossível); o descarte numa segunda máquina, com o yml, só nos testes.
+- A impressão digital depende do título que o agente escreve. A herança por título parecido (41135218, 5459b3b5) cobre a maior parte, mas um título reescrito com poucas palavras em comum ainda vira achado novo.
+- Os tokens da prova não entram no total da varredura, e a estimativa ficou perto de metade do gasto real (113 mil estimados, 247 mil gastos com prova).
+- Na rápida, no começo, a barra diz "~3 min restantes" para uma estimativa de 32 s.
+- O chip "teste falha" aparece também quando o teste não passa com a correção (o detalhe mostra os dois ✗).
+- A barra de seleção fica só no fim da lista; o painel "Já tinha issue" diz "O app achou pelo marcador" também para a issue que acabou de criar; o aviso de "Corrigir agora" fala "com a correção e o teste" mesmo sem teste.
+

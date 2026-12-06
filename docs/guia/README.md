@@ -17,3 +17,4 @@
 15. [Atalhos de teclado](atalhos.md)
 16. [Instalação](instalacao.md): pacotes, script, Flatpak e atualizações.
 17. [Desenvolvimento](desenvolvimento.md): requisitos, pacotes, testes, build, release e estrutura do código.
+18. [Bug finder](bugs.md): procurar bugs na main, achados, issues, correção, descartes e agendamento.
