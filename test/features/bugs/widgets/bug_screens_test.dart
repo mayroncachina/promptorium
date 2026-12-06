@@ -291,6 +291,13 @@ void main() {
     });
   });
 
+  testWidgets('E2E da T6: abrir a aba confere as issues dos achados (R16), '
+      'sem depender do Quadro', (tester) async {
+    final h = withFindings();
+    await h.pump(tester, BugsTab(workspace: testWorkspace));
+    expect(h.issueChecks, [testWorkspace.id]);
+  });
+
   group('detail (screen 4)', () {
     testWidgets('R12: snippet with the lines highlighted, fix, proof and the '
         'actions', (tester) async {

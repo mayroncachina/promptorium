@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
+import 'package:promptorium/features/bugs/bug_issue_watcher.dart';
 import 'package:promptorium/features/issues/issue_availability.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
 
@@ -338,7 +339,14 @@ class BugHarness {
   final FakeProver prover;
   final FakeActions actions;
 
+  /// Workspaces whose finding issues were checked (R16).
+  final issueChecks = <int>[];
+
   List<Override> overrides(AppDatabase db) => [
+    bugIssueCheckProvider.overrideWith((ref, id) async {
+      issueChecks.add(id);
+      return 0;
+    }),
     appDatabaseProvider.overrideWithValue(db),
     bugScanApiProvider.overrideWithValue(api),
     bugStoreProvider.overrideWithValue(store),

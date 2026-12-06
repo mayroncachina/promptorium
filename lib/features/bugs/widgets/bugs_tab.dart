@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/db/app_database.dart' show Workspace;
 import '../../../ui/theme/tokens.dart';
 import '../bug_contract.dart';
+import '../bug_issue_watcher.dart' show bugIssueCheckProvider;
 import 'bug_finding_detail.dart';
 import 'bug_findings_table.dart';
 import 'bug_scan_form.dart';
@@ -86,6 +87,9 @@ class _BugsTabState extends ConsumerState<BugsTab> {
         ),
       );
     }
+    // R16: opening the tab checks the issues of the findings (the badge
+    // and resolved / dismissed), as the Quadro does for the specs.
+    ref.watch(bugIssueCheckProvider(_ws.id));
     final running = _runningId ?? api.runningScan(_ws);
     final scans = ref.watch(bugScansProvider(_ws.id));
     final history = scans.value ?? const <BugScan>[];
