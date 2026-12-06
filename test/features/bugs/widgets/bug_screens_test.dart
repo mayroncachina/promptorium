@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
+import 'package:promptorium/features/bugs/widgets/bug_finding_detail.dart';
 import 'package:promptorium/features/bugs/widgets/bug_issues_dialog.dart';
 import 'package:promptorium/features/bugs/widgets/bugs_tab.dart';
 
@@ -354,6 +355,43 @@ void main() {
       await settle(tester);
       expect(key('bug-issue-badge-4'), findsOneWidget);
       expect(key('bug-detail-issue'), findsNothing);
+    });
+  });
+
+  group('proof line', () {
+    test('E2E da T6: "falha hoje" mostra o erro do teste antes da correção, '
+        'não a última linha da saída ("OK" do depois)', () {
+      const out = '''Antes da correção (falhou):
+…
+  File "/tmp/w/tests/test_x.py", line 36, in test_dois
+    self.assertEqual(gateway.chamadas, 1)
+AssertionError: 2 != 1
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.074s
+
+FAILED (failures=1)
+
+Depois da correção (passou):
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.064s
+
+OK''';
+      expect(bugProofFailureLine(out), 'AssertionError: 2 != 1');
+      expect(
+        bugProofFailureLine(
+          'Antes da correção (falhou):\nRan 1 test\n\nFAILED (failures=1)\n\n'
+          'A correção sugerida não se aplica: patch failed',
+        ),
+        'FAILED (failures=1)',
+      );
+      expect(
+        bugProofFailureLine('create chamado 2 vezes'),
+        'create chamado 2 vezes',
+      );
+      expect(bugProofFailureLine(null), isNull);
+      expect(bugProofFailureLine('  '), isNull);
     });
   });
 

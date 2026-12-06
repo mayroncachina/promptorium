@@ -412,7 +412,7 @@ class _BugFindingDetailState extends ConsumerState<BugFindingDetail> {
                 _proofLine(
                   proof.failsBefore,
                   proof.failsBefore ? 'falha hoje' : 'não falha hoje',
-                  proof.failsBefore ? proof.output : null,
+                  proof.failsBefore ? bugProofFailureLine(proof.output) : null,
                   failMark: true,
                 ),
                 const SizedBox(height: 4),
@@ -538,7 +538,7 @@ class _BugFindingDetailState extends ConsumerState<BugFindingDetail> {
                 TextSpan(text: text),
                 if (output != null && output.trim().isNotEmpty)
                   TextSpan(
-                    text: ': ${output.trim().split('\n').last}',
+                    text: ': ${output.trim()}',
                     style: bugMono.copyWith(fontSize: 11),
                   ),
               ],
@@ -549,6 +549,44 @@ class _BugFindingDetailState extends ConsumerState<BugFindingDetail> {
       ],
     );
   }
+}
+
+/// The line of the run before the fix that says why the test failed, for
+/// "falha hoje: …". [BugProof.output] holds both runs ("Antes da correção
+/// (falhou):" then "Depois da correção (passou):"); only the first counts,
+/// and an error or assertion line beats the runner's summary.
+String? bugProofFailureLine(String? output) {
+  if (output == null || output.trim().isEmpty) return null;
+  final before = <String>[];
+  var inBefore = false;
+  for (final raw in output.split('\n')) {
+    final l = raw.trim();
+    if (l.startsWith('Antes da correção')) {
+      inBefore = true;
+      continue;
+    }
+    if (inBefore &&
+        (l.startsWith('Depois da correção') ||
+            l.startsWith('A correção sugerida') ||
+            l.startsWith('Sem correção'))) {
+      break;
+    }
+    if (inBefore) before.add(l);
+  }
+  final pool = [
+    for (final l in inBefore ? before : output.split('\n').map((l) => l.trim()))
+      if (l.isNotEmpty && l != '…' && !RegExp(r'^[-=_]{3,}$').hasMatch(l)) l,
+  ];
+  if (pool.isEmpty) return null;
+  final error = RegExp(
+    r'(\w(Error|Exception)\b|^Expected|^E\s|assert|^Failed|^FAIL\b)',
+  );
+  final failed = RegExp(r'(FAIL|fail|✗)');
+  final pick = pool.lastWhere(
+    (l) => error.hasMatch(l) && !l.startsWith('File '),
+    orElse: () => pool.lastWhere(failed.hasMatch, orElse: () => pool.last),
+  );
+  return pick.length > 120 ? '${pick.substring(0, 120)}…' : pick;
 }
 
 /// The code around a finding with line numbers; the lines of the bug are
