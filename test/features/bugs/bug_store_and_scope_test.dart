@@ -268,6 +268,11 @@ void main() {
         'Mudanças de a1b2c3d a f6a7b8c',
       );
       expect(const BugScope.since('v0.26.0').label, 'Mudanças desde v0.26.0');
+      // E2E da T6: the weekly run passes a full SHA.
+      expect(
+        const BugScope.since('1134c74884c5df51c176ea6caa5b81a9a5bb92e6').label,
+        'Mudanças desde 1134c74',
+      );
     });
 
     test('arquivos da spec: os commits que citam o id', () async {

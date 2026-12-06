@@ -134,9 +134,14 @@ class BugScope {
   /// `v0.26.0` → "Mudanças desde v0.26.0"; `a1b2c3d..e4f5a6b` (R21, after a
   /// merge) → "Mudanças de a1b2c3d a e4f5a6b".
   static String _rangeLabel(String v) {
+    // A full SHA (the weekly run, R21) is cut to 7; a tag stays whole.
+    String short(String s) =>
+        RegExp(r'^[0-9a-f]{40}$').hasMatch(s) ||
+            (s.length > 7 && v.contains('..'))
+        ? s.substring(0, 7)
+        : s;
     final i = v.indexOf('..');
-    if (i < 0) return 'Mudanças desde $v';
-    String short(String s) => s.length > 7 ? s.substring(0, 7) : s;
+    if (i < 0) return 'Mudanças desde ${short(v)}';
     return 'Mudanças de ${short(v.substring(0, i))} a '
         '${short(v.substring(i + 2).replaceFirst('.', ''))}';
   }
