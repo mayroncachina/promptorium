@@ -628,6 +628,31 @@ void main() {
     expect(bugTokensOf(e), 115);
   });
 
+  test('E2E da T6: a agendada não toca o sino daqui (o agendador já toca, '
+      'R21)', () async {
+    final (c, fake, ws) = await bugContainer(root);
+    addTearDown(c.dispose);
+    fake.answer = (_) => hunt([suspicion(BugFocus.logic, severity: 'critico')]);
+    const quick = BugScanRequest(
+      scope: BugScope.repository(),
+      focuses: [BugFocus.logic],
+      depth: BugScanDepth.quick,
+    );
+    await runScan(
+      c,
+      ws,
+      const BugScanRequest(
+        scope: BugScope.repository(),
+        focuses: [BugFocus.logic],
+        depth: BugScanDepth.quick,
+        scheduled: true,
+      ),
+    );
+    expect(await c.read(notificationsRepoProvider).recent(), isEmpty);
+    await runScan(c, ws, quick);
+    expect(await c.read(notificationsRepoProvider).recent(), hasLength(1));
+  });
+
   test('notificação: texto do sino', () {
     final t = bugScanNotice(
       state: BugScanState.done,

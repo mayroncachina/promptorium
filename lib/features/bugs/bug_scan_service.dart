@@ -1063,15 +1063,9 @@ class BugScanService implements BugScanApi {
     String? error,
   ) {
     // R21: the scheduled one only speaks for a serious finding with medium
-    // or high confidence.
-    if (run.request.scheduled &&
-        !kept.any(
-          (f) =>
-              f.severity.serious &&
-              f.confidence.level >= BugConfidence.medium.level,
-        )) {
-      return;
-    }
+    // or high confidence, and the scheduler rings that bell ("Bug grave
+    // encontrado"). E2E da T6: ringing here too gave two notices per scan.
+    if (run.request.scheduled) return;
     final text = bugScanNotice(
       state: state,
       findings: run.findings,
