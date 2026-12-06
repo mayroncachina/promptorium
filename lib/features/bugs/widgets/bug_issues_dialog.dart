@@ -9,6 +9,8 @@ import '../../../ui/widgets/app_toast.dart';
 import '../../issues/issue_availability.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../bug_contract.dart';
+import '../bug_issue.dart' show bugGroupedIssueTitle;
+import 'bug_screen_providers.dart' show bugScanProvider;
 import 'bug_style.dart';
 
 const _muted = TextStyle(fontSize: 12, color: AppColors.textSecondary);
@@ -149,6 +151,11 @@ class _BugIssuesDialogState extends ConsumerState<BugIssuesDialog> {
     final buttonLabel = n == 0 && _toComment > 0
         ? 'Comentar'
         : 'Criar $n ${n == 1 ? 'issue' : 'issues'}';
+    // The title says what the button does: "Uma issue com os 3" creates 1,
+    // "Comentar na #N" takes one out (E2E da T6).
+    final title = n == 0 && _toComment > 0
+        ? 'Comentar na issue parecida'
+        : buttonLabel;
     return Align(
       alignment: const Alignment(0, -0.3),
       child: Material(
@@ -176,7 +183,7 @@ class _BugIssuesDialogState extends ConsumerState<BugIssuesDialog> {
                     Semantics(
                       header: true,
                       child: Text(
-                        'Criar $total ${total == 1 ? 'issue' : 'issues'}',
+                        title,
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w600,
@@ -523,6 +530,14 @@ class _BugIssuesDialogState extends ConsumerState<BugIssuesDialog> {
     );
   }
 
+  /// The scan of [findings] when they all come from one (the grouped title
+  /// names its folder, like the issue that is created).
+  BugScan? _scanOf(List<BugFinding> findings) {
+    final ids = findings.map((f) => f.scanId).toSet();
+    if (ids.length != 1) return null;
+    return ref.watch(bugScanProvider(ids.single)).value;
+  }
+
   Widget _groupedPreview() {
     final chosen = _chosen.where((f) => !_comments(f)).toList();
     final worst = chosen.isEmpty
@@ -545,7 +560,7 @@ class _BugIssuesDialogState extends ConsumerState<BugIssuesDialog> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '[bug] ${chosen.length} achados do bug finder',
+                      bugGroupedIssueTitle(chosen, scan: _scanOf(chosen)),
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,

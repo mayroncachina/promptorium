@@ -513,12 +513,22 @@ OK''';
     testWidgets('"Uma issue com os 3" creates one grouped issue', (
       tester,
     ) async {
-      final h = BugHarness();
+      final h = BugHarness(store: FakeStore(scans: [mockScan()]));
       await open(tester, h);
       await tester.tap(key('bug-issues-group-one'));
-      await tester.pump();
+      await settle(tester);
       expect(key('bug-issue-preview-grouped'), findsOneWidget);
-      expect(find.text('Criar 1 issue'), findsOneWidget);
+      // E2E da T6: the title follows the button and the preview shows the
+      // title the issue gets.
+      expect(find.text('Criar 1 issue'), findsNWidgets(2));
+      expect(find.text('Criar 3 issues'), findsNothing);
+      expect(
+        find.text(
+          '[bug] 3 bugs achados pelo bug finder em '
+          'lib/features/issues/',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(key('bug-issues-proof'));
       await tester.tap(key('bug-issues-create'));
       await settle(tester);
