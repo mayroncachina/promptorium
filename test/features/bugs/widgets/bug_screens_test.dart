@@ -331,6 +331,38 @@ void main() {
     expect(h.issueChecks, [testWorkspace.id]);
   });
 
+  testWidgets('E2E da T6: na rápida o painel não fala de uma conferência '
+      'que não houve (R4)', (tester) async {
+    final quick = BugScan(
+      id: 7,
+      workspaceId: 1,
+      request: const BugScanRequest(
+        scope: BugScope.folder('pedidos/'),
+        focuses: [BugFocus.logic],
+        depth: BugScanDepth.quick,
+      ),
+      state: BugScanState.done,
+      startedAt: DateTime(2026, 12, 6, 2, 31),
+      finishedAt: DateTime(2026, 12, 6, 2, 32),
+      findings: 7,
+    );
+    final h = BugHarness(
+      store: FakeStore(scans: [quick], findings: {7: mockFindings()}),
+    );
+    await h.pump(tester, BugsTab(workspace: testWorkspace));
+    expect(
+      find.textContaining(
+        'A profundidade rápida não confere',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('A conferência não derrubou', findRichText: true),
+      findsNothing,
+    );
+  });
+
   group('detail (screen 4)', () {
     testWidgets('E2E da T6: o aviso "Abrir sessão" some sozinho e não '
         'segura os avisos seguintes', (tester) async {

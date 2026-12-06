@@ -742,7 +742,11 @@ class BugFindingsSide extends ConsumerWidget {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: refuted == 0
+                      // The quick depth has no refuting pass (R4).
+                      text: scan?.request.depth == BugScanDepth.quick
+                          ? 'A profundidade rápida não confere as '
+                                'suspeitas: todas viraram achado. '
+                          : refuted == 0
                           ? 'A conferência não derrubou nenhuma suspeita. '
                           : 'A conferência mostrou que não eram bugs (o '
                                 'chamador já trata, o caso não acontece). ',
