@@ -200,6 +200,23 @@ class DriftBugStore implements BugStore {
     return r == null ? null : findingOf(r);
   }
 
+  /// The latest row of each fingerprint of [workspaceId] in [file]: what a
+  /// new suspicion is matched against when its title changed (R13).
+  Future<List<BugFinding>> latestInFile(int workspaceId, String file) async {
+    final rows =
+        await (_db.select(_f)
+              ..where(
+                (f) => f.workspaceId.equals(workspaceId) & f.file.equals(file),
+              )
+              ..orderBy([(f) => OrderingTerm.desc(f.id)]))
+            .get();
+    final seen = <String>{};
+    return [
+      for (final r in rows)
+        if (seen.add(r.fingerprint)) findingOf(r),
+    ];
+  }
+
   @override
   Future<List<BugFinding>> withIssue(int workspaceId) async {
     final rows =

@@ -384,6 +384,85 @@ void main() {
     });
   });
 
+  test('E2E da T6: o mesmo bug com outro título na varredura seguinte '
+      'herda a impressão digital (issue e descarte seguem, R13)', () async {
+    final (c, fake, ws) = await bugContainer(root);
+    addTearDown(c.dispose);
+    const req = BugScanRequest(
+      scope: BugScope.folder('lib'),
+      focuses: [BugFocus.resources, BugFocus.logic],
+      depth: BugScanDepth.quick,
+    );
+    fake.answer = (_) => hunt([
+      suspicion(
+        BugFocus.resources,
+        title:
+            'importar_planilha não fecha o arquivo quando a planilha '
+            'está vazia',
+        symbol: 'importar_planilha',
+        line: 28,
+      ),
+      suspicion(
+        BugFocus.logic,
+        title: 'total_do_pedido ignora o último item do pedido',
+        symbol: 'total_do_pedido',
+        line: 14,
+      ),
+    ]);
+    final first = await runScan(c, ws, req);
+    final store = c.read(bugStoreProvider);
+    final old = {for (final f in await store.findings(first.id!)) f.title: f};
+    await store.updateFinding(
+      old.values.first.copyWith(
+        state: BugFindingState.dismissed,
+        dismissReason: BugDismissReason.issueCancelled,
+      ),
+    );
+    await store.updateFinding(
+      old.values.last.copyWith(issue: 21, state: BugFindingState.withIssue),
+    );
+    fake.answer = (_) => hunt([
+      suspicion(
+        BugFocus.resources,
+        title:
+            'importar_planilha deixa o arquivo aberto quando a planilha '
+            'está vazia',
+        symbol: 'importar_planilha',
+        line: 29,
+      ),
+      suspicion(
+        BugFocus.nulls,
+        title:
+            'total_do_pedido ignora o último item; pedido com 1 item '
+            'custa 0',
+        symbol: 'total_do_pedido',
+        line: 15,
+      ),
+      // Same function, another bug: a new fingerprint.
+      suspicion(
+        BugFocus.logic,
+        title: 'Desconto aplicado duas vezes',
+        symbol: 'total_do_pedido',
+        line: 16,
+      ),
+    ]);
+    final second = await runScan(c, ws, req);
+    final now = {for (final f in await store.findings(second.id!)) f.title: f};
+    expect(now.keys.toSet(), {
+      'total_do_pedido ignora o último item; pedido com 1 item custa 0',
+      'Desconto aplicado duas vezes',
+    });
+    final same =
+        now['total_do_pedido ignora o último item; pedido com 1 item custa 0']!;
+    expect(same.fingerprint, old.values.last.fingerprint);
+    expect(same.issue, 21);
+    expect(same.state, BugFindingState.withIssue);
+    expect(
+      now['Desconto aplicado duas vezes']!.fingerprint,
+      isNot(old.values.last.fingerprint),
+    );
+  });
+
   test('outro escopo não marca "não encontrado de novo"', () async {
     final (c, fake, ws) = await bugContainer(root);
     addTearDown(c.dispose);

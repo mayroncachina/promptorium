@@ -37,6 +37,10 @@ const bugRefuteBatch = 6;
 /// Paths listed in the prompt; the rest is counted.
 const bugPromptFiles = 400;
 
+/// How much two titles must share to be the same bug of an earlier scan
+/// (R13, [bugTitleSimilarity]).
+const bugReconcileSimilarity = .6;
+
 /// Activity lines kept in the progress (R9).
 const bugActivityLines = 6;
 
@@ -359,6 +363,9 @@ class _ScanRun {
 
   final suspicions = <BugSuspicion>[];
   final activity = <String>[];
+
+  /// Fingerprints already given to a finding of this scan (R13).
+  final admitted = <String>{};
   int findings = 0;
   int refuted = 0;
 }
@@ -854,9 +861,14 @@ class BugScanService implements BugScanApi {
     String? verification,
     Set<String> dismissed,
   ) async {
-    final fp = c.fingerprint;
-    if (dismissed.contains(fp)) return null;
     final store = _store;
+    var fp = c.fingerprint;
+    if (!dismissed.contains(fp) &&
+        await store.byFingerprint(run.workspace.id, fp) == null) {
+      fp = await _reconcile(run, c) ?? fp;
+    }
+    run.admitted.add(fp);
+    if (dismissed.contains(fp)) return null;
     final before = await store.byFingerprint(run.workspace.id, fp);
     if (before?.state == BugFindingState.dismissed) return null;
     var state = BugFindingState.open;
@@ -910,6 +922,33 @@ class BugScanService implements BugScanApi {
       refuted: run.refuted,
     );
     return f;
+  }
+
+  /// R13 · the fingerprint hashes the title, and the agent rarely words the
+  /// same bug the same way twice (E2E da T6: "importar_planilha não fecha o
+  /// arquivo…" came back as "importar_planilha deixa o arquivo aberto…", so
+  /// a bug whose issue was cancelled showed up as new). A suspicion with an
+  /// unknown fingerprint takes the one of an earlier finding of the same
+  /// file and symbol (or nearby lines) whose title shares most of its words.
+  Future<String?> _reconcile(_ScanRun run, BugCandidate c) async {
+    String norm(String? s) => (s ?? '').toLowerCase().trim();
+    String? best;
+    var bestScore = 0.0;
+    for (final f in await _store.latestInFile(run.workspace.id, c.file)) {
+      if (f.scanId == run.scanId || run.admitted.contains(f.fingerprint)) {
+        continue;
+      }
+      final sameSpot = c.symbol != null && f.symbol != null
+          ? norm(c.symbol) == norm(f.symbol)
+          : (c.startLine - f.startLine).abs() <= 10;
+      if (!sameSpot) continue;
+      final score = bugTitleSimilarity(c.title, f.title);
+      if (score >= bugReconcileSimilarity && score > bestScore) {
+        best = f.fingerprint;
+        bestScore = score;
+      }
+    }
+    return best;
   }
 
   /// R13: findings open in the previous scan of the same scope that did not
