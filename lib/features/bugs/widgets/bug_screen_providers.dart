@@ -30,6 +30,12 @@ final bugRefutedProvider = FutureProvider.autoDispose
       (ref, scanId) => ref.watch(bugStoreProvider).refuted(scanId),
     );
 
+/// The suspicions a stop or the cap left unverified (R8).
+final bugUnverifiedProvider = FutureProvider.autoDispose
+    .family<List<BugSuspicion>, int>(
+      (ref, scanId) => ref.watch(bugStoreProvider).unverified(scanId),
+    );
+
 /// The live progress of a running scan (R9).
 final bugProgressProvider = StreamProvider.autoDispose
     .family<BugScanProgress, int>(

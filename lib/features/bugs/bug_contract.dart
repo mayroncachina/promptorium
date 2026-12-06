@@ -622,6 +622,10 @@ abstract class BugStore {
 
   /// The suspicions the refuting pass knocked down ("Ver por quê").
   Future<List<BugSuspicion>> refuted(int scanId);
+
+  /// The suspicions a stop or the cap left without the refuting pass (R8:
+  /// "não conferidas").
+  Future<List<BugSuspicion>> unverified(int scanId);
 }
 
 /// T2 · proves a finding with a test in a disposable worktree (R7).

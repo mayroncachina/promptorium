@@ -363,6 +363,40 @@ void main() {
     );
   });
 
+  testWidgets('E2E da T6: a varredura que parou no teto mostra as suspeitas '
+      'não conferidas (R8)', (tester) async {
+    final capped = BugScan(
+      id: 8,
+      workspaceId: 1,
+      request: const BugScanRequest(
+        scope: BugScope.folder('pedidos/'),
+        focuses: [BugFocus.logic],
+        tokenCap: 120000,
+      ),
+      state: BugScanState.capped,
+      startedAt: DateTime(2026, 12, 6, 2, 43),
+      finishedAt: DateTime(2026, 12, 6, 2, 45),
+      tokens: 120477,
+    );
+    final store = FakeStore(scans: [capped], findings: {8: const []})
+      ..unverifiedList = const [
+        BugSuspicion(
+          title: 'item_mais_caro dá IndexError com lista vazia',
+          focus: BugFocus.nulls,
+          file: 'pedidos/estoque.py',
+          line: 9,
+        ),
+      ];
+    final h = BugHarness(store: store);
+    await h.pump(tester, BugsTab(workspace: testWorkspace));
+    expect(find.byKey(const ValueKey('bug-unverified')), findsOneWidget);
+    expect(find.text('Não conferidas · 1'), findsOneWidget);
+    expect(
+      find.text('item_mais_caro dá IndexError com lista vazia'),
+      findsOneWidget,
+    );
+  });
+
   group('detail (screen 4)', () {
     testWidgets('E2E da T6: o aviso "Abrir sessão" some sozinho e não '
         'segura os avisos seguintes', (tester) async {

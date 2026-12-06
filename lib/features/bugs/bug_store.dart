@@ -264,6 +264,21 @@ class DriftBugStore implements BugStore {
       suspicionOf(r),
   ];
 
+  @override
+  Future<List<BugSuspicion>> unverified(int scanId) async => [
+    for (final r
+        in await (_db.select(_q)
+              ..where(
+                (q) =>
+                    q.scanId.equals(scanId) &
+                    q.refutedBecause.isNull() &
+                    q.verified.equals(false),
+              )
+              ..orderBy([(q) => OrderingTerm.asc(q.id)]))
+            .get())
+      suspicionOf(r),
+  ];
+
   // --- só o serviço -----------------------------------------------------------
 
   /// The suspicions that did not become findings: knocked down and

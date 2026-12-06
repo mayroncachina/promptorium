@@ -69,6 +69,7 @@ class FakeStore implements BugStore {
   final List<BugScan> scanList;
   final Map<int, List<BugFinding>> findingsBy;
   List<BugSuspicion> refutedList = const [];
+  List<BugSuspicion> unverifiedList = const [];
 
   @override
   Future<List<BugScan>> scans(int workspaceId, {int limit = 20}) async =>
@@ -101,6 +102,9 @@ class FakeStore implements BugStore {
 
   @override
   Future<List<BugSuspicion>> refuted(int scanId) async => refutedList;
+
+  @override
+  Future<List<BugSuspicion>> unverified(int scanId) async => unverifiedList;
 }
 
 class FakeProver implements BugProver {

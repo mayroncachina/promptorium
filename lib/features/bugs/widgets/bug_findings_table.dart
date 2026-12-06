@@ -344,6 +344,9 @@ class _BugFindingsViewState extends ConsumerState<BugFindingsView> {
       _ => null,
     };
     if (text == null) return const [];
+    final unverified = scan.id == null
+        ? const <BugSuspicion>[]
+        : ref.watch(bugUnverifiedProvider(scan.id!)).value ?? const [];
     return [
       const SizedBox(height: 8),
       Text(
@@ -356,6 +359,57 @@ class _BugFindingsViewState extends ConsumerState<BugFindingsView> {
               : AppColors.amberLight,
         ),
       ),
+      // R8 · E2E da T6: the scan stopped at the cap with 13 unverified
+      // suspicions and the screen showed none of them.
+      if (unverified.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        BugBox(
+          key: const ValueKey('bug-unverified'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Não conferidas · ${unverified.length}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'O agente apontou, mas a conferência não chegou nelas. Rode '
+                'de novo (a rápida é mais barata) para virar achado.',
+                style: _muted,
+              ),
+              const SizedBox(height: 8),
+              for (final s in unverified)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.title,
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${s.file.split('/').last}:${s.line} · '
+                        '${s.focus.label}',
+                        style: const TextStyle(
+                          fontFamily: AppFonts.mono,
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     ];
   }
 

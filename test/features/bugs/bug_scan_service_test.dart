@@ -179,6 +179,7 @@ void main() {
     expect(rest.single.title, 'Bug 6');
     expect(rest.single.verified, isFalse);
     expect(rest.single.refuted, isFalse);
+    expect((await store.unverified(scan.id!)).single.title, 'Bug 6');
   });
 
   test('teto no meio do passe: os tokens ao vivo cancelam o passe', () async {
