@@ -28,13 +28,7 @@ import 'bug_contract.dart';
 
 // --- config ---------------------------------------------------------------------
 
-/// What the schedule reads of `bugs:` in config.yml.
-///
-/// TODO(SPEC-117 integração): when T1's `BugsConfig` lands in
-/// `ProjectConfig`, [readBugScheduleConfig] becomes
-/// `ProjectConfig.loadSync(path).bugs` mapped to this class (or this class
-/// goes away and the scheduler reads `bugs.schedule`, `bugs.focuses`,
-/// `bugs.tokenCap`).
+/// What the schedule reads of `bugs:` in config.yml ([BugsConfig]).
 @immutable
 class BugScheduleConfig {
   const BugScheduleConfig({
@@ -89,10 +83,12 @@ class BugScheduleConfig {
 /// The `bugs:` of the workspace at [workspacePath] (defaults when absent).
 BugScheduleConfig readBugScheduleConfig(String workspacePath) {
   try {
-    final f = File('$workspacePath/${ProjectConfig.filePath}');
-    return f.existsSync()
-        ? BugScheduleConfig.parse(f.readAsStringSync())
-        : const BugScheduleConfig();
+    final b = ProjectConfig.loadSync(workspacePath).bugs;
+    return BugScheduleConfig(
+      schedule: b.schedule,
+      focuses: b.focuses,
+      tokenCap: b.tokenCap,
+    );
   } catch (_) {
     return const BugScheduleConfig();
   }
@@ -418,7 +414,7 @@ class BugScheduler {
       return const BugScheduleOutcome(BugScheduleAction.busy);
     }
     final next = await furthest(ahead);
-    final request = _request(BugScope.since(seen), config);
+    final request = _request(BugScope.since('$seen..$next'), config);
     final id = await _ref.read(bugScanApiProvider).start(ws, request);
     await settings.set(key, next);
     return BugScheduleOutcome(

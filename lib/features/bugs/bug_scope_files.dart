@@ -97,7 +97,14 @@ Future<BugScopeFiles> resolveBugScope(
       if (ref.isEmpty || ref.startsWith('-')) {
         throw GitException('referência inválida: "$ref"');
       }
-      names = lines(await g.git(['diff', '--name-only', '$ref...HEAD']));
+      // `a..b` (the schedule after a merge, R21): exactly that range.
+      names = lines(
+        await g.git([
+          'diff',
+          '--name-only',
+          ref.contains('..') ? ref : '$ref...HEAD',
+        ]),
+      );
     case BugScopeKind.spec:
       final id = scope.value ?? '';
       if (id.isEmpty || id.startsWith('-')) {

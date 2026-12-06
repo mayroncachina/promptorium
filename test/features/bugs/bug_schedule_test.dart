@@ -303,7 +303,7 @@ bugs:
       final out = await scheduler().check(ws);
       expect(out.action, BugScheduleAction.started);
       final r = api.started.single;
-      expect(r.scope, const BugScope.since('m1'));
+      expect(r.scope, const BugScope.since('m1..m2'));
       expect(r.depth, BugScanDepth.quick);
       expect(r.prove, isFalse);
       expect(r.scheduled, isTrue);
@@ -316,7 +316,7 @@ bugs:
       // A merge on the host, seen by the remote tracking ref.
       git.remote = 'm3';
       final next = await scheduler().check(ws);
-      expect(api.started.last.scope, const BugScope.since('m2'));
+      expect(api.started.last.scope, const BugScope.since('m2..m3'));
       await api.finish(next.scanId!);
       await next.done;
       expect(api.started, hasLength(2));
@@ -329,7 +329,7 @@ bugs:
       expect((await scheduler().check(ws)).action, BugScheduleAction.busy);
       api.running = null;
       expect((await scheduler().check(ws)).action, BugScheduleAction.started);
-      expect(api.started.single.scope, const BugScope.since('m1'));
+      expect(api.started.single.scope, const BugScope.since('m1..m2'));
     });
 
     test('história reescrita: recomeça dali, sem varrer', () async {

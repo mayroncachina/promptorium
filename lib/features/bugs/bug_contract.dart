@@ -127,9 +127,19 @@ class BugScope {
   String get label => switch (kind) {
     BugScopeKind.repository => 'Repositório inteiro',
     BugScopeKind.folder => value!,
-    BugScopeKind.since => 'Mudanças desde $value',
+    BugScopeKind.since => _rangeLabel(value!),
     BugScopeKind.spec => 'Arquivos da $value',
   };
+
+  /// `v0.26.0` → "Mudanças desde v0.26.0"; `a1b2c3d..e4f5a6b` (R21, after a
+  /// merge) → "Mudanças de a1b2c3d a e4f5a6b".
+  static String _rangeLabel(String v) {
+    final i = v.indexOf('..');
+    if (i < 0) return 'Mudanças desde $v';
+    String short(String s) => s.length > 7 ? s.substring(0, 7) : s;
+    return 'Mudanças de ${short(v.substring(0, i))} a '
+        '${short(v.substring(i + 2).replaceFirst('.', ''))}';
+  }
 
   static BugScope? fromKey(String? kind, String? value) =>
       switch (BugScopeKind.fromKey(kind)) {

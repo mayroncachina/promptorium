@@ -70,8 +70,7 @@ typedef BugTestWriter = Future<BugTestDraft?> Function(BugTestWriteRequest r);
 /// A execução real: `runStructured`, somente leitura, com a worktree como
 /// pasta de trabalho. Os testes trocam por um escritor falso.
 ///
-/// Integração: quando a T1 criar o fluxo/linha "Bug finder" em Provedores,
-/// trocar [AppFlow.structured] e [RunKind.planner] pelos dela.
+/// Usa a linha "Bug finder" de Provedores (R5), como a varredura.
 final bugTestWriterProvider = Provider<BugTestWriter>(
   (ref) => (r) async {
     final result = await runStructured(
@@ -82,8 +81,8 @@ final bugTestWriterProvider = Provider<BugTestWriter>(
         prompt: r.prompt,
         instructions: r.instructions,
         schema: r.schema,
-        kind: RunKind.planner,
-        flow: AppFlow.structured,
+        kind: RunKind.bugFinder,
+        flow: AppFlow.bugFinder,
         timeout: r.timeout,
         usageStep: 'bugs-provar',
         denyMessage:

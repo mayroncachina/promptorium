@@ -254,6 +254,22 @@ void main() {
       expect(s.lines, 5);
     });
 
+    test('intervalo a..b (após merge, R21): só aquele trecho', () async {
+      await gitIn(root, ['tag', 'v1']);
+      File('$root/lib/b.dart').writeAsStringSync('b1\nb2\n');
+      await gitIn(root, ['commit', '-qam', 'um']);
+      await gitIn(root, ['tag', 'v2']);
+      File('$root/lib/a.dart').writeAsStringSync('a1\n');
+      await gitIn(root, ['commit', '-qam', 'dois']);
+      final s = await resolveBugScope(root, const BugScope.since('v1..v2'));
+      expect(s.paths, ['lib/b.dart']);
+      expect(
+        const BugScope.since('a1b2c3d4e5..f6a7b8c9d0').label,
+        'Mudanças de a1b2c3d a f6a7b8c',
+      );
+      expect(const BugScope.since('v0.26.0').label, 'Mudanças desde v0.26.0');
+    });
+
     test('arquivos da spec: os commits que citam o id', () async {
       File('$root/lib/spec.dart').writeAsStringSync('s\n');
       await gitIn(root, ['add', '.']);
