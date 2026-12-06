@@ -93,7 +93,15 @@ String bugDepthHint(BugScanDepth d) => switch (d) {
 /// Shows [message] in a toast.
 void bugToast(BuildContext context, String message, {SnackBarAction? action}) {
   ScaffoldMessenger.maybeOf(context)
-      ?.showAppToast(SnackBar(content: Text(message), action: action));
+  // With an action a SnackBar persists by default: it would stay on
+  // screen until clicked, hiding the next toasts.
+  ?.showAppToast(
+    SnackBar(
+      content: Text(message),
+      action: action,
+      persist: action == null ? null : false,
+    ),
+  );
 }
 
 /// Runs [action]; when it throws, a toast says what went wrong and null is

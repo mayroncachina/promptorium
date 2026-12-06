@@ -313,6 +313,25 @@ void main() {
   });
 
   group('detail (screen 4)', () {
+    testWidgets('E2E da T6: o aviso "Abrir sessão" some sozinho e não '
+        'segura os avisos seguintes', (tester) async {
+      final h = withFindings();
+      await h.pump(tester, BugsTab(workspace: testWorkspace));
+      await tester.tap(
+        find.text('Dois cliques em "Criar issue" criam duas issues'),
+      );
+      await settle(tester);
+      await tester.tap(key('bug-detail-fix-now'));
+      await settle(tester);
+      expect(find.text('Abrir sessão'), findsOneWidget);
+      await tester.tap(key('bug-detail-debt'));
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 6));
+      await settle(tester);
+      expect(find.text('Abrir sessão'), findsNothing);
+      expect(find.text('DT-01 registrado.'), findsOneWidget);
+    });
+
     testWidgets('R12: snippet with the lines highlighted, fix, proof and the '
         'actions', (tester) async {
       final h = withFindings();
