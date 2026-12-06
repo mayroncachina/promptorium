@@ -22,6 +22,7 @@ import 'features/activities/quota_forecast.dart';
 import 'features/cost/quota_ruler.dart';
 import 'features/board/autopilot.dart';
 import 'features/board/spec_runner.dart';
+import 'features/bugs/bug_schedule.dart';
 import 'features/home/tray_radar.dart';
 import 'features/notifications/agent_alerts.dart';
 import 'features/repository/graph/commit_model_badge.dart';
@@ -140,6 +141,9 @@ Future<void> main() async {
     const Duration(minutes: 2),
     (_) => container.read(prBabysitterProvider.notifier).tick(),
   );
+
+  // SPEC-117 R21: the scheduled bug scans, at start and every 10 minutes.
+  unawaited(container.read(bugSchedulerProvider).start());
 
   // Frame timings to a file, only with PROMPTORIUM_QUADROS (SPEC-049 R7).
   FrameMonitor.fromEnvironment();
