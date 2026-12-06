@@ -22732,6 +22732,2879 @@ class ApproachCritiquesCompanion extends UpdateCompanion<ApproachCritiqueRow> {
   }
 }
 
+class $BugScansTable extends BugScans
+    with TableInfo<$BugScansTable, BugScanRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BugScansTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workspaces (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _scopeKindMeta = const VerificationMeta(
+    'scopeKind',
+  );
+  @override
+  late final GeneratedColumn<String> scopeKind = GeneratedColumn<String>(
+    'scope_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scopeValueMeta = const VerificationMeta(
+    'scopeValue',
+  );
+  @override
+  late final GeneratedColumn<String> scopeValue = GeneratedColumn<String>(
+    'scope_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _focusesMeta = const VerificationMeta(
+    'focuses',
+  );
+  @override
+  late final GeneratedColumn<String> focuses = GeneratedColumn<String>(
+    'focuses',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _depthMeta = const VerificationMeta('depth');
+  @override
+  late final GeneratedColumn<String> depth = GeneratedColumn<String>(
+    'depth',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _proveMeta = const VerificationMeta('prove');
+  @override
+  late final GeneratedColumn<bool> prove = GeneratedColumn<bool>(
+    'prove',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("prove" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _tokenCapMeta = const VerificationMeta(
+    'tokenCap',
+  );
+  @override
+  late final GeneratedColumn<int> tokenCap = GeneratedColumn<int>(
+    'token_cap',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scheduledMeta = const VerificationMeta(
+    'scheduled',
+  );
+  @override
+  late final GeneratedColumn<bool> scheduled = GeneratedColumn<bool>(
+    'scheduled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("scheduled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerMeta = const VerificationMeta(
+    'provider',
+  );
+  @override
+  late final GeneratedColumn<String> provider = GeneratedColumn<String>(
+    'provider',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tokensMeta = const VerificationMeta('tokens');
+  @override
+  late final GeneratedColumn<int> tokens = GeneratedColumn<int>(
+    'tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _headShaMeta = const VerificationMeta(
+    'headSha',
+  );
+  @override
+  late final GeneratedColumn<String> headSha = GeneratedColumn<String>(
+    'head_sha',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _finishedAtMeta = const VerificationMeta(
+    'finishedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> finishedAt = GeneratedColumn<DateTime>(
+    'finished_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _findingsMeta = const VerificationMeta(
+    'findings',
+  );
+  @override
+  late final GeneratedColumn<int> findings = GeneratedColumn<int>(
+    'findings',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _refutedMeta = const VerificationMeta(
+    'refuted',
+  );
+  @override
+  late final GeneratedColumn<int> refuted = GeneratedColumn<int>(
+    'refuted',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _errorMeta = const VerificationMeta('error');
+  @override
+  late final GeneratedColumn<String> error = GeneratedColumn<String>(
+    'error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    scopeKind,
+    scopeValue,
+    focuses,
+    depth,
+    prove,
+    tokenCap,
+    scheduled,
+    state,
+    provider,
+    model,
+    tokens,
+    headSha,
+    startedAt,
+    finishedAt,
+    findings,
+    refuted,
+    error,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bug_scans';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BugScanRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('scope_kind')) {
+      context.handle(
+        _scopeKindMeta,
+        scopeKind.isAcceptableOrUnknown(data['scope_kind']!, _scopeKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_scopeKindMeta);
+    }
+    if (data.containsKey('scope_value')) {
+      context.handle(
+        _scopeValueMeta,
+        scopeValue.isAcceptableOrUnknown(data['scope_value']!, _scopeValueMeta),
+      );
+    }
+    if (data.containsKey('focuses')) {
+      context.handle(
+        _focusesMeta,
+        focuses.isAcceptableOrUnknown(data['focuses']!, _focusesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_focusesMeta);
+    }
+    if (data.containsKey('depth')) {
+      context.handle(
+        _depthMeta,
+        depth.isAcceptableOrUnknown(data['depth']!, _depthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_depthMeta);
+    }
+    if (data.containsKey('prove')) {
+      context.handle(
+        _proveMeta,
+        prove.isAcceptableOrUnknown(data['prove']!, _proveMeta),
+      );
+    }
+    if (data.containsKey('token_cap')) {
+      context.handle(
+        _tokenCapMeta,
+        tokenCap.isAcceptableOrUnknown(data['token_cap']!, _tokenCapMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tokenCapMeta);
+    }
+    if (data.containsKey('scheduled')) {
+      context.handle(
+        _scheduledMeta,
+        scheduled.isAcceptableOrUnknown(data['scheduled']!, _scheduledMeta),
+      );
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stateMeta);
+    }
+    if (data.containsKey('provider')) {
+      context.handle(
+        _providerMeta,
+        provider.isAcceptableOrUnknown(data['provider']!, _providerMeta),
+      );
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    }
+    if (data.containsKey('tokens')) {
+      context.handle(
+        _tokensMeta,
+        tokens.isAcceptableOrUnknown(data['tokens']!, _tokensMeta),
+      );
+    }
+    if (data.containsKey('head_sha')) {
+      context.handle(
+        _headShaMeta,
+        headSha.isAcceptableOrUnknown(data['head_sha']!, _headShaMeta),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('finished_at')) {
+      context.handle(
+        _finishedAtMeta,
+        finishedAt.isAcceptableOrUnknown(data['finished_at']!, _finishedAtMeta),
+      );
+    }
+    if (data.containsKey('findings')) {
+      context.handle(
+        _findingsMeta,
+        findings.isAcceptableOrUnknown(data['findings']!, _findingsMeta),
+      );
+    }
+    if (data.containsKey('refuted')) {
+      context.handle(
+        _refutedMeta,
+        refuted.isAcceptableOrUnknown(data['refuted']!, _refutedMeta),
+      );
+    }
+    if (data.containsKey('error')) {
+      context.handle(
+        _errorMeta,
+        error.isAcceptableOrUnknown(data['error']!, _errorMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BugScanRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BugScanRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      scopeKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope_kind'],
+      )!,
+      scopeValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope_value'],
+      ),
+      focuses: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}focuses'],
+      )!,
+      depth: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}depth'],
+      )!,
+      prove: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}prove'],
+      )!,
+      tokenCap: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}token_cap'],
+      )!,
+      scheduled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}scheduled'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      provider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider'],
+      ),
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      ),
+      tokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tokens'],
+      )!,
+      headSha: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}head_sha'],
+      ),
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      finishedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}finished_at'],
+      ),
+      findings: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}findings'],
+      )!,
+      refuted: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}refuted'],
+      )!,
+      error: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error'],
+      ),
+    );
+  }
+
+  @override
+  $BugScansTable createAlias(String alias) {
+    return $BugScansTable(attachedDatabase, alias);
+  }
+}
+
+class BugScanRow extends DataClass implements Insertable<BugScanRow> {
+  final int id;
+  final int workspaceId;
+
+  /// `BugScopeKind.key` and its value (folder, ref or `SPEC-NNN`).
+  final String scopeKind;
+  final String? scopeValue;
+
+  /// JSON list of `BugFocus.key`.
+  final String focuses;
+
+  /// `BugScanDepth.key`.
+  final String depth;
+  final bool prove;
+  final int tokenCap;
+  final bool scheduled;
+
+  /// `BugScanState.key`.
+  final String state;
+  final String? provider;
+  final String? model;
+  final int tokens;
+
+  /// The commit the scan read (links of the issues, R14).
+  final String? headSha;
+  final DateTime startedAt;
+  final DateTime? finishedAt;
+  final int findings;
+  final int refuted;
+  final String? error;
+  const BugScanRow({
+    required this.id,
+    required this.workspaceId,
+    required this.scopeKind,
+    this.scopeValue,
+    required this.focuses,
+    required this.depth,
+    required this.prove,
+    required this.tokenCap,
+    required this.scheduled,
+    required this.state,
+    this.provider,
+    this.model,
+    required this.tokens,
+    this.headSha,
+    required this.startedAt,
+    this.finishedAt,
+    required this.findings,
+    required this.refuted,
+    this.error,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['workspace_id'] = Variable<int>(workspaceId);
+    map['scope_kind'] = Variable<String>(scopeKind);
+    if (!nullToAbsent || scopeValue != null) {
+      map['scope_value'] = Variable<String>(scopeValue);
+    }
+    map['focuses'] = Variable<String>(focuses);
+    map['depth'] = Variable<String>(depth);
+    map['prove'] = Variable<bool>(prove);
+    map['token_cap'] = Variable<int>(tokenCap);
+    map['scheduled'] = Variable<bool>(scheduled);
+    map['state'] = Variable<String>(state);
+    if (!nullToAbsent || provider != null) {
+      map['provider'] = Variable<String>(provider);
+    }
+    if (!nullToAbsent || model != null) {
+      map['model'] = Variable<String>(model);
+    }
+    map['tokens'] = Variable<int>(tokens);
+    if (!nullToAbsent || headSha != null) {
+      map['head_sha'] = Variable<String>(headSha);
+    }
+    map['started_at'] = Variable<DateTime>(startedAt);
+    if (!nullToAbsent || finishedAt != null) {
+      map['finished_at'] = Variable<DateTime>(finishedAt);
+    }
+    map['findings'] = Variable<int>(findings);
+    map['refuted'] = Variable<int>(refuted);
+    if (!nullToAbsent || error != null) {
+      map['error'] = Variable<String>(error);
+    }
+    return map;
+  }
+
+  BugScansCompanion toCompanion(bool nullToAbsent) {
+    return BugScansCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      scopeKind: Value(scopeKind),
+      scopeValue: scopeValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(scopeValue),
+      focuses: Value(focuses),
+      depth: Value(depth),
+      prove: Value(prove),
+      tokenCap: Value(tokenCap),
+      scheduled: Value(scheduled),
+      state: Value(state),
+      provider: provider == null && nullToAbsent
+          ? const Value.absent()
+          : Value(provider),
+      model: model == null && nullToAbsent
+          ? const Value.absent()
+          : Value(model),
+      tokens: Value(tokens),
+      headSha: headSha == null && nullToAbsent
+          ? const Value.absent()
+          : Value(headSha),
+      startedAt: Value(startedAt),
+      finishedAt: finishedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finishedAt),
+      findings: Value(findings),
+      refuted: Value(refuted),
+      error: error == null && nullToAbsent
+          ? const Value.absent()
+          : Value(error),
+    );
+  }
+
+  factory BugScanRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BugScanRow(
+      id: serializer.fromJson<int>(json['id']),
+      workspaceId: serializer.fromJson<int>(json['workspaceId']),
+      scopeKind: serializer.fromJson<String>(json['scopeKind']),
+      scopeValue: serializer.fromJson<String?>(json['scopeValue']),
+      focuses: serializer.fromJson<String>(json['focuses']),
+      depth: serializer.fromJson<String>(json['depth']),
+      prove: serializer.fromJson<bool>(json['prove']),
+      tokenCap: serializer.fromJson<int>(json['tokenCap']),
+      scheduled: serializer.fromJson<bool>(json['scheduled']),
+      state: serializer.fromJson<String>(json['state']),
+      provider: serializer.fromJson<String?>(json['provider']),
+      model: serializer.fromJson<String?>(json['model']),
+      tokens: serializer.fromJson<int>(json['tokens']),
+      headSha: serializer.fromJson<String?>(json['headSha']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
+      findings: serializer.fromJson<int>(json['findings']),
+      refuted: serializer.fromJson<int>(json['refuted']),
+      error: serializer.fromJson<String?>(json['error']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'workspaceId': serializer.toJson<int>(workspaceId),
+      'scopeKind': serializer.toJson<String>(scopeKind),
+      'scopeValue': serializer.toJson<String?>(scopeValue),
+      'focuses': serializer.toJson<String>(focuses),
+      'depth': serializer.toJson<String>(depth),
+      'prove': serializer.toJson<bool>(prove),
+      'tokenCap': serializer.toJson<int>(tokenCap),
+      'scheduled': serializer.toJson<bool>(scheduled),
+      'state': serializer.toJson<String>(state),
+      'provider': serializer.toJson<String?>(provider),
+      'model': serializer.toJson<String?>(model),
+      'tokens': serializer.toJson<int>(tokens),
+      'headSha': serializer.toJson<String?>(headSha),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'finishedAt': serializer.toJson<DateTime?>(finishedAt),
+      'findings': serializer.toJson<int>(findings),
+      'refuted': serializer.toJson<int>(refuted),
+      'error': serializer.toJson<String?>(error),
+    };
+  }
+
+  BugScanRow copyWith({
+    int? id,
+    int? workspaceId,
+    String? scopeKind,
+    Value<String?> scopeValue = const Value.absent(),
+    String? focuses,
+    String? depth,
+    bool? prove,
+    int? tokenCap,
+    bool? scheduled,
+    String? state,
+    Value<String?> provider = const Value.absent(),
+    Value<String?> model = const Value.absent(),
+    int? tokens,
+    Value<String?> headSha = const Value.absent(),
+    DateTime? startedAt,
+    Value<DateTime?> finishedAt = const Value.absent(),
+    int? findings,
+    int? refuted,
+    Value<String?> error = const Value.absent(),
+  }) => BugScanRow(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    scopeKind: scopeKind ?? this.scopeKind,
+    scopeValue: scopeValue.present ? scopeValue.value : this.scopeValue,
+    focuses: focuses ?? this.focuses,
+    depth: depth ?? this.depth,
+    prove: prove ?? this.prove,
+    tokenCap: tokenCap ?? this.tokenCap,
+    scheduled: scheduled ?? this.scheduled,
+    state: state ?? this.state,
+    provider: provider.present ? provider.value : this.provider,
+    model: model.present ? model.value : this.model,
+    tokens: tokens ?? this.tokens,
+    headSha: headSha.present ? headSha.value : this.headSha,
+    startedAt: startedAt ?? this.startedAt,
+    finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
+    findings: findings ?? this.findings,
+    refuted: refuted ?? this.refuted,
+    error: error.present ? error.value : this.error,
+  );
+  BugScanRow copyWithCompanion(BugScansCompanion data) {
+    return BugScanRow(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      scopeKind: data.scopeKind.present ? data.scopeKind.value : this.scopeKind,
+      scopeValue: data.scopeValue.present
+          ? data.scopeValue.value
+          : this.scopeValue,
+      focuses: data.focuses.present ? data.focuses.value : this.focuses,
+      depth: data.depth.present ? data.depth.value : this.depth,
+      prove: data.prove.present ? data.prove.value : this.prove,
+      tokenCap: data.tokenCap.present ? data.tokenCap.value : this.tokenCap,
+      scheduled: data.scheduled.present ? data.scheduled.value : this.scheduled,
+      state: data.state.present ? data.state.value : this.state,
+      provider: data.provider.present ? data.provider.value : this.provider,
+      model: data.model.present ? data.model.value : this.model,
+      tokens: data.tokens.present ? data.tokens.value : this.tokens,
+      headSha: data.headSha.present ? data.headSha.value : this.headSha,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      finishedAt: data.finishedAt.present
+          ? data.finishedAt.value
+          : this.finishedAt,
+      findings: data.findings.present ? data.findings.value : this.findings,
+      refuted: data.refuted.present ? data.refuted.value : this.refuted,
+      error: data.error.present ? data.error.value : this.error,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BugScanRow(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('scopeKind: $scopeKind, ')
+          ..write('scopeValue: $scopeValue, ')
+          ..write('focuses: $focuses, ')
+          ..write('depth: $depth, ')
+          ..write('prove: $prove, ')
+          ..write('tokenCap: $tokenCap, ')
+          ..write('scheduled: $scheduled, ')
+          ..write('state: $state, ')
+          ..write('provider: $provider, ')
+          ..write('model: $model, ')
+          ..write('tokens: $tokens, ')
+          ..write('headSha: $headSha, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('findings: $findings, ')
+          ..write('refuted: $refuted, ')
+          ..write('error: $error')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    scopeKind,
+    scopeValue,
+    focuses,
+    depth,
+    prove,
+    tokenCap,
+    scheduled,
+    state,
+    provider,
+    model,
+    tokens,
+    headSha,
+    startedAt,
+    finishedAt,
+    findings,
+    refuted,
+    error,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BugScanRow &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.scopeKind == this.scopeKind &&
+          other.scopeValue == this.scopeValue &&
+          other.focuses == this.focuses &&
+          other.depth == this.depth &&
+          other.prove == this.prove &&
+          other.tokenCap == this.tokenCap &&
+          other.scheduled == this.scheduled &&
+          other.state == this.state &&
+          other.provider == this.provider &&
+          other.model == this.model &&
+          other.tokens == this.tokens &&
+          other.headSha == this.headSha &&
+          other.startedAt == this.startedAt &&
+          other.finishedAt == this.finishedAt &&
+          other.findings == this.findings &&
+          other.refuted == this.refuted &&
+          other.error == this.error);
+}
+
+class BugScansCompanion extends UpdateCompanion<BugScanRow> {
+  final Value<int> id;
+  final Value<int> workspaceId;
+  final Value<String> scopeKind;
+  final Value<String?> scopeValue;
+  final Value<String> focuses;
+  final Value<String> depth;
+  final Value<bool> prove;
+  final Value<int> tokenCap;
+  final Value<bool> scheduled;
+  final Value<String> state;
+  final Value<String?> provider;
+  final Value<String?> model;
+  final Value<int> tokens;
+  final Value<String?> headSha;
+  final Value<DateTime> startedAt;
+  final Value<DateTime?> finishedAt;
+  final Value<int> findings;
+  final Value<int> refuted;
+  final Value<String?> error;
+  const BugScansCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.scopeKind = const Value.absent(),
+    this.scopeValue = const Value.absent(),
+    this.focuses = const Value.absent(),
+    this.depth = const Value.absent(),
+    this.prove = const Value.absent(),
+    this.tokenCap = const Value.absent(),
+    this.scheduled = const Value.absent(),
+    this.state = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.model = const Value.absent(),
+    this.tokens = const Value.absent(),
+    this.headSha = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.findings = const Value.absent(),
+    this.refuted = const Value.absent(),
+    this.error = const Value.absent(),
+  });
+  BugScansCompanion.insert({
+    this.id = const Value.absent(),
+    required int workspaceId,
+    required String scopeKind,
+    this.scopeValue = const Value.absent(),
+    required String focuses,
+    required String depth,
+    this.prove = const Value.absent(),
+    required int tokenCap,
+    this.scheduled = const Value.absent(),
+    required String state,
+    this.provider = const Value.absent(),
+    this.model = const Value.absent(),
+    this.tokens = const Value.absent(),
+    this.headSha = const Value.absent(),
+    required DateTime startedAt,
+    this.finishedAt = const Value.absent(),
+    this.findings = const Value.absent(),
+    this.refuted = const Value.absent(),
+    this.error = const Value.absent(),
+  }) : workspaceId = Value(workspaceId),
+       scopeKind = Value(scopeKind),
+       focuses = Value(focuses),
+       depth = Value(depth),
+       tokenCap = Value(tokenCap),
+       state = Value(state),
+       startedAt = Value(startedAt);
+  static Insertable<BugScanRow> custom({
+    Expression<int>? id,
+    Expression<int>? workspaceId,
+    Expression<String>? scopeKind,
+    Expression<String>? scopeValue,
+    Expression<String>? focuses,
+    Expression<String>? depth,
+    Expression<bool>? prove,
+    Expression<int>? tokenCap,
+    Expression<bool>? scheduled,
+    Expression<String>? state,
+    Expression<String>? provider,
+    Expression<String>? model,
+    Expression<int>? tokens,
+    Expression<String>? headSha,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? finishedAt,
+    Expression<int>? findings,
+    Expression<int>? refuted,
+    Expression<String>? error,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (scopeKind != null) 'scope_kind': scopeKind,
+      if (scopeValue != null) 'scope_value': scopeValue,
+      if (focuses != null) 'focuses': focuses,
+      if (depth != null) 'depth': depth,
+      if (prove != null) 'prove': prove,
+      if (tokenCap != null) 'token_cap': tokenCap,
+      if (scheduled != null) 'scheduled': scheduled,
+      if (state != null) 'state': state,
+      if (provider != null) 'provider': provider,
+      if (model != null) 'model': model,
+      if (tokens != null) 'tokens': tokens,
+      if (headSha != null) 'head_sha': headSha,
+      if (startedAt != null) 'started_at': startedAt,
+      if (finishedAt != null) 'finished_at': finishedAt,
+      if (findings != null) 'findings': findings,
+      if (refuted != null) 'refuted': refuted,
+      if (error != null) 'error': error,
+    });
+  }
+
+  BugScansCompanion copyWith({
+    Value<int>? id,
+    Value<int>? workspaceId,
+    Value<String>? scopeKind,
+    Value<String?>? scopeValue,
+    Value<String>? focuses,
+    Value<String>? depth,
+    Value<bool>? prove,
+    Value<int>? tokenCap,
+    Value<bool>? scheduled,
+    Value<String>? state,
+    Value<String?>? provider,
+    Value<String?>? model,
+    Value<int>? tokens,
+    Value<String?>? headSha,
+    Value<DateTime>? startedAt,
+    Value<DateTime?>? finishedAt,
+    Value<int>? findings,
+    Value<int>? refuted,
+    Value<String?>? error,
+  }) {
+    return BugScansCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      scopeKind: scopeKind ?? this.scopeKind,
+      scopeValue: scopeValue ?? this.scopeValue,
+      focuses: focuses ?? this.focuses,
+      depth: depth ?? this.depth,
+      prove: prove ?? this.prove,
+      tokenCap: tokenCap ?? this.tokenCap,
+      scheduled: scheduled ?? this.scheduled,
+      state: state ?? this.state,
+      provider: provider ?? this.provider,
+      model: model ?? this.model,
+      tokens: tokens ?? this.tokens,
+      headSha: headSha ?? this.headSha,
+      startedAt: startedAt ?? this.startedAt,
+      finishedAt: finishedAt ?? this.finishedAt,
+      findings: findings ?? this.findings,
+      refuted: refuted ?? this.refuted,
+      error: error ?? this.error,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (scopeKind.present) {
+      map['scope_kind'] = Variable<String>(scopeKind.value);
+    }
+    if (scopeValue.present) {
+      map['scope_value'] = Variable<String>(scopeValue.value);
+    }
+    if (focuses.present) {
+      map['focuses'] = Variable<String>(focuses.value);
+    }
+    if (depth.present) {
+      map['depth'] = Variable<String>(depth.value);
+    }
+    if (prove.present) {
+      map['prove'] = Variable<bool>(prove.value);
+    }
+    if (tokenCap.present) {
+      map['token_cap'] = Variable<int>(tokenCap.value);
+    }
+    if (scheduled.present) {
+      map['scheduled'] = Variable<bool>(scheduled.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (provider.present) {
+      map['provider'] = Variable<String>(provider.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (tokens.present) {
+      map['tokens'] = Variable<int>(tokens.value);
+    }
+    if (headSha.present) {
+      map['head_sha'] = Variable<String>(headSha.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (finishedAt.present) {
+      map['finished_at'] = Variable<DateTime>(finishedAt.value);
+    }
+    if (findings.present) {
+      map['findings'] = Variable<int>(findings.value);
+    }
+    if (refuted.present) {
+      map['refuted'] = Variable<int>(refuted.value);
+    }
+    if (error.present) {
+      map['error'] = Variable<String>(error.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BugScansCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('scopeKind: $scopeKind, ')
+          ..write('scopeValue: $scopeValue, ')
+          ..write('focuses: $focuses, ')
+          ..write('depth: $depth, ')
+          ..write('prove: $prove, ')
+          ..write('tokenCap: $tokenCap, ')
+          ..write('scheduled: $scheduled, ')
+          ..write('state: $state, ')
+          ..write('provider: $provider, ')
+          ..write('model: $model, ')
+          ..write('tokens: $tokens, ')
+          ..write('headSha: $headSha, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('findings: $findings, ')
+          ..write('refuted: $refuted, ')
+          ..write('error: $error')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BugFindingsTable extends BugFindings
+    with TableInfo<$BugFindingsTable, BugFindingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BugFindingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _scanIdMeta = const VerificationMeta('scanId');
+  @override
+  late final GeneratedColumn<int> scanId = GeneratedColumn<int>(
+    'scan_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES bug_scans (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workspaces (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _fingerprintMeta = const VerificationMeta(
+    'fingerprint',
+  );
+  @override
+  late final GeneratedColumn<String> fingerprint = GeneratedColumn<String>(
+    'fingerprint',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _focusMeta = const VerificationMeta('focus');
+  @override
+  late final GeneratedColumn<String> focus = GeneratedColumn<String>(
+    'focus',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileMeta = const VerificationMeta('file');
+  @override
+  late final GeneratedColumn<String> file = GeneratedColumn<String>(
+    'file',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+    'symbol',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startLineMeta = const VerificationMeta(
+    'startLine',
+  );
+  @override
+  late final GeneratedColumn<int> startLine = GeneratedColumn<int>(
+    'start_line',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endLineMeta = const VerificationMeta(
+    'endLine',
+  );
+  @override
+  late final GeneratedColumn<int> endLine = GeneratedColumn<int>(
+    'end_line',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _snippetMeta = const VerificationMeta(
+    'snippet',
+  );
+  @override
+  late final GeneratedColumn<String> snippet = GeneratedColumn<String>(
+    'snippet',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _snippetStartMeta = const VerificationMeta(
+    'snippetStart',
+  );
+  @override
+  late final GeneratedColumn<int> snippetStart = GeneratedColumn<int>(
+    'snippet_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _whatHappensMeta = const VerificationMeta(
+    'whatHappens',
+  );
+  @override
+  late final GeneratedColumn<String> whatHappens = GeneratedColumn<String>(
+    'what_happens',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _howToReproduceMeta = const VerificationMeta(
+    'howToReproduce',
+  );
+  @override
+  late final GeneratedColumn<String> howToReproduce = GeneratedColumn<String>(
+    'how_to_reproduce',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _severityMeta = const VerificationMeta(
+    'severity',
+  );
+  @override
+  late final GeneratedColumn<String> severity = GeneratedColumn<String>(
+    'severity',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _confidenceMeta = const VerificationMeta(
+    'confidence',
+  );
+  @override
+  late final GeneratedColumn<String> confidence = GeneratedColumn<String>(
+    'confidence',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _suggestedFixMeta = const VerificationMeta(
+    'suggestedFix',
+  );
+  @override
+  late final GeneratedColumn<String> suggestedFix = GeneratedColumn<String>(
+    'suggested_fix',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _verificationMeta = const VerificationMeta(
+    'verification',
+  );
+  @override
+  late final GeneratedColumn<String> verification = GeneratedColumn<String>(
+    'verification',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _proofMeta = const VerificationMeta('proof');
+  @override
+  late final GeneratedColumn<String> proof = GeneratedColumn<String>(
+    'proof',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _issueMeta = const VerificationMeta('issue');
+  @override
+  late final GeneratedColumn<int> issue = GeneratedColumn<int>(
+    'issue',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dismissReasonMeta = const VerificationMeta(
+    'dismissReason',
+  );
+  @override
+  late final GeneratedColumn<String> dismissReason = GeneratedColumn<String>(
+    'dismiss_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _foundAtMeta = const VerificationMeta(
+    'foundAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> foundAt = GeneratedColumn<DateTime>(
+    'found_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    scanId,
+    workspaceId,
+    fingerprint,
+    title,
+    focus,
+    file,
+    symbol,
+    startLine,
+    endLine,
+    snippet,
+    snippetStart,
+    whatHappens,
+    howToReproduce,
+    severity,
+    confidence,
+    suggestedFix,
+    verification,
+    proof,
+    state,
+    issue,
+    sessionId,
+    dismissReason,
+    foundAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bug_findings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BugFindingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('scan_id')) {
+      context.handle(
+        _scanIdMeta,
+        scanId.isAcceptableOrUnknown(data['scan_id']!, _scanIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_scanIdMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('fingerprint')) {
+      context.handle(
+        _fingerprintMeta,
+        fingerprint.isAcceptableOrUnknown(
+          data['fingerprint']!,
+          _fingerprintMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_fingerprintMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('focus')) {
+      context.handle(
+        _focusMeta,
+        focus.isAcceptableOrUnknown(data['focus']!, _focusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_focusMeta);
+    }
+    if (data.containsKey('file')) {
+      context.handle(
+        _fileMeta,
+        file.isAcceptableOrUnknown(data['file']!, _fileMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileMeta);
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(
+        _symbolMeta,
+        symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta),
+      );
+    }
+    if (data.containsKey('start_line')) {
+      context.handle(
+        _startLineMeta,
+        startLine.isAcceptableOrUnknown(data['start_line']!, _startLineMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startLineMeta);
+    }
+    if (data.containsKey('end_line')) {
+      context.handle(
+        _endLineMeta,
+        endLine.isAcceptableOrUnknown(data['end_line']!, _endLineMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endLineMeta);
+    }
+    if (data.containsKey('snippet')) {
+      context.handle(
+        _snippetMeta,
+        snippet.isAcceptableOrUnknown(data['snippet']!, _snippetMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_snippetMeta);
+    }
+    if (data.containsKey('snippet_start')) {
+      context.handle(
+        _snippetStartMeta,
+        snippetStart.isAcceptableOrUnknown(
+          data['snippet_start']!,
+          _snippetStartMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_snippetStartMeta);
+    }
+    if (data.containsKey('what_happens')) {
+      context.handle(
+        _whatHappensMeta,
+        whatHappens.isAcceptableOrUnknown(
+          data['what_happens']!,
+          _whatHappensMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_whatHappensMeta);
+    }
+    if (data.containsKey('how_to_reproduce')) {
+      context.handle(
+        _howToReproduceMeta,
+        howToReproduce.isAcceptableOrUnknown(
+          data['how_to_reproduce']!,
+          _howToReproduceMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_howToReproduceMeta);
+    }
+    if (data.containsKey('severity')) {
+      context.handle(
+        _severityMeta,
+        severity.isAcceptableOrUnknown(data['severity']!, _severityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_severityMeta);
+    }
+    if (data.containsKey('confidence')) {
+      context.handle(
+        _confidenceMeta,
+        confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_confidenceMeta);
+    }
+    if (data.containsKey('suggested_fix')) {
+      context.handle(
+        _suggestedFixMeta,
+        suggestedFix.isAcceptableOrUnknown(
+          data['suggested_fix']!,
+          _suggestedFixMeta,
+        ),
+      );
+    }
+    if (data.containsKey('verification')) {
+      context.handle(
+        _verificationMeta,
+        verification.isAcceptableOrUnknown(
+          data['verification']!,
+          _verificationMeta,
+        ),
+      );
+    }
+    if (data.containsKey('proof')) {
+      context.handle(
+        _proofMeta,
+        proof.isAcceptableOrUnknown(data['proof']!, _proofMeta),
+      );
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stateMeta);
+    }
+    if (data.containsKey('issue')) {
+      context.handle(
+        _issueMeta,
+        issue.isAcceptableOrUnknown(data['issue']!, _issueMeta),
+      );
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    }
+    if (data.containsKey('dismiss_reason')) {
+      context.handle(
+        _dismissReasonMeta,
+        dismissReason.isAcceptableOrUnknown(
+          data['dismiss_reason']!,
+          _dismissReasonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('found_at')) {
+      context.handle(
+        _foundAtMeta,
+        foundAt.isAcceptableOrUnknown(data['found_at']!, _foundAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_foundAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BugFindingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BugFindingRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      scanId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}scan_id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      fingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fingerprint'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      focus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}focus'],
+      )!,
+      file: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file'],
+      )!,
+      symbol: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}symbol'],
+      ),
+      startLine: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_line'],
+      )!,
+      endLine: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}end_line'],
+      )!,
+      snippet: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}snippet'],
+      )!,
+      snippetStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}snippet_start'],
+      )!,
+      whatHappens: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}what_happens'],
+      )!,
+      howToReproduce: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}how_to_reproduce'],
+      )!,
+      severity: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}severity'],
+      )!,
+      confidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}confidence'],
+      )!,
+      suggestedFix: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}suggested_fix'],
+      ),
+      verification: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}verification'],
+      ),
+      proof: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}proof'],
+      ),
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      issue: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}issue'],
+      ),
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      ),
+      dismissReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dismiss_reason'],
+      ),
+      foundAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}found_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BugFindingsTable createAlias(String alias) {
+    return $BugFindingsTable(attachedDatabase, alias);
+  }
+}
+
+class BugFindingRow extends DataClass implements Insertable<BugFindingRow> {
+  final int id;
+  final int scanId;
+
+  /// Copied from the scan: R13 and R16 look findings up by workspace.
+  final int workspaceId;
+  final String fingerprint;
+  final String title;
+
+  /// `BugFocus.key`.
+  final String focus;
+  final String file;
+  final String? symbol;
+  final int startLine;
+  final int endLine;
+  final String snippet;
+  final int snippetStart;
+  final String whatHappens;
+
+  /// JSON list of strings.
+  final String howToReproduce;
+
+  /// `BugSeverity.key` / `BugConfidence.key`.
+  final String severity;
+  final String confidence;
+  final String? suggestedFix;
+  final String? verification;
+
+  /// JSON of `BugProof`.
+  final String? proof;
+
+  /// `BugFindingState.key`.
+  final String state;
+  final int? issue;
+  final String? sessionId;
+
+  /// `BugDismissReason.key`.
+  final String? dismissReason;
+  final DateTime foundAt;
+  const BugFindingRow({
+    required this.id,
+    required this.scanId,
+    required this.workspaceId,
+    required this.fingerprint,
+    required this.title,
+    required this.focus,
+    required this.file,
+    this.symbol,
+    required this.startLine,
+    required this.endLine,
+    required this.snippet,
+    required this.snippetStart,
+    required this.whatHappens,
+    required this.howToReproduce,
+    required this.severity,
+    required this.confidence,
+    this.suggestedFix,
+    this.verification,
+    this.proof,
+    required this.state,
+    this.issue,
+    this.sessionId,
+    this.dismissReason,
+    required this.foundAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['scan_id'] = Variable<int>(scanId);
+    map['workspace_id'] = Variable<int>(workspaceId);
+    map['fingerprint'] = Variable<String>(fingerprint);
+    map['title'] = Variable<String>(title);
+    map['focus'] = Variable<String>(focus);
+    map['file'] = Variable<String>(file);
+    if (!nullToAbsent || symbol != null) {
+      map['symbol'] = Variable<String>(symbol);
+    }
+    map['start_line'] = Variable<int>(startLine);
+    map['end_line'] = Variable<int>(endLine);
+    map['snippet'] = Variable<String>(snippet);
+    map['snippet_start'] = Variable<int>(snippetStart);
+    map['what_happens'] = Variable<String>(whatHappens);
+    map['how_to_reproduce'] = Variable<String>(howToReproduce);
+    map['severity'] = Variable<String>(severity);
+    map['confidence'] = Variable<String>(confidence);
+    if (!nullToAbsent || suggestedFix != null) {
+      map['suggested_fix'] = Variable<String>(suggestedFix);
+    }
+    if (!nullToAbsent || verification != null) {
+      map['verification'] = Variable<String>(verification);
+    }
+    if (!nullToAbsent || proof != null) {
+      map['proof'] = Variable<String>(proof);
+    }
+    map['state'] = Variable<String>(state);
+    if (!nullToAbsent || issue != null) {
+      map['issue'] = Variable<int>(issue);
+    }
+    if (!nullToAbsent || sessionId != null) {
+      map['session_id'] = Variable<String>(sessionId);
+    }
+    if (!nullToAbsent || dismissReason != null) {
+      map['dismiss_reason'] = Variable<String>(dismissReason);
+    }
+    map['found_at'] = Variable<DateTime>(foundAt);
+    return map;
+  }
+
+  BugFindingsCompanion toCompanion(bool nullToAbsent) {
+    return BugFindingsCompanion(
+      id: Value(id),
+      scanId: Value(scanId),
+      workspaceId: Value(workspaceId),
+      fingerprint: Value(fingerprint),
+      title: Value(title),
+      focus: Value(focus),
+      file: Value(file),
+      symbol: symbol == null && nullToAbsent
+          ? const Value.absent()
+          : Value(symbol),
+      startLine: Value(startLine),
+      endLine: Value(endLine),
+      snippet: Value(snippet),
+      snippetStart: Value(snippetStart),
+      whatHappens: Value(whatHappens),
+      howToReproduce: Value(howToReproduce),
+      severity: Value(severity),
+      confidence: Value(confidence),
+      suggestedFix: suggestedFix == null && nullToAbsent
+          ? const Value.absent()
+          : Value(suggestedFix),
+      verification: verification == null && nullToAbsent
+          ? const Value.absent()
+          : Value(verification),
+      proof: proof == null && nullToAbsent
+          ? const Value.absent()
+          : Value(proof),
+      state: Value(state),
+      issue: issue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(issue),
+      sessionId: sessionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sessionId),
+      dismissReason: dismissReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dismissReason),
+      foundAt: Value(foundAt),
+    );
+  }
+
+  factory BugFindingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BugFindingRow(
+      id: serializer.fromJson<int>(json['id']),
+      scanId: serializer.fromJson<int>(json['scanId']),
+      workspaceId: serializer.fromJson<int>(json['workspaceId']),
+      fingerprint: serializer.fromJson<String>(json['fingerprint']),
+      title: serializer.fromJson<String>(json['title']),
+      focus: serializer.fromJson<String>(json['focus']),
+      file: serializer.fromJson<String>(json['file']),
+      symbol: serializer.fromJson<String?>(json['symbol']),
+      startLine: serializer.fromJson<int>(json['startLine']),
+      endLine: serializer.fromJson<int>(json['endLine']),
+      snippet: serializer.fromJson<String>(json['snippet']),
+      snippetStart: serializer.fromJson<int>(json['snippetStart']),
+      whatHappens: serializer.fromJson<String>(json['whatHappens']),
+      howToReproduce: serializer.fromJson<String>(json['howToReproduce']),
+      severity: serializer.fromJson<String>(json['severity']),
+      confidence: serializer.fromJson<String>(json['confidence']),
+      suggestedFix: serializer.fromJson<String?>(json['suggestedFix']),
+      verification: serializer.fromJson<String?>(json['verification']),
+      proof: serializer.fromJson<String?>(json['proof']),
+      state: serializer.fromJson<String>(json['state']),
+      issue: serializer.fromJson<int?>(json['issue']),
+      sessionId: serializer.fromJson<String?>(json['sessionId']),
+      dismissReason: serializer.fromJson<String?>(json['dismissReason']),
+      foundAt: serializer.fromJson<DateTime>(json['foundAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'scanId': serializer.toJson<int>(scanId),
+      'workspaceId': serializer.toJson<int>(workspaceId),
+      'fingerprint': serializer.toJson<String>(fingerprint),
+      'title': serializer.toJson<String>(title),
+      'focus': serializer.toJson<String>(focus),
+      'file': serializer.toJson<String>(file),
+      'symbol': serializer.toJson<String?>(symbol),
+      'startLine': serializer.toJson<int>(startLine),
+      'endLine': serializer.toJson<int>(endLine),
+      'snippet': serializer.toJson<String>(snippet),
+      'snippetStart': serializer.toJson<int>(snippetStart),
+      'whatHappens': serializer.toJson<String>(whatHappens),
+      'howToReproduce': serializer.toJson<String>(howToReproduce),
+      'severity': serializer.toJson<String>(severity),
+      'confidence': serializer.toJson<String>(confidence),
+      'suggestedFix': serializer.toJson<String?>(suggestedFix),
+      'verification': serializer.toJson<String?>(verification),
+      'proof': serializer.toJson<String?>(proof),
+      'state': serializer.toJson<String>(state),
+      'issue': serializer.toJson<int?>(issue),
+      'sessionId': serializer.toJson<String?>(sessionId),
+      'dismissReason': serializer.toJson<String?>(dismissReason),
+      'foundAt': serializer.toJson<DateTime>(foundAt),
+    };
+  }
+
+  BugFindingRow copyWith({
+    int? id,
+    int? scanId,
+    int? workspaceId,
+    String? fingerprint,
+    String? title,
+    String? focus,
+    String? file,
+    Value<String?> symbol = const Value.absent(),
+    int? startLine,
+    int? endLine,
+    String? snippet,
+    int? snippetStart,
+    String? whatHappens,
+    String? howToReproduce,
+    String? severity,
+    String? confidence,
+    Value<String?> suggestedFix = const Value.absent(),
+    Value<String?> verification = const Value.absent(),
+    Value<String?> proof = const Value.absent(),
+    String? state,
+    Value<int?> issue = const Value.absent(),
+    Value<String?> sessionId = const Value.absent(),
+    Value<String?> dismissReason = const Value.absent(),
+    DateTime? foundAt,
+  }) => BugFindingRow(
+    id: id ?? this.id,
+    scanId: scanId ?? this.scanId,
+    workspaceId: workspaceId ?? this.workspaceId,
+    fingerprint: fingerprint ?? this.fingerprint,
+    title: title ?? this.title,
+    focus: focus ?? this.focus,
+    file: file ?? this.file,
+    symbol: symbol.present ? symbol.value : this.symbol,
+    startLine: startLine ?? this.startLine,
+    endLine: endLine ?? this.endLine,
+    snippet: snippet ?? this.snippet,
+    snippetStart: snippetStart ?? this.snippetStart,
+    whatHappens: whatHappens ?? this.whatHappens,
+    howToReproduce: howToReproduce ?? this.howToReproduce,
+    severity: severity ?? this.severity,
+    confidence: confidence ?? this.confidence,
+    suggestedFix: suggestedFix.present ? suggestedFix.value : this.suggestedFix,
+    verification: verification.present ? verification.value : this.verification,
+    proof: proof.present ? proof.value : this.proof,
+    state: state ?? this.state,
+    issue: issue.present ? issue.value : this.issue,
+    sessionId: sessionId.present ? sessionId.value : this.sessionId,
+    dismissReason: dismissReason.present
+        ? dismissReason.value
+        : this.dismissReason,
+    foundAt: foundAt ?? this.foundAt,
+  );
+  BugFindingRow copyWithCompanion(BugFindingsCompanion data) {
+    return BugFindingRow(
+      id: data.id.present ? data.id.value : this.id,
+      scanId: data.scanId.present ? data.scanId.value : this.scanId,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      fingerprint: data.fingerprint.present
+          ? data.fingerprint.value
+          : this.fingerprint,
+      title: data.title.present ? data.title.value : this.title,
+      focus: data.focus.present ? data.focus.value : this.focus,
+      file: data.file.present ? data.file.value : this.file,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      startLine: data.startLine.present ? data.startLine.value : this.startLine,
+      endLine: data.endLine.present ? data.endLine.value : this.endLine,
+      snippet: data.snippet.present ? data.snippet.value : this.snippet,
+      snippetStart: data.snippetStart.present
+          ? data.snippetStart.value
+          : this.snippetStart,
+      whatHappens: data.whatHappens.present
+          ? data.whatHappens.value
+          : this.whatHappens,
+      howToReproduce: data.howToReproduce.present
+          ? data.howToReproduce.value
+          : this.howToReproduce,
+      severity: data.severity.present ? data.severity.value : this.severity,
+      confidence: data.confidence.present
+          ? data.confidence.value
+          : this.confidence,
+      suggestedFix: data.suggestedFix.present
+          ? data.suggestedFix.value
+          : this.suggestedFix,
+      verification: data.verification.present
+          ? data.verification.value
+          : this.verification,
+      proof: data.proof.present ? data.proof.value : this.proof,
+      state: data.state.present ? data.state.value : this.state,
+      issue: data.issue.present ? data.issue.value : this.issue,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      dismissReason: data.dismissReason.present
+          ? data.dismissReason.value
+          : this.dismissReason,
+      foundAt: data.foundAt.present ? data.foundAt.value : this.foundAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BugFindingRow(')
+          ..write('id: $id, ')
+          ..write('scanId: $scanId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('title: $title, ')
+          ..write('focus: $focus, ')
+          ..write('file: $file, ')
+          ..write('symbol: $symbol, ')
+          ..write('startLine: $startLine, ')
+          ..write('endLine: $endLine, ')
+          ..write('snippet: $snippet, ')
+          ..write('snippetStart: $snippetStart, ')
+          ..write('whatHappens: $whatHappens, ')
+          ..write('howToReproduce: $howToReproduce, ')
+          ..write('severity: $severity, ')
+          ..write('confidence: $confidence, ')
+          ..write('suggestedFix: $suggestedFix, ')
+          ..write('verification: $verification, ')
+          ..write('proof: $proof, ')
+          ..write('state: $state, ')
+          ..write('issue: $issue, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('dismissReason: $dismissReason, ')
+          ..write('foundAt: $foundAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    scanId,
+    workspaceId,
+    fingerprint,
+    title,
+    focus,
+    file,
+    symbol,
+    startLine,
+    endLine,
+    snippet,
+    snippetStart,
+    whatHappens,
+    howToReproduce,
+    severity,
+    confidence,
+    suggestedFix,
+    verification,
+    proof,
+    state,
+    issue,
+    sessionId,
+    dismissReason,
+    foundAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BugFindingRow &&
+          other.id == this.id &&
+          other.scanId == this.scanId &&
+          other.workspaceId == this.workspaceId &&
+          other.fingerprint == this.fingerprint &&
+          other.title == this.title &&
+          other.focus == this.focus &&
+          other.file == this.file &&
+          other.symbol == this.symbol &&
+          other.startLine == this.startLine &&
+          other.endLine == this.endLine &&
+          other.snippet == this.snippet &&
+          other.snippetStart == this.snippetStart &&
+          other.whatHappens == this.whatHappens &&
+          other.howToReproduce == this.howToReproduce &&
+          other.severity == this.severity &&
+          other.confidence == this.confidence &&
+          other.suggestedFix == this.suggestedFix &&
+          other.verification == this.verification &&
+          other.proof == this.proof &&
+          other.state == this.state &&
+          other.issue == this.issue &&
+          other.sessionId == this.sessionId &&
+          other.dismissReason == this.dismissReason &&
+          other.foundAt == this.foundAt);
+}
+
+class BugFindingsCompanion extends UpdateCompanion<BugFindingRow> {
+  final Value<int> id;
+  final Value<int> scanId;
+  final Value<int> workspaceId;
+  final Value<String> fingerprint;
+  final Value<String> title;
+  final Value<String> focus;
+  final Value<String> file;
+  final Value<String?> symbol;
+  final Value<int> startLine;
+  final Value<int> endLine;
+  final Value<String> snippet;
+  final Value<int> snippetStart;
+  final Value<String> whatHappens;
+  final Value<String> howToReproduce;
+  final Value<String> severity;
+  final Value<String> confidence;
+  final Value<String?> suggestedFix;
+  final Value<String?> verification;
+  final Value<String?> proof;
+  final Value<String> state;
+  final Value<int?> issue;
+  final Value<String?> sessionId;
+  final Value<String?> dismissReason;
+  final Value<DateTime> foundAt;
+  const BugFindingsCompanion({
+    this.id = const Value.absent(),
+    this.scanId = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.fingerprint = const Value.absent(),
+    this.title = const Value.absent(),
+    this.focus = const Value.absent(),
+    this.file = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.startLine = const Value.absent(),
+    this.endLine = const Value.absent(),
+    this.snippet = const Value.absent(),
+    this.snippetStart = const Value.absent(),
+    this.whatHappens = const Value.absent(),
+    this.howToReproduce = const Value.absent(),
+    this.severity = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.suggestedFix = const Value.absent(),
+    this.verification = const Value.absent(),
+    this.proof = const Value.absent(),
+    this.state = const Value.absent(),
+    this.issue = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.dismissReason = const Value.absent(),
+    this.foundAt = const Value.absent(),
+  });
+  BugFindingsCompanion.insert({
+    this.id = const Value.absent(),
+    required int scanId,
+    required int workspaceId,
+    required String fingerprint,
+    required String title,
+    required String focus,
+    required String file,
+    this.symbol = const Value.absent(),
+    required int startLine,
+    required int endLine,
+    required String snippet,
+    required int snippetStart,
+    required String whatHappens,
+    required String howToReproduce,
+    required String severity,
+    required String confidence,
+    this.suggestedFix = const Value.absent(),
+    this.verification = const Value.absent(),
+    this.proof = const Value.absent(),
+    required String state,
+    this.issue = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.dismissReason = const Value.absent(),
+    required DateTime foundAt,
+  }) : scanId = Value(scanId),
+       workspaceId = Value(workspaceId),
+       fingerprint = Value(fingerprint),
+       title = Value(title),
+       focus = Value(focus),
+       file = Value(file),
+       startLine = Value(startLine),
+       endLine = Value(endLine),
+       snippet = Value(snippet),
+       snippetStart = Value(snippetStart),
+       whatHappens = Value(whatHappens),
+       howToReproduce = Value(howToReproduce),
+       severity = Value(severity),
+       confidence = Value(confidence),
+       state = Value(state),
+       foundAt = Value(foundAt);
+  static Insertable<BugFindingRow> custom({
+    Expression<int>? id,
+    Expression<int>? scanId,
+    Expression<int>? workspaceId,
+    Expression<String>? fingerprint,
+    Expression<String>? title,
+    Expression<String>? focus,
+    Expression<String>? file,
+    Expression<String>? symbol,
+    Expression<int>? startLine,
+    Expression<int>? endLine,
+    Expression<String>? snippet,
+    Expression<int>? snippetStart,
+    Expression<String>? whatHappens,
+    Expression<String>? howToReproduce,
+    Expression<String>? severity,
+    Expression<String>? confidence,
+    Expression<String>? suggestedFix,
+    Expression<String>? verification,
+    Expression<String>? proof,
+    Expression<String>? state,
+    Expression<int>? issue,
+    Expression<String>? sessionId,
+    Expression<String>? dismissReason,
+    Expression<DateTime>? foundAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (scanId != null) 'scan_id': scanId,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (fingerprint != null) 'fingerprint': fingerprint,
+      if (title != null) 'title': title,
+      if (focus != null) 'focus': focus,
+      if (file != null) 'file': file,
+      if (symbol != null) 'symbol': symbol,
+      if (startLine != null) 'start_line': startLine,
+      if (endLine != null) 'end_line': endLine,
+      if (snippet != null) 'snippet': snippet,
+      if (snippetStart != null) 'snippet_start': snippetStart,
+      if (whatHappens != null) 'what_happens': whatHappens,
+      if (howToReproduce != null) 'how_to_reproduce': howToReproduce,
+      if (severity != null) 'severity': severity,
+      if (confidence != null) 'confidence': confidence,
+      if (suggestedFix != null) 'suggested_fix': suggestedFix,
+      if (verification != null) 'verification': verification,
+      if (proof != null) 'proof': proof,
+      if (state != null) 'state': state,
+      if (issue != null) 'issue': issue,
+      if (sessionId != null) 'session_id': sessionId,
+      if (dismissReason != null) 'dismiss_reason': dismissReason,
+      if (foundAt != null) 'found_at': foundAt,
+    });
+  }
+
+  BugFindingsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? scanId,
+    Value<int>? workspaceId,
+    Value<String>? fingerprint,
+    Value<String>? title,
+    Value<String>? focus,
+    Value<String>? file,
+    Value<String?>? symbol,
+    Value<int>? startLine,
+    Value<int>? endLine,
+    Value<String>? snippet,
+    Value<int>? snippetStart,
+    Value<String>? whatHappens,
+    Value<String>? howToReproduce,
+    Value<String>? severity,
+    Value<String>? confidence,
+    Value<String?>? suggestedFix,
+    Value<String?>? verification,
+    Value<String?>? proof,
+    Value<String>? state,
+    Value<int?>? issue,
+    Value<String?>? sessionId,
+    Value<String?>? dismissReason,
+    Value<DateTime>? foundAt,
+  }) {
+    return BugFindingsCompanion(
+      id: id ?? this.id,
+      scanId: scanId ?? this.scanId,
+      workspaceId: workspaceId ?? this.workspaceId,
+      fingerprint: fingerprint ?? this.fingerprint,
+      title: title ?? this.title,
+      focus: focus ?? this.focus,
+      file: file ?? this.file,
+      symbol: symbol ?? this.symbol,
+      startLine: startLine ?? this.startLine,
+      endLine: endLine ?? this.endLine,
+      snippet: snippet ?? this.snippet,
+      snippetStart: snippetStart ?? this.snippetStart,
+      whatHappens: whatHappens ?? this.whatHappens,
+      howToReproduce: howToReproduce ?? this.howToReproduce,
+      severity: severity ?? this.severity,
+      confidence: confidence ?? this.confidence,
+      suggestedFix: suggestedFix ?? this.suggestedFix,
+      verification: verification ?? this.verification,
+      proof: proof ?? this.proof,
+      state: state ?? this.state,
+      issue: issue ?? this.issue,
+      sessionId: sessionId ?? this.sessionId,
+      dismissReason: dismissReason ?? this.dismissReason,
+      foundAt: foundAt ?? this.foundAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (scanId.present) {
+      map['scan_id'] = Variable<int>(scanId.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (fingerprint.present) {
+      map['fingerprint'] = Variable<String>(fingerprint.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (focus.present) {
+      map['focus'] = Variable<String>(focus.value);
+    }
+    if (file.present) {
+      map['file'] = Variable<String>(file.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (startLine.present) {
+      map['start_line'] = Variable<int>(startLine.value);
+    }
+    if (endLine.present) {
+      map['end_line'] = Variable<int>(endLine.value);
+    }
+    if (snippet.present) {
+      map['snippet'] = Variable<String>(snippet.value);
+    }
+    if (snippetStart.present) {
+      map['snippet_start'] = Variable<int>(snippetStart.value);
+    }
+    if (whatHappens.present) {
+      map['what_happens'] = Variable<String>(whatHappens.value);
+    }
+    if (howToReproduce.present) {
+      map['how_to_reproduce'] = Variable<String>(howToReproduce.value);
+    }
+    if (severity.present) {
+      map['severity'] = Variable<String>(severity.value);
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<String>(confidence.value);
+    }
+    if (suggestedFix.present) {
+      map['suggested_fix'] = Variable<String>(suggestedFix.value);
+    }
+    if (verification.present) {
+      map['verification'] = Variable<String>(verification.value);
+    }
+    if (proof.present) {
+      map['proof'] = Variable<String>(proof.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (issue.present) {
+      map['issue'] = Variable<int>(issue.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (dismissReason.present) {
+      map['dismiss_reason'] = Variable<String>(dismissReason.value);
+    }
+    if (foundAt.present) {
+      map['found_at'] = Variable<DateTime>(foundAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BugFindingsCompanion(')
+          ..write('id: $id, ')
+          ..write('scanId: $scanId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('title: $title, ')
+          ..write('focus: $focus, ')
+          ..write('file: $file, ')
+          ..write('symbol: $symbol, ')
+          ..write('startLine: $startLine, ')
+          ..write('endLine: $endLine, ')
+          ..write('snippet: $snippet, ')
+          ..write('snippetStart: $snippetStart, ')
+          ..write('whatHappens: $whatHappens, ')
+          ..write('howToReproduce: $howToReproduce, ')
+          ..write('severity: $severity, ')
+          ..write('confidence: $confidence, ')
+          ..write('suggestedFix: $suggestedFix, ')
+          ..write('verification: $verification, ')
+          ..write('proof: $proof, ')
+          ..write('state: $state, ')
+          ..write('issue: $issue, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('dismissReason: $dismissReason, ')
+          ..write('foundAt: $foundAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BugSuspicionsTable extends BugSuspicions
+    with TableInfo<$BugSuspicionsTable, BugSuspicionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BugSuspicionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _scanIdMeta = const VerificationMeta('scanId');
+  @override
+  late final GeneratedColumn<int> scanId = GeneratedColumn<int>(
+    'scan_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES bug_scans (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _focusMeta = const VerificationMeta('focus');
+  @override
+  late final GeneratedColumn<String> focus = GeneratedColumn<String>(
+    'focus',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileMeta = const VerificationMeta('file');
+  @override
+  late final GeneratedColumn<String> file = GeneratedColumn<String>(
+    'file',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lineMeta = const VerificationMeta('line');
+  @override
+  late final GeneratedColumn<int> line = GeneratedColumn<int>(
+    'line',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _refutedBecauseMeta = const VerificationMeta(
+    'refutedBecause',
+  );
+  @override
+  late final GeneratedColumn<String> refutedBecause = GeneratedColumn<String>(
+    'refuted_because',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _verifiedMeta = const VerificationMeta(
+    'verified',
+  );
+  @override
+  late final GeneratedColumn<bool> verified = GeneratedColumn<bool>(
+    'verified',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("verified" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    scanId,
+    title,
+    focus,
+    file,
+    line,
+    refutedBecause,
+    verified,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bug_suspicions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BugSuspicionRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('scan_id')) {
+      context.handle(
+        _scanIdMeta,
+        scanId.isAcceptableOrUnknown(data['scan_id']!, _scanIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_scanIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('focus')) {
+      context.handle(
+        _focusMeta,
+        focus.isAcceptableOrUnknown(data['focus']!, _focusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_focusMeta);
+    }
+    if (data.containsKey('file')) {
+      context.handle(
+        _fileMeta,
+        file.isAcceptableOrUnknown(data['file']!, _fileMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileMeta);
+    }
+    if (data.containsKey('line')) {
+      context.handle(
+        _lineMeta,
+        line.isAcceptableOrUnknown(data['line']!, _lineMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lineMeta);
+    }
+    if (data.containsKey('refuted_because')) {
+      context.handle(
+        _refutedBecauseMeta,
+        refutedBecause.isAcceptableOrUnknown(
+          data['refuted_because']!,
+          _refutedBecauseMeta,
+        ),
+      );
+    }
+    if (data.containsKey('verified')) {
+      context.handle(
+        _verifiedMeta,
+        verified.isAcceptableOrUnknown(data['verified']!, _verifiedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BugSuspicionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BugSuspicionRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      scanId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}scan_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      focus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}focus'],
+      )!,
+      file: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file'],
+      )!,
+      line: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}line'],
+      )!,
+      refutedBecause: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}refuted_because'],
+      ),
+      verified: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}verified'],
+      )!,
+    );
+  }
+
+  @override
+  $BugSuspicionsTable createAlias(String alias) {
+    return $BugSuspicionsTable(attachedDatabase, alias);
+  }
+}
+
+class BugSuspicionRow extends DataClass implements Insertable<BugSuspicionRow> {
+  final int id;
+  final int scanId;
+  final String title;
+
+  /// `BugFocus.key`.
+  final String focus;
+  final String file;
+  final int line;
+  final String? refutedBecause;
+  final bool verified;
+  const BugSuspicionRow({
+    required this.id,
+    required this.scanId,
+    required this.title,
+    required this.focus,
+    required this.file,
+    required this.line,
+    this.refutedBecause,
+    required this.verified,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['scan_id'] = Variable<int>(scanId);
+    map['title'] = Variable<String>(title);
+    map['focus'] = Variable<String>(focus);
+    map['file'] = Variable<String>(file);
+    map['line'] = Variable<int>(line);
+    if (!nullToAbsent || refutedBecause != null) {
+      map['refuted_because'] = Variable<String>(refutedBecause);
+    }
+    map['verified'] = Variable<bool>(verified);
+    return map;
+  }
+
+  BugSuspicionsCompanion toCompanion(bool nullToAbsent) {
+    return BugSuspicionsCompanion(
+      id: Value(id),
+      scanId: Value(scanId),
+      title: Value(title),
+      focus: Value(focus),
+      file: Value(file),
+      line: Value(line),
+      refutedBecause: refutedBecause == null && nullToAbsent
+          ? const Value.absent()
+          : Value(refutedBecause),
+      verified: Value(verified),
+    );
+  }
+
+  factory BugSuspicionRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BugSuspicionRow(
+      id: serializer.fromJson<int>(json['id']),
+      scanId: serializer.fromJson<int>(json['scanId']),
+      title: serializer.fromJson<String>(json['title']),
+      focus: serializer.fromJson<String>(json['focus']),
+      file: serializer.fromJson<String>(json['file']),
+      line: serializer.fromJson<int>(json['line']),
+      refutedBecause: serializer.fromJson<String?>(json['refutedBecause']),
+      verified: serializer.fromJson<bool>(json['verified']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'scanId': serializer.toJson<int>(scanId),
+      'title': serializer.toJson<String>(title),
+      'focus': serializer.toJson<String>(focus),
+      'file': serializer.toJson<String>(file),
+      'line': serializer.toJson<int>(line),
+      'refutedBecause': serializer.toJson<String?>(refutedBecause),
+      'verified': serializer.toJson<bool>(verified),
+    };
+  }
+
+  BugSuspicionRow copyWith({
+    int? id,
+    int? scanId,
+    String? title,
+    String? focus,
+    String? file,
+    int? line,
+    Value<String?> refutedBecause = const Value.absent(),
+    bool? verified,
+  }) => BugSuspicionRow(
+    id: id ?? this.id,
+    scanId: scanId ?? this.scanId,
+    title: title ?? this.title,
+    focus: focus ?? this.focus,
+    file: file ?? this.file,
+    line: line ?? this.line,
+    refutedBecause: refutedBecause.present
+        ? refutedBecause.value
+        : this.refutedBecause,
+    verified: verified ?? this.verified,
+  );
+  BugSuspicionRow copyWithCompanion(BugSuspicionsCompanion data) {
+    return BugSuspicionRow(
+      id: data.id.present ? data.id.value : this.id,
+      scanId: data.scanId.present ? data.scanId.value : this.scanId,
+      title: data.title.present ? data.title.value : this.title,
+      focus: data.focus.present ? data.focus.value : this.focus,
+      file: data.file.present ? data.file.value : this.file,
+      line: data.line.present ? data.line.value : this.line,
+      refutedBecause: data.refutedBecause.present
+          ? data.refutedBecause.value
+          : this.refutedBecause,
+      verified: data.verified.present ? data.verified.value : this.verified,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BugSuspicionRow(')
+          ..write('id: $id, ')
+          ..write('scanId: $scanId, ')
+          ..write('title: $title, ')
+          ..write('focus: $focus, ')
+          ..write('file: $file, ')
+          ..write('line: $line, ')
+          ..write('refutedBecause: $refutedBecause, ')
+          ..write('verified: $verified')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    scanId,
+    title,
+    focus,
+    file,
+    line,
+    refutedBecause,
+    verified,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BugSuspicionRow &&
+          other.id == this.id &&
+          other.scanId == this.scanId &&
+          other.title == this.title &&
+          other.focus == this.focus &&
+          other.file == this.file &&
+          other.line == this.line &&
+          other.refutedBecause == this.refutedBecause &&
+          other.verified == this.verified);
+}
+
+class BugSuspicionsCompanion extends UpdateCompanion<BugSuspicionRow> {
+  final Value<int> id;
+  final Value<int> scanId;
+  final Value<String> title;
+  final Value<String> focus;
+  final Value<String> file;
+  final Value<int> line;
+  final Value<String?> refutedBecause;
+  final Value<bool> verified;
+  const BugSuspicionsCompanion({
+    this.id = const Value.absent(),
+    this.scanId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.focus = const Value.absent(),
+    this.file = const Value.absent(),
+    this.line = const Value.absent(),
+    this.refutedBecause = const Value.absent(),
+    this.verified = const Value.absent(),
+  });
+  BugSuspicionsCompanion.insert({
+    this.id = const Value.absent(),
+    required int scanId,
+    required String title,
+    required String focus,
+    required String file,
+    required int line,
+    this.refutedBecause = const Value.absent(),
+    this.verified = const Value.absent(),
+  }) : scanId = Value(scanId),
+       title = Value(title),
+       focus = Value(focus),
+       file = Value(file),
+       line = Value(line);
+  static Insertable<BugSuspicionRow> custom({
+    Expression<int>? id,
+    Expression<int>? scanId,
+    Expression<String>? title,
+    Expression<String>? focus,
+    Expression<String>? file,
+    Expression<int>? line,
+    Expression<String>? refutedBecause,
+    Expression<bool>? verified,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (scanId != null) 'scan_id': scanId,
+      if (title != null) 'title': title,
+      if (focus != null) 'focus': focus,
+      if (file != null) 'file': file,
+      if (line != null) 'line': line,
+      if (refutedBecause != null) 'refuted_because': refutedBecause,
+      if (verified != null) 'verified': verified,
+    });
+  }
+
+  BugSuspicionsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? scanId,
+    Value<String>? title,
+    Value<String>? focus,
+    Value<String>? file,
+    Value<int>? line,
+    Value<String?>? refutedBecause,
+    Value<bool>? verified,
+  }) {
+    return BugSuspicionsCompanion(
+      id: id ?? this.id,
+      scanId: scanId ?? this.scanId,
+      title: title ?? this.title,
+      focus: focus ?? this.focus,
+      file: file ?? this.file,
+      line: line ?? this.line,
+      refutedBecause: refutedBecause ?? this.refutedBecause,
+      verified: verified ?? this.verified,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (scanId.present) {
+      map['scan_id'] = Variable<int>(scanId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (focus.present) {
+      map['focus'] = Variable<String>(focus.value);
+    }
+    if (file.present) {
+      map['file'] = Variable<String>(file.value);
+    }
+    if (line.present) {
+      map['line'] = Variable<int>(line.value);
+    }
+    if (refutedBecause.present) {
+      map['refuted_because'] = Variable<String>(refutedBecause.value);
+    }
+    if (verified.present) {
+      map['verified'] = Variable<bool>(verified.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BugSuspicionsCompanion(')
+          ..write('id: $id, ')
+          ..write('scanId: $scanId, ')
+          ..write('title: $title, ')
+          ..write('focus: $focus, ')
+          ..write('file: $file, ')
+          ..write('line: $line, ')
+          ..write('refutedBecause: $refutedBecause, ')
+          ..write('verified: $verified')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -22775,6 +25648,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $InstructionInterviewsTable(this);
   late final $ApproachCritiquesTable approachCritiques =
       $ApproachCritiquesTable(this);
+  late final $BugScansTable bugScans = $BugScansTable(this);
+  late final $BugFindingsTable bugFindings = $BugFindingsTable(this);
+  late final $BugSuspicionsTable bugSuspicions = $BugSuspicionsTable(this);
   late final Index snippetsBodyHash = Index(
     'snippets_body_hash',
     'CREATE INDEX snippets_body_hash ON snippets (workspace_id, body_hash)',
@@ -22806,6 +25682,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index approachCritiquesItem = Index(
     'approach_critiques_item',
     'CREATE INDEX approach_critiques_item ON approach_critiques (workspace_id, gate, item_key)',
+  );
+  late final Index bugScansWorkspace = Index(
+    'bug_scans_workspace',
+    'CREATE INDEX bug_scans_workspace ON bug_scans (workspace_id, started_at)',
+  );
+  late final Index bugFindingsScan = Index(
+    'bug_findings_scan',
+    'CREATE INDEX bug_findings_scan ON bug_findings (scan_id)',
+  );
+  late final Index bugFindingsFingerprint = Index(
+    'bug_findings_fingerprint',
+    'CREATE INDEX bug_findings_fingerprint ON bug_findings (workspace_id, fingerprint)',
+  );
+  late final Index bugSuspicionsScan = Index(
+    'bug_suspicions_scan',
+    'CREATE INDEX bug_suspicions_scan ON bug_suspicions (scan_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -22845,6 +25737,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     debtLinks,
     instructionInterviews,
     approachCritiques,
+    bugScans,
+    bugFindings,
+    bugSuspicions,
     snippetsBodyHash,
     activityEventsAt,
     usageEntriesSpec,
@@ -22853,6 +25748,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     secretWaiversWorkspace,
     debtLinksCode,
     approachCritiquesItem,
+    bugScansWorkspace,
+    bugFindingsScan,
+    bugFindingsFingerprint,
+    bugSuspicionsScan,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -23164,6 +26063,34 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('approach_critiques', kind: UpdateKind.delete)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('bug_scans', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'bug_scans',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('bug_findings', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('bug_findings', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'bug_scans',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('bug_suspicions', kind: UpdateKind.delete)],
+    ),
   ]);
 }
 
@@ -23466,6 +26393,42 @@ final class $$WorkspacesTableReferences
     final cache = $_typedResult.readTableOrNull(
       _approachCritiquesRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$BugScansTable, List<BugScanRow>>
+  _bugScansRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.bugScans,
+    aliasName: 'workspaces__id__bug_scans__workspace_id',
+  );
+
+  $$BugScansTableProcessedTableManager get bugScansRefs {
+    final manager = $$BugScansTableTableManager(
+      $_db,
+      $_db.bugScans,
+    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_bugScansRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$BugFindingsTable, List<BugFindingRow>>
+  _bugFindingsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.bugFindings,
+    aliasName: 'workspaces__id__bug_findings__workspace_id',
+  );
+
+  $$BugFindingsTableProcessedTableManager get bugFindingsRefs {
+    final manager = $$BugFindingsTableTableManager(
+      $_db,
+      $_db.bugFindings,
+    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_bugFindingsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -23868,6 +26831,56 @@ class $$WorkspacesTableFilterComposer
           }) => $$ApproachCritiquesTableFilterComposer(
             $db: $db,
             $table: $db.approachCritiques,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> bugScansRefs(
+    Expression<bool> Function($$BugScansTableFilterComposer f) f,
+  ) {
+    final $$BugScansTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bugScans,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugScansTableFilterComposer(
+            $db: $db,
+            $table: $db.bugScans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> bugFindingsRefs(
+    Expression<bool> Function($$BugFindingsTableFilterComposer f) f,
+  ) {
+    final $$BugFindingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bugFindings,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugFindingsTableFilterComposer(
+            $db: $db,
+            $table: $db.bugFindings,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -24305,6 +27318,56 @@ class $$WorkspacesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> bugScansRefs<T extends Object>(
+    Expression<T> Function($$BugScansTableAnnotationComposer a) f,
+  ) {
+    final $$BugScansTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bugScans,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugScansTableAnnotationComposer(
+            $db: $db,
+            $table: $db.bugScans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> bugFindingsRefs<T extends Object>(
+    Expression<T> Function($$BugFindingsTableAnnotationComposer a) f,
+  ) {
+    final $$BugFindingsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bugFindings,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugFindingsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.bugFindings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$WorkspacesTableTableManager
@@ -24336,6 +27399,8 @@ class $$WorkspacesTableTableManager
             bool secretWaiversRefs,
             bool instructionInterviewsRefs,
             bool approachCritiquesRefs,
+            bool bugScansRefs,
+            bool bugFindingsRefs,
           })
         > {
   $$WorkspacesTableTableManager(_$AppDatabase db, $WorkspacesTable table)
@@ -24398,6 +27463,8 @@ class $$WorkspacesTableTableManager
                 secretWaiversRefs = false,
                 instructionInterviewsRefs = false,
                 approachCritiquesRefs = false,
+                bugScansRefs = false,
+                bugFindingsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -24417,6 +27484,8 @@ class $$WorkspacesTableTableManager
                     if (secretWaiversRefs) db.secretWaivers,
                     if (instructionInterviewsRefs) db.instructionInterviews,
                     if (approachCritiquesRefs) db.approachCritiques,
+                    if (bugScansRefs) db.bugScans,
+                    if (bugFindingsRefs) db.bugFindings,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -24736,6 +27805,48 @@ class $$WorkspacesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (bugScansRefs)
+                        await $_getPrefetchedData<
+                          Workspace,
+                          $WorkspacesTable,
+                          BugScanRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkspacesTableReferences
+                              ._bugScansRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkspacesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).bugScansRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.workspaceId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (bugFindingsRefs)
+                        await $_getPrefetchedData<
+                          Workspace,
+                          $WorkspacesTable,
+                          BugFindingRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkspacesTableReferences
+                              ._bugFindingsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkspacesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).bugFindingsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.workspaceId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -24772,6 +27883,8 @@ typedef $$WorkspacesTableProcessedTableManager =
         bool secretWaiversRefs,
         bool instructionInterviewsRefs,
         bool approachCritiquesRefs,
+        bool bugScansRefs,
+        bool bugFindingsRefs,
       })
     >;
 typedef $$SprintsTableCreateCompanionBuilder = SprintsCompanion Function({
@@ -42237,6 +45350,1921 @@ typedef $$ApproachCritiquesTableProcessedTableManager =
       ApproachCritiqueRow,
       PrefetchHooks Function({bool workspaceId, bool specId})
     >;
+typedef $$BugScansTableCreateCompanionBuilder = BugScansCompanion Function({
+  Value<int> id,
+  required int workspaceId,
+  required String scopeKind,
+  Value<String?> scopeValue,
+  required String focuses,
+  required String depth,
+  Value<bool> prove,
+  required int tokenCap,
+  Value<bool> scheduled,
+  required String state,
+  Value<String?> provider,
+  Value<String?> model,
+  Value<int> tokens,
+  Value<String?> headSha,
+  required DateTime startedAt,
+  Value<DateTime?> finishedAt,
+  Value<int> findings,
+  Value<int> refuted,
+  Value<String?> error,
+});
+typedef $$BugScansTableUpdateCompanionBuilder = BugScansCompanion Function({
+  Value<int> id,
+  Value<int> workspaceId,
+  Value<String> scopeKind,
+  Value<String?> scopeValue,
+  Value<String> focuses,
+  Value<String> depth,
+  Value<bool> prove,
+  Value<int> tokenCap,
+  Value<bool> scheduled,
+  Value<String> state,
+  Value<String?> provider,
+  Value<String?> model,
+  Value<int> tokens,
+  Value<String?> headSha,
+  Value<DateTime> startedAt,
+  Value<DateTime?> finishedAt,
+  Value<int> findings,
+  Value<int> refuted,
+  Value<String?> error,
+});
+
+final class $$BugScansTableReferences
+    extends BaseReferences<_$AppDatabase, $BugScansTable, BugScanRow> {
+  $$BugScansTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WorkspacesTable _workspaceIdTable(_$AppDatabase db) =>
+      db.workspaces.createAlias('bug_scans__workspace_id__workspaces__id');
+
+  $$WorkspacesTableProcessedTableManager get workspaceId {
+    final $_column = $_itemColumn<int>('workspace_id')!;
+
+    final manager = $$WorkspacesTableTableManager(
+      $_db,
+      $_db.workspaces,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$BugFindingsTable, List<BugFindingRow>>
+  _bugFindingsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.bugFindings,
+    aliasName: 'bug_scans__id__bug_findings__scan_id',
+  );
+
+  $$BugFindingsTableProcessedTableManager get bugFindingsRefs {
+    final manager = $$BugFindingsTableTableManager(
+      $_db,
+      $_db.bugFindings,
+    ).filter((f) => f.scanId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_bugFindingsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$BugSuspicionsTable, List<BugSuspicionRow>>
+  _bugSuspicionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.bugSuspicions,
+    aliasName: 'bug_scans__id__bug_suspicions__scan_id',
+  );
+
+  $$BugSuspicionsTableProcessedTableManager get bugSuspicionsRefs {
+    final manager = $$BugSuspicionsTableTableManager(
+      $_db,
+      $_db.bugSuspicions,
+    ).filter((f) => f.scanId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_bugSuspicionsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$BugScansTableFilterComposer
+    extends Composer<_$AppDatabase, $BugScansTable> {
+  $$BugScansTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scopeKind => $composableBuilder(
+    column: $table.scopeKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scopeValue => $composableBuilder(
+    column: $table.scopeValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get focuses => $composableBuilder(
+    column: $table.focuses,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get depth => $composableBuilder(
+    column: $table.depth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get prove => $composableBuilder(
+    column: $table.prove,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get tokenCap => $composableBuilder(
+    column: $table.tokenCap,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get scheduled => $composableBuilder(
+    column: $table.scheduled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get tokens => $composableBuilder(
+    column: $table.tokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get headSha => $composableBuilder(
+    column: $table.headSha,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get finishedAt => $composableBuilder(
+    column: $table.finishedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get findings => $composableBuilder(
+    column: $table.findings,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get refuted => $composableBuilder(
+    column: $table.refuted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WorkspacesTableFilterComposer get workspaceId {
+    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableFilterComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> bugFindingsRefs(
+    Expression<bool> Function($$BugFindingsTableFilterComposer f) f,
+  ) {
+    final $$BugFindingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bugFindings,
+      getReferencedColumn: (t) => t.scanId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugFindingsTableFilterComposer(
+            $db: $db,
+            $table: $db.bugFindings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> bugSuspicionsRefs(
+    Expression<bool> Function($$BugSuspicionsTableFilterComposer f) f,
+  ) {
+    final $$BugSuspicionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bugSuspicions,
+      getReferencedColumn: (t) => t.scanId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugSuspicionsTableFilterComposer(
+            $db: $db,
+            $table: $db.bugSuspicions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$BugScansTableOrderingComposer
+    extends Composer<_$AppDatabase, $BugScansTable> {
+  $$BugScansTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scopeKind => $composableBuilder(
+    column: $table.scopeKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scopeValue => $composableBuilder(
+    column: $table.scopeValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get focuses => $composableBuilder(
+    column: $table.focuses,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get depth => $composableBuilder(
+    column: $table.depth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get prove => $composableBuilder(
+    column: $table.prove,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get tokenCap => $composableBuilder(
+    column: $table.tokenCap,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get scheduled => $composableBuilder(
+    column: $table.scheduled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get tokens => $composableBuilder(
+    column: $table.tokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get headSha => $composableBuilder(
+    column: $table.headSha,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get finishedAt => $composableBuilder(
+    column: $table.finishedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get findings => $composableBuilder(
+    column: $table.findings,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get refuted => $composableBuilder(
+    column: $table.refuted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkspacesTableOrderingComposer get workspaceId {
+    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BugScansTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BugScansTable> {
+  $$BugScansTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get scopeKind =>
+      $composableBuilder(column: $table.scopeKind, builder: (column) => column);
+
+  GeneratedColumn<String> get scopeValue => $composableBuilder(
+    column: $table.scopeValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get focuses =>
+      $composableBuilder(column: $table.focuses, builder: (column) => column);
+
+  GeneratedColumn<String> get depth =>
+      $composableBuilder(column: $table.depth, builder: (column) => column);
+
+  GeneratedColumn<bool> get prove =>
+      $composableBuilder(column: $table.prove, builder: (column) => column);
+
+  GeneratedColumn<int> get tokenCap =>
+      $composableBuilder(column: $table.tokenCap, builder: (column) => column);
+
+  GeneratedColumn<bool> get scheduled =>
+      $composableBuilder(column: $table.scheduled, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<String> get provider =>
+      $composableBuilder(column: $table.provider, builder: (column) => column);
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  GeneratedColumn<int> get tokens =>
+      $composableBuilder(column: $table.tokens, builder: (column) => column);
+
+  GeneratedColumn<String> get headSha =>
+      $composableBuilder(column: $table.headSha, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get finishedAt => $composableBuilder(
+    column: $table.finishedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get findings =>
+      $composableBuilder(column: $table.findings, builder: (column) => column);
+
+  GeneratedColumn<int> get refuted =>
+      $composableBuilder(column: $table.refuted, builder: (column) => column);
+
+  GeneratedColumn<String> get error =>
+      $composableBuilder(column: $table.error, builder: (column) => column);
+
+  $$WorkspacesTableAnnotationComposer get workspaceId {
+    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> bugFindingsRefs<T extends Object>(
+    Expression<T> Function($$BugFindingsTableAnnotationComposer a) f,
+  ) {
+    final $$BugFindingsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bugFindings,
+      getReferencedColumn: (t) => t.scanId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugFindingsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.bugFindings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> bugSuspicionsRefs<T extends Object>(
+    Expression<T> Function($$BugSuspicionsTableAnnotationComposer a) f,
+  ) {
+    final $$BugSuspicionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bugSuspicions,
+      getReferencedColumn: (t) => t.scanId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugSuspicionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.bugSuspicions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$BugScansTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BugScansTable,
+          BugScanRow,
+          $$BugScansTableFilterComposer,
+          $$BugScansTableOrderingComposer,
+          $$BugScansTableAnnotationComposer,
+          $$BugScansTableCreateCompanionBuilder,
+          $$BugScansTableUpdateCompanionBuilder,
+          (BugScanRow, $$BugScansTableReferences),
+          BugScanRow,
+          PrefetchHooks Function({
+            bool workspaceId,
+            bool bugFindingsRefs,
+            bool bugSuspicionsRefs,
+          })
+        > {
+  $$BugScansTableTableManager(_$AppDatabase db, $BugScansTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BugScansTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BugScansTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BugScansTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> workspaceId = const Value.absent(),
+                Value<String> scopeKind = const Value.absent(),
+                Value<String?> scopeValue = const Value.absent(),
+                Value<String> focuses = const Value.absent(),
+                Value<String> depth = const Value.absent(),
+                Value<bool> prove = const Value.absent(),
+                Value<int> tokenCap = const Value.absent(),
+                Value<bool> scheduled = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<String?> provider = const Value.absent(),
+                Value<String?> model = const Value.absent(),
+                Value<int> tokens = const Value.absent(),
+                Value<String?> headSha = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> finishedAt = const Value.absent(),
+                Value<int> findings = const Value.absent(),
+                Value<int> refuted = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+              }) => BugScansCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                scopeKind: scopeKind,
+                scopeValue: scopeValue,
+                focuses: focuses,
+                depth: depth,
+                prove: prove,
+                tokenCap: tokenCap,
+                scheduled: scheduled,
+                state: state,
+                provider: provider,
+                model: model,
+                tokens: tokens,
+                headSha: headSha,
+                startedAt: startedAt,
+                finishedAt: finishedAt,
+                findings: findings,
+                refuted: refuted,
+                error: error,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int workspaceId,
+                required String scopeKind,
+                Value<String?> scopeValue = const Value.absent(),
+                required String focuses,
+                required String depth,
+                Value<bool> prove = const Value.absent(),
+                required int tokenCap,
+                Value<bool> scheduled = const Value.absent(),
+                required String state,
+                Value<String?> provider = const Value.absent(),
+                Value<String?> model = const Value.absent(),
+                Value<int> tokens = const Value.absent(),
+                Value<String?> headSha = const Value.absent(),
+                required DateTime startedAt,
+                Value<DateTime?> finishedAt = const Value.absent(),
+                Value<int> findings = const Value.absent(),
+                Value<int> refuted = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+              }) => BugScansCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                scopeKind: scopeKind,
+                scopeValue: scopeValue,
+                focuses: focuses,
+                depth: depth,
+                prove: prove,
+                tokenCap: tokenCap,
+                scheduled: scheduled,
+                state: state,
+                provider: provider,
+                model: model,
+                tokens: tokens,
+                headSha: headSha,
+                startedAt: startedAt,
+                finishedAt: finishedAt,
+                findings: findings,
+                refuted: refuted,
+                error: error,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BugScansTable, BugScanRow>(table),
+                  $$BugScansTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                workspaceId = false,
+                bugFindingsRefs = false,
+                bugSuspicionsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (bugFindingsRefs) db.bugFindings,
+                    if (bugSuspicionsRefs) db.bugSuspicions,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (workspaceId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.workspaceId,
+                            referencedTable: $$BugScansTableReferences
+                                ._workspaceIdTable(db),
+                            referencedColumn: $$BugScansTableReferences
+                                ._workspaceIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (bugFindingsRefs)
+                        await $_getPrefetchedData<
+                          BugScanRow,
+                          $BugScansTable,
+                          BugFindingRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BugScansTableReferences
+                              ._bugFindingsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BugScansTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).bugFindingsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.scanId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (bugSuspicionsRefs)
+                        await $_getPrefetchedData<
+                          BugScanRow,
+                          $BugScansTable,
+                          BugSuspicionRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BugScansTableReferences
+                              ._bugSuspicionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BugScansTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).bugSuspicionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.scanId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$BugScansTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BugScansTable,
+      BugScanRow,
+      $$BugScansTableFilterComposer,
+      $$BugScansTableOrderingComposer,
+      $$BugScansTableAnnotationComposer,
+      $$BugScansTableCreateCompanionBuilder,
+      $$BugScansTableUpdateCompanionBuilder,
+      (BugScanRow, $$BugScansTableReferences),
+      BugScanRow,
+      PrefetchHooks Function({
+        bool workspaceId,
+        bool bugFindingsRefs,
+        bool bugSuspicionsRefs,
+      })
+    >;
+typedef $$BugFindingsTableCreateCompanionBuilder =
+    BugFindingsCompanion Function({
+      Value<int> id,
+      required int scanId,
+      required int workspaceId,
+      required String fingerprint,
+      required String title,
+      required String focus,
+      required String file,
+      Value<String?> symbol,
+      required int startLine,
+      required int endLine,
+      required String snippet,
+      required int snippetStart,
+      required String whatHappens,
+      required String howToReproduce,
+      required String severity,
+      required String confidence,
+      Value<String?> suggestedFix,
+      Value<String?> verification,
+      Value<String?> proof,
+      required String state,
+      Value<int?> issue,
+      Value<String?> sessionId,
+      Value<String?> dismissReason,
+      required DateTime foundAt,
+    });
+typedef $$BugFindingsTableUpdateCompanionBuilder =
+    BugFindingsCompanion Function({
+      Value<int> id,
+      Value<int> scanId,
+      Value<int> workspaceId,
+      Value<String> fingerprint,
+      Value<String> title,
+      Value<String> focus,
+      Value<String> file,
+      Value<String?> symbol,
+      Value<int> startLine,
+      Value<int> endLine,
+      Value<String> snippet,
+      Value<int> snippetStart,
+      Value<String> whatHappens,
+      Value<String> howToReproduce,
+      Value<String> severity,
+      Value<String> confidence,
+      Value<String?> suggestedFix,
+      Value<String?> verification,
+      Value<String?> proof,
+      Value<String> state,
+      Value<int?> issue,
+      Value<String?> sessionId,
+      Value<String?> dismissReason,
+      Value<DateTime> foundAt,
+    });
+
+final class $$BugFindingsTableReferences
+    extends BaseReferences<_$AppDatabase, $BugFindingsTable, BugFindingRow> {
+  $$BugFindingsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $BugScansTable _scanIdTable(_$AppDatabase db) =>
+      db.bugScans.createAlias('bug_findings__scan_id__bug_scans__id');
+
+  $$BugScansTableProcessedTableManager get scanId {
+    final $_column = $_itemColumn<int>('scan_id')!;
+
+    final manager = $$BugScansTableTableManager(
+      $_db,
+      $_db.bugScans,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_scanIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $WorkspacesTable _workspaceIdTable(_$AppDatabase db) =>
+      db.workspaces.createAlias('bug_findings__workspace_id__workspaces__id');
+
+  $$WorkspacesTableProcessedTableManager get workspaceId {
+    final $_column = $_itemColumn<int>('workspace_id')!;
+
+    final manager = $$WorkspacesTableTableManager(
+      $_db,
+      $_db.workspaces,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$BugFindingsTableFilterComposer
+    extends Composer<_$AppDatabase, $BugFindingsTable> {
+  $$BugFindingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get focus => $composableBuilder(
+    column: $table.focus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get file => $composableBuilder(
+    column: $table.file,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+    column: $table.symbol,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startLine => $composableBuilder(
+    column: $table.startLine,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endLine => $composableBuilder(
+    column: $table.endLine,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get snippet => $composableBuilder(
+    column: $table.snippet,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get snippetStart => $composableBuilder(
+    column: $table.snippetStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get whatHappens => $composableBuilder(
+    column: $table.whatHappens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get howToReproduce => $composableBuilder(
+    column: $table.howToReproduce,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get severity => $composableBuilder(
+    column: $table.severity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get suggestedFix => $composableBuilder(
+    column: $table.suggestedFix,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get verification => $composableBuilder(
+    column: $table.verification,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get proof => $composableBuilder(
+    column: $table.proof,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get issue => $composableBuilder(
+    column: $table.issue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dismissReason => $composableBuilder(
+    column: $table.dismissReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get foundAt => $composableBuilder(
+    column: $table.foundAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BugScansTableFilterComposer get scanId {
+    final $$BugScansTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.scanId,
+      referencedTable: $db.bugScans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugScansTableFilterComposer(
+            $db: $db,
+            $table: $db.bugScans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$WorkspacesTableFilterComposer get workspaceId {
+    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableFilterComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BugFindingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BugFindingsTable> {
+  $$BugFindingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get focus => $composableBuilder(
+    column: $table.focus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get file => $composableBuilder(
+    column: $table.file,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+    column: $table.symbol,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startLine => $composableBuilder(
+    column: $table.startLine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endLine => $composableBuilder(
+    column: $table.endLine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get snippet => $composableBuilder(
+    column: $table.snippet,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get snippetStart => $composableBuilder(
+    column: $table.snippetStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get whatHappens => $composableBuilder(
+    column: $table.whatHappens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get howToReproduce => $composableBuilder(
+    column: $table.howToReproduce,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get severity => $composableBuilder(
+    column: $table.severity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get suggestedFix => $composableBuilder(
+    column: $table.suggestedFix,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get verification => $composableBuilder(
+    column: $table.verification,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get proof => $composableBuilder(
+    column: $table.proof,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get issue => $composableBuilder(
+    column: $table.issue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dismissReason => $composableBuilder(
+    column: $table.dismissReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get foundAt => $composableBuilder(
+    column: $table.foundAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BugScansTableOrderingComposer get scanId {
+    final $$BugScansTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.scanId,
+      referencedTable: $db.bugScans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugScansTableOrderingComposer(
+            $db: $db,
+            $table: $db.bugScans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$WorkspacesTableOrderingComposer get workspaceId {
+    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BugFindingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BugFindingsTable> {
+  $$BugFindingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get focus =>
+      $composableBuilder(column: $table.focus, builder: (column) => column);
+
+  GeneratedColumn<String> get file =>
+      $composableBuilder(column: $table.file, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<int> get startLine =>
+      $composableBuilder(column: $table.startLine, builder: (column) => column);
+
+  GeneratedColumn<int> get endLine =>
+      $composableBuilder(column: $table.endLine, builder: (column) => column);
+
+  GeneratedColumn<String> get snippet =>
+      $composableBuilder(column: $table.snippet, builder: (column) => column);
+
+  GeneratedColumn<int> get snippetStart => $composableBuilder(
+    column: $table.snippetStart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get whatHappens => $composableBuilder(
+    column: $table.whatHappens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get howToReproduce => $composableBuilder(
+    column: $table.howToReproduce,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get severity =>
+      $composableBuilder(column: $table.severity, builder: (column) => column);
+
+  GeneratedColumn<String> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get suggestedFix => $composableBuilder(
+    column: $table.suggestedFix,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get verification => $composableBuilder(
+    column: $table.verification,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get proof =>
+      $composableBuilder(column: $table.proof, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<int> get issue =>
+      $composableBuilder(column: $table.issue, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get dismissReason => $composableBuilder(
+    column: $table.dismissReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get foundAt =>
+      $composableBuilder(column: $table.foundAt, builder: (column) => column);
+
+  $$BugScansTableAnnotationComposer get scanId {
+    final $$BugScansTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.scanId,
+      referencedTable: $db.bugScans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugScansTableAnnotationComposer(
+            $db: $db,
+            $table: $db.bugScans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$WorkspacesTableAnnotationComposer get workspaceId {
+    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BugFindingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BugFindingsTable,
+          BugFindingRow,
+          $$BugFindingsTableFilterComposer,
+          $$BugFindingsTableOrderingComposer,
+          $$BugFindingsTableAnnotationComposer,
+          $$BugFindingsTableCreateCompanionBuilder,
+          $$BugFindingsTableUpdateCompanionBuilder,
+          (BugFindingRow, $$BugFindingsTableReferences),
+          BugFindingRow,
+          PrefetchHooks Function({bool scanId, bool workspaceId})
+        > {
+  $$BugFindingsTableTableManager(_$AppDatabase db, $BugFindingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BugFindingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BugFindingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BugFindingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> scanId = const Value.absent(),
+                Value<int> workspaceId = const Value.absent(),
+                Value<String> fingerprint = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> focus = const Value.absent(),
+                Value<String> file = const Value.absent(),
+                Value<String?> symbol = const Value.absent(),
+                Value<int> startLine = const Value.absent(),
+                Value<int> endLine = const Value.absent(),
+                Value<String> snippet = const Value.absent(),
+                Value<int> snippetStart = const Value.absent(),
+                Value<String> whatHappens = const Value.absent(),
+                Value<String> howToReproduce = const Value.absent(),
+                Value<String> severity = const Value.absent(),
+                Value<String> confidence = const Value.absent(),
+                Value<String?> suggestedFix = const Value.absent(),
+                Value<String?> verification = const Value.absent(),
+                Value<String?> proof = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<int?> issue = const Value.absent(),
+                Value<String?> sessionId = const Value.absent(),
+                Value<String?> dismissReason = const Value.absent(),
+                Value<DateTime> foundAt = const Value.absent(),
+              }) => BugFindingsCompanion(
+                id: id,
+                scanId: scanId,
+                workspaceId: workspaceId,
+                fingerprint: fingerprint,
+                title: title,
+                focus: focus,
+                file: file,
+                symbol: symbol,
+                startLine: startLine,
+                endLine: endLine,
+                snippet: snippet,
+                snippetStart: snippetStart,
+                whatHappens: whatHappens,
+                howToReproduce: howToReproduce,
+                severity: severity,
+                confidence: confidence,
+                suggestedFix: suggestedFix,
+                verification: verification,
+                proof: proof,
+                state: state,
+                issue: issue,
+                sessionId: sessionId,
+                dismissReason: dismissReason,
+                foundAt: foundAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int scanId,
+                required int workspaceId,
+                required String fingerprint,
+                required String title,
+                required String focus,
+                required String file,
+                Value<String?> symbol = const Value.absent(),
+                required int startLine,
+                required int endLine,
+                required String snippet,
+                required int snippetStart,
+                required String whatHappens,
+                required String howToReproduce,
+                required String severity,
+                required String confidence,
+                Value<String?> suggestedFix = const Value.absent(),
+                Value<String?> verification = const Value.absent(),
+                Value<String?> proof = const Value.absent(),
+                required String state,
+                Value<int?> issue = const Value.absent(),
+                Value<String?> sessionId = const Value.absent(),
+                Value<String?> dismissReason = const Value.absent(),
+                required DateTime foundAt,
+              }) => BugFindingsCompanion.insert(
+                id: id,
+                scanId: scanId,
+                workspaceId: workspaceId,
+                fingerprint: fingerprint,
+                title: title,
+                focus: focus,
+                file: file,
+                symbol: symbol,
+                startLine: startLine,
+                endLine: endLine,
+                snippet: snippet,
+                snippetStart: snippetStart,
+                whatHappens: whatHappens,
+                howToReproduce: howToReproduce,
+                severity: severity,
+                confidence: confidence,
+                suggestedFix: suggestedFix,
+                verification: verification,
+                proof: proof,
+                state: state,
+                issue: issue,
+                sessionId: sessionId,
+                dismissReason: dismissReason,
+                foundAt: foundAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BugFindingsTable, BugFindingRow>(table),
+                  $$BugFindingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({scanId = false, workspaceId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (scanId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.scanId,
+                        referencedTable: $$BugFindingsTableReferences
+                            ._scanIdTable(db),
+                        referencedColumn: $$BugFindingsTableReferences
+                            ._scanIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (workspaceId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.workspaceId,
+                        referencedTable: $$BugFindingsTableReferences
+                            ._workspaceIdTable(db),
+                        referencedColumn: $$BugFindingsTableReferences
+                            ._workspaceIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$BugFindingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BugFindingsTable,
+      BugFindingRow,
+      $$BugFindingsTableFilterComposer,
+      $$BugFindingsTableOrderingComposer,
+      $$BugFindingsTableAnnotationComposer,
+      $$BugFindingsTableCreateCompanionBuilder,
+      $$BugFindingsTableUpdateCompanionBuilder,
+      (BugFindingRow, $$BugFindingsTableReferences),
+      BugFindingRow,
+      PrefetchHooks Function({bool scanId, bool workspaceId})
+    >;
+typedef $$BugSuspicionsTableCreateCompanionBuilder =
+    BugSuspicionsCompanion Function({
+      Value<int> id,
+      required int scanId,
+      required String title,
+      required String focus,
+      required String file,
+      required int line,
+      Value<String?> refutedBecause,
+      Value<bool> verified,
+    });
+typedef $$BugSuspicionsTableUpdateCompanionBuilder =
+    BugSuspicionsCompanion Function({
+      Value<int> id,
+      Value<int> scanId,
+      Value<String> title,
+      Value<String> focus,
+      Value<String> file,
+      Value<int> line,
+      Value<String?> refutedBecause,
+      Value<bool> verified,
+    });
+
+final class $$BugSuspicionsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $BugSuspicionsTable, BugSuspicionRow> {
+  $$BugSuspicionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $BugScansTable _scanIdTable(_$AppDatabase db) =>
+      db.bugScans.createAlias('bug_suspicions__scan_id__bug_scans__id');
+
+  $$BugScansTableProcessedTableManager get scanId {
+    final $_column = $_itemColumn<int>('scan_id')!;
+
+    final manager = $$BugScansTableTableManager(
+      $_db,
+      $_db.bugScans,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_scanIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$BugSuspicionsTableFilterComposer
+    extends Composer<_$AppDatabase, $BugSuspicionsTable> {
+  $$BugSuspicionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get focus => $composableBuilder(
+    column: $table.focus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get file => $composableBuilder(
+    column: $table.file,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get line => $composableBuilder(
+    column: $table.line,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get refutedBecause => $composableBuilder(
+    column: $table.refutedBecause,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get verified => $composableBuilder(
+    column: $table.verified,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BugScansTableFilterComposer get scanId {
+    final $$BugScansTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.scanId,
+      referencedTable: $db.bugScans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugScansTableFilterComposer(
+            $db: $db,
+            $table: $db.bugScans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BugSuspicionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BugSuspicionsTable> {
+  $$BugSuspicionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get focus => $composableBuilder(
+    column: $table.focus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get file => $composableBuilder(
+    column: $table.file,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get line => $composableBuilder(
+    column: $table.line,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get refutedBecause => $composableBuilder(
+    column: $table.refutedBecause,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get verified => $composableBuilder(
+    column: $table.verified,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BugScansTableOrderingComposer get scanId {
+    final $$BugScansTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.scanId,
+      referencedTable: $db.bugScans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugScansTableOrderingComposer(
+            $db: $db,
+            $table: $db.bugScans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BugSuspicionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BugSuspicionsTable> {
+  $$BugSuspicionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get focus =>
+      $composableBuilder(column: $table.focus, builder: (column) => column);
+
+  GeneratedColumn<String> get file =>
+      $composableBuilder(column: $table.file, builder: (column) => column);
+
+  GeneratedColumn<int> get line =>
+      $composableBuilder(column: $table.line, builder: (column) => column);
+
+  GeneratedColumn<String> get refutedBecause => $composableBuilder(
+    column: $table.refutedBecause,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get verified =>
+      $composableBuilder(column: $table.verified, builder: (column) => column);
+
+  $$BugScansTableAnnotationComposer get scanId {
+    final $$BugScansTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.scanId,
+      referencedTable: $db.bugScans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BugScansTableAnnotationComposer(
+            $db: $db,
+            $table: $db.bugScans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BugSuspicionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BugSuspicionsTable,
+          BugSuspicionRow,
+          $$BugSuspicionsTableFilterComposer,
+          $$BugSuspicionsTableOrderingComposer,
+          $$BugSuspicionsTableAnnotationComposer,
+          $$BugSuspicionsTableCreateCompanionBuilder,
+          $$BugSuspicionsTableUpdateCompanionBuilder,
+          (BugSuspicionRow, $$BugSuspicionsTableReferences),
+          BugSuspicionRow,
+          PrefetchHooks Function({bool scanId})
+        > {
+  $$BugSuspicionsTableTableManager(_$AppDatabase db, $BugSuspicionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BugSuspicionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BugSuspicionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BugSuspicionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> scanId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> focus = const Value.absent(),
+                Value<String> file = const Value.absent(),
+                Value<int> line = const Value.absent(),
+                Value<String?> refutedBecause = const Value.absent(),
+                Value<bool> verified = const Value.absent(),
+              }) => BugSuspicionsCompanion(
+                id: id,
+                scanId: scanId,
+                title: title,
+                focus: focus,
+                file: file,
+                line: line,
+                refutedBecause: refutedBecause,
+                verified: verified,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int scanId,
+                required String title,
+                required String focus,
+                required String file,
+                required int line,
+                Value<String?> refutedBecause = const Value.absent(),
+                Value<bool> verified = const Value.absent(),
+              }) => BugSuspicionsCompanion.insert(
+                id: id,
+                scanId: scanId,
+                title: title,
+                focus: focus,
+                file: file,
+                line: line,
+                refutedBecause: refutedBecause,
+                verified: verified,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BugSuspicionsTable, BugSuspicionRow>(table),
+                  $$BugSuspicionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({scanId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (scanId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.scanId,
+                        referencedTable: $$BugSuspicionsTableReferences
+                            ._scanIdTable(db),
+                        referencedColumn: $$BugSuspicionsTableReferences
+                            ._scanIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$BugSuspicionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BugSuspicionsTable,
+      BugSuspicionRow,
+      $$BugSuspicionsTableFilterComposer,
+      $$BugSuspicionsTableOrderingComposer,
+      $$BugSuspicionsTableAnnotationComposer,
+      $$BugSuspicionsTableCreateCompanionBuilder,
+      $$BugSuspicionsTableUpdateCompanionBuilder,
+      (BugSuspicionRow, $$BugSuspicionsTableReferences),
+      BugSuspicionRow,
+      PrefetchHooks Function({bool scanId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -42307,4 +47335,10 @@ class $AppDatabaseManager {
       $$InstructionInterviewsTableTableManager(_db, _db.instructionInterviews);
   $$ApproachCritiquesTableTableManager get approachCritiques =>
       $$ApproachCritiquesTableTableManager(_db, _db.approachCritiques);
+  $$BugScansTableTableManager get bugScans =>
+      $$BugScansTableTableManager(_db, _db.bugScans);
+  $$BugFindingsTableTableManager get bugFindings =>
+      $$BugFindingsTableTableManager(_db, _db.bugFindings);
+  $$BugSuspicionsTableTableManager get bugSuspicions =>
+      $$BugSuspicionsTableTableManager(_db, _db.bugSuspicions);
 }

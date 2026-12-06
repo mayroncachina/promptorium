@@ -103,7 +103,8 @@ void main() {
               f == AppFlow.runSpec ||
               f == AppFlow.autoReview ||
               f == AppFlow.compare ||
-              f == AppFlow.critique,
+              f == AppFlow.critique ||
+              f == AppFlow.bugFinder,
           reason: f.name,
         );
         expect(ProviderFlows.defaults.allows('claude', f), isTrue);

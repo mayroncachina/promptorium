@@ -254,7 +254,11 @@ enum AppFlow {
 
   /// Crítica de abordagem nos gates de decisão (SPEC-115 R4): uma execução
   /// estruturada somente leitura, com linha própria em Provedores.
-  critique('Crítica de abordagem');
+  critique('Crítica de abordagem'),
+
+  /// Bug finder (SPEC-117 R5): varredura estruturada somente leitura, com
+  /// linha própria em Provedores.
+  bugFinder('Bug finder');
 
   const AppFlow(this.label);
 
@@ -289,8 +293,8 @@ class ProviderFlows {
 
   /// Codex runs in Prompt, Sessões (SPEC-096 R1), the structured runs
   /// (SPEC-100 R8), Executar spec (SPEC-101 R1), the automatic reviewer
-  /// (SPEC-102), Comparar (SPEC-108) and the approach critique (SPEC-115
-  /// R4, a structured run).
+  /// (SPEC-102), Comparar (SPEC-108), the approach critique (SPEC-115
+  /// R4, a structured run) and the bug finder (SPEC-117 R5).
   static const defaults = ProviderFlows({
     'claude': {...AppFlow.values},
     'codex': codexFlows,
@@ -306,6 +310,7 @@ class ProviderFlows {
     AppFlow.autoReview,
     AppFlow.compare,
     AppFlow.critique,
+    AppFlow.bugFinder,
   };
 
   bool allows(String provider, AppFlow flow) =>

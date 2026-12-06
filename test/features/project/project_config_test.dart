@@ -10,6 +10,7 @@ import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/sessions_repo.dart';
 import 'package:promptorium/data/repos/specs_repo.dart';
 import 'package:promptorium/features/board/spec_runner.dart';
+import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/specs/spec_service.dart';
 
@@ -99,8 +100,42 @@ void main() {
           .createOnNewSpec,
       IssueCreateMode.ask,
     );
-    expect(ProjectConfig.parse('issues:\n  labels: []\n').issues.labels,
-        isEmpty);
+    expect(
+      ProjectConfig.parse('issues:\n  labels: []\n').issues.labels,
+      isEmpty,
+    );
+  });
+
+  test('bugs (SPEC-117): ignorar, teto, focos e agendar com padrão; o '
+      'arquivo guarda o que difere e faz round trip', () {
+    const d = BugsConfig();
+    expect(d.ignore, containsAll(['*.g.dart', '*.freezed.dart', 'build/']));
+    expect(d.ignore, containsAll(['vendor/', 'node_modules/']));
+    expect(d.tokenCap, 300000);
+    expect(d.focuses, BugFocus.defaults);
+    expect(d.schedule, BugSchedule.off);
+    expect(const ProjectConfig().toYaml(), isNot(contains('bugs:')));
+    final c = ProjectConfig.parse(
+      'bugs:\n  ignorar: [gen/, "*.pb.go"]\n  teto-tokens: 120000\n'
+      '  focos: [seguranca, desempenho, inventado]\n  agendar: semanal\n',
+    );
+    expect(c.bugs.ignore, ['gen/', '*.pb.go']);
+    expect(c.bugs.tokenCap, 120000);
+    expect(c.bugs.focuses, [BugFocus.security, BugFocus.performance]);
+    expect(c.bugs.schedule, BugSchedule.weekly);
+    expect(c.toYaml(), contains('bugs:\n  ignorar: ["gen/","*.pb.go"]\n'));
+    expect(c.toYaml(), contains('  agendar: semanal\n'));
+    expect(ProjectConfig.parse(c.toYaml()), c);
+    final only = const ProjectConfig().copyWith(
+      bugs: const BugsConfig(schedule: BugSchedule.afterMerge),
+    );
+    expect(only.toYaml(), contains('bugs:\n  agendar: apos-merge\n'));
+    expect(only.toYaml(), isNot(contains('teto-tokens')));
+    expect(ProjectConfig.parse(only.toYaml()), only);
+    final bad = ProjectConfig.parse(
+      'bugs:\n  teto-tokens: muito\n  agendar: sempre\n',
+    );
+    expect(bad.bugs, const BugsConfig());
   });
 
   test('issues.labels-bug (SPEC-117 R14): padrão [bug], lê, grava e faz '
