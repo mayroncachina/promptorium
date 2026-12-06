@@ -347,6 +347,43 @@ void main() {
     expect((await store.withIssue(ws.id)).map((f) => f.scanId), [second.id]);
   });
 
+  test('E2E da T6: varredura com menos focos não marca "não encontrado de '
+      'novo" o que é de um foco que ela não procurou', () async {
+    final (c, fake, ws) = await bugContainer(root);
+    addTearDown(c.dispose);
+    fake.answer = (_) => hunt([
+      suspicion(BugFocus.logic, title: 'Off-by-one', line: 5),
+      suspicion(BugFocus.nulls, title: 'Lista vazia', line: 20),
+    ]);
+    await runScan(
+      c,
+      ws,
+      const BugScanRequest(
+        scope: BugScope.folder('lib'),
+        focuses: [BugFocus.logic, BugFocus.nulls],
+        depth: BugScanDepth.quick,
+      ),
+    );
+    fake.answer = (_) => hunt([]);
+    final second = await runScan(
+      c,
+      ws,
+      const BugScanRequest(
+        scope: BugScope.folder('lib'),
+        focuses: [BugFocus.logic],
+        depth: BugScanDepth.quick,
+      ),
+    );
+    final now = {
+      for (final f in await c.read(bugStoreProvider).findings(second.id!))
+        f.title: f.state,
+    };
+    expect(now, {
+      'Off-by-one': BugFindingState.notFoundAgain,
+      'Lista vazia': BugFindingState.open,
+    });
+  });
+
   test('outro escopo não marca "não encontrado de novo"', () async {
     final (c, fake, ws) = await bugContainer(root);
     addTearDown(c.dispose);

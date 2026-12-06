@@ -913,7 +913,10 @@ class BugScanService implements BugScanApi {
   }
 
   /// R13: findings open in the previous scan of the same scope that did not
-  /// come back are copied into this one as "não encontrado de novo".
+  /// come back are copied into this one as "não encontrado de novo". A
+  /// finding of a focus this scan did not look at was not searched for: it
+  /// is copied as it was (E2E da T6: a scan with two focuses marked all the
+  /// others as "não encontrado de novo").
   Future<void> _carryNotFound(
     _ScanRun run,
     List<BugFinding> kept,
@@ -927,6 +930,9 @@ class BugScanService implements BugScanApi {
     );
     if (prev?.id == null) return;
     final found = {for (final f in kept) f.fingerprint};
+    final looked = run.request.focuses.isEmpty
+        ? BugFocus.defaults
+        : run.request.focuses;
     const carried = {
       BugFindingState.open,
       BugFindingState.withIssue,
@@ -961,7 +967,9 @@ class BugScanService implements BugScanApi {
           suggestedFix: f.suggestedFix,
           verification: f.verification,
           proof: f.proof,
-          state: BugFindingState.notFoundAgain,
+          state: looked.contains(f.focus)
+              ? BugFindingState.notFoundAgain
+              : f.state,
           issue: f.issue,
           sessionId: f.sessionId,
           foundAt: f.foundAt,
