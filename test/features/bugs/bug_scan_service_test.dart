@@ -464,6 +464,68 @@ void main() {
     );
   });
 
+  test(
+    'E2E da T6: entre títulos parecidos, ganha o achado com issue',
+    () async {
+      final (c, fake, ws) = await bugContainer(root);
+      addTearDown(c.dispose);
+      const req = BugScanRequest(
+        scope: BugScope.folder('lib'),
+        focuses: [BugFocus.security],
+        depth: BugScanDepth.quick,
+      );
+      Map<String, Object?> log(String title) => suspicion(
+        BugFocus.security,
+        title: title,
+        symbol: 'Checkout.pagar',
+        line: 21,
+      );
+      fake.answer = (_) =>
+          hunt([log('Token do gateway gravado em log a cada cobrança')]);
+      final first = await runScan(c, ws, req);
+      final store = c.read(bugStoreProvider);
+      final withIssue = (await store.findings(first.id!)).single;
+      await store.updateFinding(
+        withIssue.copyWith(issue: 23, state: BugFindingState.resolved),
+      );
+      // A later scan wrote it another way and (before the fix) got a new
+      // fingerprint, still open.
+      final w = withIssue;
+      await c
+          .read(driftBugStoreProvider)
+          .insertFinding(
+            BugFinding(
+              scanId: w.scanId,
+              fingerprint: 'outra',
+              title: 'O token do gateway vai para o log a cada cobrança',
+              focus: w.focus,
+              file: w.file,
+              symbol: w.symbol,
+              startLine: w.startLine,
+              endLine: w.endLine,
+              snippet: w.snippet,
+              snippetStart: w.snippetStart,
+              whatHappens: w.whatHappens,
+              howToReproduce: w.howToReproduce,
+              severity: w.severity,
+              confidence: w.confidence,
+              foundAt: w.foundAt,
+            ),
+            ws.id,
+          );
+      fake.answer = (_) =>
+          hunt([log('Token do gateway vai para o log a cada cobrança')]);
+      final third = await runScan(c, ws, req);
+      final now = (await store.findings(third.id!)).firstWhere(
+        (f) =>
+            f.issue == 23 ||
+            f.fingerprint == 'outra' && f.state == BugFindingState.open,
+      );
+      expect(now.fingerprint, withIssue.fingerprint);
+      expect(now.issue, 23);
+    },
+  );
+
   test('outro escopo não marca "não encontrado de novo"', () async {
     final (c, fake, ws) = await bugContainer(root);
     addTearDown(c.dispose);

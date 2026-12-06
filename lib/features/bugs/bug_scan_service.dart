@@ -932,8 +932,17 @@ class BugScanService implements BugScanApi {
   /// file and symbol (or nearby lines) whose title shares most of its words.
   Future<String?> _reconcile(_ScanRun run, BugCandidate c) async {
     String norm(String? s) => (s ?? '').toLowerCase().trim();
+    // A finding someone already decided on (issue, dismissal, fix) wins
+    // over a plain open one: E2E da T6, the log-token bug matched an open
+    // rewording of a later scan instead of the one with issue #23.
+    bool decided(BugFinding f) =>
+        f.issue != null ||
+        f.state == BugFindingState.dismissed ||
+        f.state == BugFindingState.fixing ||
+        f.state == BugFindingState.resolved;
     String? best;
     var bestScore = 0.0;
+    var bestDecided = false;
     for (final f in await _store.latestInFile(run.workspace.id, c.file)) {
       if (f.scanId == run.scanId || run.admitted.contains(f.fingerprint)) {
         continue;
@@ -943,9 +952,14 @@ class BugScanService implements BugScanApi {
           : (c.startLine - f.startLine).abs() <= 10;
       if (!sameSpot) continue;
       final score = bugTitleSimilarity(c.title, f.title);
-      if (score >= bugReconcileSimilarity && score > bestScore) {
+      if (score < bugReconcileSimilarity) continue;
+      final d = decided(f);
+      if (best == null ||
+          (d && !bestDecided) ||
+          (d == bestDecided && score > bestScore)) {
         best = f.fingerprint;
         bestScore = score;
+        bestDecided = d;
       }
     }
     return best;
