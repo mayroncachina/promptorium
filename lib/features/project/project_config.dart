@@ -346,9 +346,11 @@ class IssuesConfig {
     this.commitScreens = true,
     this.updateBody = false,
     this.cancelledLabels = defaultCancelledLabels,
+    this.bugLabels = defaultBugLabels,
   });
 
   static const defaultLabels = ['enhancement'];
+  static const defaultBugLabels = ['bug'];
   static const defaultCancelledLabels = ['wontfix', "won't fix", 'cancelada'];
 
   /// `closes-no-pr`: the PR of a linked spec carries `Closes #N` (R8); off,
@@ -390,6 +392,10 @@ class IssuesConfig {
   /// MR carrying one of these labels counts as cancelled.
   final List<String> cancelledLabels;
 
+  /// SPEC-117 R14 · `labels-bug`: labels of an issue created from a finding
+  /// of the bug finder (besides the severity and `bug-finder`).
+  final List<String> bugLabels;
+
   /// The labels of a new issue for a spec of [tipo] (R9).
   List<String> labelsFor(String? tipo) {
     final t = tipo?.trim().toLowerCase();
@@ -411,6 +417,7 @@ class IssuesConfig {
     bool? commitScreens,
     bool? updateBody,
     List<String>? cancelledLabels,
+    List<String>? bugLabels,
   }) => IssuesConfig(
     closesInPr: closesInPr ?? this.closesInPr,
     commentProgress: commentProgress ?? this.commentProgress,
@@ -423,6 +430,7 @@ class IssuesConfig {
     commitScreens: commitScreens ?? this.commitScreens,
     updateBody: updateBody ?? this.updateBody,
     cancelledLabels: cancelledLabels ?? this.cancelledLabels,
+    bugLabels: bugLabels ?? this.bugLabels,
   );
 
   @override
@@ -438,7 +446,8 @@ class IssuesConfig {
       other.screens == screens &&
       other.commitScreens == commitScreens &&
       other.updateBody == updateBody &&
-      listEquals(other.cancelledLabels, cancelledLabels);
+      listEquals(other.cancelledLabels, cancelledLabels) &&
+      listEquals(other.bugLabels, bugLabels);
 
   static bool _mapEquals(
     Map<String, List<String>> a,
@@ -460,6 +469,7 @@ class IssuesConfig {
     commitScreens,
     updateBody,
     Object.hashAll(cancelledLabels),
+    Object.hashAll(bugLabels),
   );
 }
 
@@ -885,6 +895,9 @@ class ProjectConfig {
         cancelledLabels: iss.containsKey('labels-cancelada')
             ? strings(iss['labels-cancelada'])
             : di.cancelledLabels,
+        bugLabels: iss.containsKey('labels-bug')
+            ? strings(iss['labels-bug'])
+            : di.bugLabels,
       ),
       vibe: VibeConfig(
         dir: vibeDir != null && validateSpecsDir(vibeDir) == null
@@ -1091,7 +1104,8 @@ class ProjectConfig {
         ..writeln('  telas: ${issues.screens}')
         ..writeln('  commitar-telas: ${issues.commitScreens}')
         ..writeln('  atualizar-corpo: ${issues.updateBody}')
-        ..writeln('  labels-cancelada: ${jsonEncode(issues.cancelledLabels)}');
+        ..writeln('  labels-cancelada: ${jsonEncode(issues.cancelledLabels)}')
+        ..writeln('  labels-bug: ${jsonEncode(issues.bugLabels)}');
       if (issues.labelsByType.isNotEmpty) {
         b.writeln('  labels-por-tipo:');
         for (final e in issues.labelsByType.entries) {

@@ -103,6 +103,23 @@ void main() {
         isEmpty);
   });
 
+  test('issues.labels-bug (SPEC-117 R14): padrão [bug], lê, grava e faz '
+      'round trip', () {
+    expect(const IssuesConfig().bugLabels, ['bug']);
+    expect(ProjectConfig.parse('issues:\n  telas: false\n').issues.bugLabels, [
+      'bug',
+    ]);
+    final c = ProjectConfig.parse('issues:\n  labels-bug: [bug, defeito]\n');
+    expect(c.issues.bugLabels, ['bug', 'defeito']);
+    expect(c.issues.isDefault, isFalse);
+    expect(c.toYaml(), contains('labels-bug: ["bug","defeito"]'));
+    expect(ProjectConfig.parse(c.toYaml()), c);
+    expect(
+      ProjectConfig.parse('issues:\n  labels-bug: []\n').issues.bugLabels,
+      isEmpty,
+    );
+  });
+
   test('git: marcar-commits-de-agente (SPEC-048 R1): off by default, '
       'round trip, other keys kept', () {
     expect(const ProjectConfig().git.markAgentCommits, isFalse);

@@ -43,6 +43,7 @@ import 'widgets/ci_badge.dart';
 import 'widgets/spec_notes.dart';
 import 'widgets/board_card_flight.dart';
 import '../issues/issue_state_watcher.dart';
+import '../bugs/bug_issue_watcher.dart' show bugIssueCheckProvider;
 import '../issues/widgets/issue_badge.dart';
 import 'widgets/card_extras.dart';
 import 'widgets/duel_dialog.dart';
@@ -374,6 +375,8 @@ class BoardScreen extends ConsumerWidget {
     }
     // SPEC-074 R9: opening the Quadro checks the linked issues.
     ref.watch(boardIssueCheckProvider(ws.id));
+    // SPEC-117 R16: and the issues of the bug finder's findings.
+    ref.watch(bugIssueCheckProvider(ws.id));
     final specs = ref.watch(specsProvider(ws.id)).value ?? const <Spec>[];
     final rows = ref.watch(specStepsProvider(ws.id)).value ?? const [];
     final sessions =

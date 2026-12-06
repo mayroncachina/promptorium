@@ -11,7 +11,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db/app_database.dart' show Workspace;
-import 'bug_prover.dart';
+import 'bug_actions.dart' show BugActionService; // T4
+import 'bug_dismissals.dart' show BugDismissalsFile; // T4
+import 'bug_prover.dart'; // T2
 
 // --- enums ------------------------------------------------------------------
 
@@ -693,10 +695,8 @@ final bugProverProvider = Provider<BugProver>(
 
 // T4
 final bugDismissalsProvider = Provider<BugDismissals>(
-  (ref) => throw UnimplementedError('SPEC-117 T4'),
+  (ref) => BugDismissalsFile(),
 );
 
 // T4
-final bugActionsProvider = Provider<BugActions>(
-  (ref) => throw UnimplementedError('SPEC-117 T4'),
-);
+final bugActionsProvider = Provider<BugActions>(BugActionService.new);
