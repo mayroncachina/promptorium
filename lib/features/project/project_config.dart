@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yaml/yaml.dart';
 
+import '../bugs/bug_contract.dart'
+    show BugFocus, BugSchedule, defaultBugTokenCap;
 import '../specs/spec_file.dart';
 
 /// Configuration of a project, kept in the repository
@@ -346,9 +348,11 @@ class IssuesConfig {
     this.commitScreens = true,
     this.updateBody = false,
     this.cancelledLabels = defaultCancelledLabels,
+    this.bugLabels = defaultBugLabels,
   });
 
   static const defaultLabels = ['enhancement'];
+  static const defaultBugLabels = ['bug'];
   static const defaultCancelledLabels = ['wontfix', "won't fix", 'cancelada'];
 
   /// `closes-no-pr`: the PR of a linked spec carries `Closes #N` (R8); off,
@@ -390,6 +394,10 @@ class IssuesConfig {
   /// MR carrying one of these labels counts as cancelled.
   final List<String> cancelledLabels;
 
+  /// SPEC-117 R14 · `labels-bug`: labels of an issue created from a finding
+  /// of the bug finder (besides the severity and `bug-finder`).
+  final List<String> bugLabels;
+
   /// The labels of a new issue for a spec of [tipo] (R9).
   List<String> labelsFor(String? tipo) {
     final t = tipo?.trim().toLowerCase();
@@ -411,6 +419,7 @@ class IssuesConfig {
     bool? commitScreens,
     bool? updateBody,
     List<String>? cancelledLabels,
+    List<String>? bugLabels,
   }) => IssuesConfig(
     closesInPr: closesInPr ?? this.closesInPr,
     commentProgress: commentProgress ?? this.commentProgress,
@@ -423,6 +432,7 @@ class IssuesConfig {
     commitScreens: commitScreens ?? this.commitScreens,
     updateBody: updateBody ?? this.updateBody,
     cancelledLabels: cancelledLabels ?? this.cancelledLabels,
+    bugLabels: bugLabels ?? this.bugLabels,
   );
 
   @override
@@ -438,7 +448,8 @@ class IssuesConfig {
       other.screens == screens &&
       other.commitScreens == commitScreens &&
       other.updateBody == updateBody &&
-      listEquals(other.cancelledLabels, cancelledLabels);
+      listEquals(other.cancelledLabels, cancelledLabels) &&
+      listEquals(other.bugLabels, bugLabels);
 
   static bool _mapEquals(
     Map<String, List<String>> a,
@@ -460,6 +471,7 @@ class IssuesConfig {
     commitScreens,
     updateBody,
     Object.hashAll(cancelledLabels),
+    Object.hashAll(bugLabels),
   );
 }
 
@@ -577,6 +589,85 @@ class DebtsConfig {
   int get hashCode => Object.hash(debtsPath, decisionsPath, remindOnRun);
 }
 
+/// `bugs:` of the config (SPEC-117 R2, R3, R8, R21): what the bug finder
+/// skips, its token cap, the focuses marked and the schedule.
+@immutable
+class BugsConfig {
+  const BugsConfig({
+    this.ignore = defaultIgnore,
+    this.tokenCap = defaultBugTokenCap,
+    this.focuses = defaultFocuses,
+    this.schedule = BugSchedule.off,
+  });
+
+  /// R2: generated files and third-party folders.
+  static const defaultIgnore = [
+    '*.g.dart',
+    '*.freezed.dart',
+    '*.mocks.dart',
+    '*.gr.dart',
+    '*.pb.dart',
+    '*.min.js',
+    'build/',
+    'vendor/',
+    'node_modules/',
+    '.dart_tool/',
+    'dist/',
+  ];
+
+  /// R3: every focus but performance (`BugFocus.defaults`).
+  static const defaultFocuses = [
+    BugFocus.concurrency,
+    BugFocus.nulls,
+    BugFocus.swallowedErrors,
+    BugFocus.resources,
+    BugFocus.security,
+    BugFocus.logic,
+  ];
+
+  /// `ignorar`: globs (`pasta/` = a folder at any depth).
+  final List<String> ignore;
+
+  /// `teto-tokens` (P3).
+  final int tokenCap;
+
+  /// `focos`: keys of [BugFocus], saved per project (R3).
+  final List<BugFocus> focuses;
+
+  /// `agendar`: desligado | semanal | apos-merge (R21).
+  final BugSchedule schedule;
+
+  bool get isDefault => this == const BugsConfig();
+
+  BugsConfig copyWith({
+    List<String>? ignore,
+    int? tokenCap,
+    List<BugFocus>? focuses,
+    BugSchedule? schedule,
+  }) => BugsConfig(
+    ignore: ignore ?? this.ignore,
+    tokenCap: tokenCap ?? this.tokenCap,
+    focuses: focuses ?? this.focuses,
+    schedule: schedule ?? this.schedule,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is BugsConfig &&
+      listEquals(other.ignore, ignore) &&
+      other.tokenCap == tokenCap &&
+      listEquals(other.focuses, focuses) &&
+      other.schedule == schedule;
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(ignore),
+    tokenCap,
+    Object.hashAll(focuses),
+    schedule,
+  );
+}
+
 @immutable
 class ProjectConfig {
   const ProjectConfig({
@@ -607,6 +698,7 @@ class ProjectConfig {
     this.autoFixCi = false,
     this.secretIgnore = const [],
     this.debts = const DebtsConfig(),
+    this.bugs = const BugsConfig(),
   });
 
   static const defaultSpecsDir = 'specs';
@@ -677,6 +769,9 @@ class ProjectConfig {
   /// `debitos:` (SPEC-112).
   final DebtsConfig debts;
 
+  /// `bugs:` (SPEC-117).
+  final BugsConfig bugs;
+
   /// The verification in effect (defaults when absent).
   VerificationConfig get gate => verification ?? const VerificationConfig();
 
@@ -720,6 +815,7 @@ class ProjectConfig {
     bool? autoFixCi,
     List<String>? secretIgnore,
     DebtsConfig? debts,
+    BugsConfig? bugs,
   }) => ProjectConfig(
     specsDir: specsDir ?? this.specsDir,
     testCommand: testCommand == null ? this.testCommand : testCommand(),
@@ -748,6 +844,7 @@ class ProjectConfig {
     autoFixCi: autoFixCi ?? this.autoFixCi,
     secretIgnore: secretIgnore ?? this.secretIgnore,
     debts: debts ?? this.debts,
+    bugs: bugs ?? this.bugs,
   );
 
   // The file text holds every field (only non-defaults are written).
@@ -849,12 +946,26 @@ class ProjectConfig {
     final iss = map('issues');
     const di = IssuesConfig();
     final deb = map('debitos');
+    final bg = map('bugs');
     String? debtPath(Object? v) {
       final p = str(v);
       return p != null && _safeRelative(p) ? p : null;
     }
 
     return ProjectConfig(
+      bugs: BugsConfig(
+        ignore: bg.containsKey('ignorar')
+            ? strings(bg['ignorar'])
+            : BugsConfig.defaultIgnore,
+        tokenCap: integer(bg['teto-tokens'], min: 1000) ?? defaultBugTokenCap,
+        focuses: bg.containsKey('focos')
+            ? [
+                for (final k in strings(bg['focos']))
+                  ?BugFocus.fromKey(k.toLowerCase()),
+              ]
+            : BugsConfig.defaultFocuses,
+        schedule: BugSchedule.fromKey(str(bg['agendar'])),
+      ),
       debts: DebtsConfig(
         debtsPath: debtPath(deb['arquivo']) ?? DebtsConfig.defaultDebtsPath,
         decisionsPath:
@@ -885,6 +996,9 @@ class ProjectConfig {
         cancelledLabels: iss.containsKey('labels-cancelada')
             ? strings(iss['labels-cancelada'])
             : di.cancelledLabels,
+        bugLabels: iss.containsKey('labels-bug')
+            ? strings(iss['labels-bug'])
+            : di.bugLabels,
       ),
       vibe: VibeConfig(
         dir: vibeDir != null && validateSpecsDir(vibeDir) == null
@@ -1091,7 +1205,8 @@ class ProjectConfig {
         ..writeln('  telas: ${issues.screens}')
         ..writeln('  commitar-telas: ${issues.commitScreens}')
         ..writeln('  atualizar-corpo: ${issues.updateBody}')
-        ..writeln('  labels-cancelada: ${jsonEncode(issues.cancelledLabels)}');
+        ..writeln('  labels-cancelada: ${jsonEncode(issues.cancelledLabels)}')
+        ..writeln('  labels-bug: ${jsonEncode(issues.bugLabels)}');
       if (issues.labelsByType.isNotEmpty) {
         b.writeln('  labels-por-tipo:');
         for (final e in issues.labelsByType.entries) {
@@ -1116,6 +1231,24 @@ class ProjectConfig {
         b.writeln('  decisoes: ${_quote(debts.decisionsPath)}');
       }
       if (!debts.remindOnRun) b.writeln('  lembrar_na_execucao: false');
+    }
+    if (!bugs.isDefault) {
+      const d = BugsConfig();
+      b.writeln('bugs:');
+      if (!listEquals(bugs.ignore, d.ignore)) {
+        b.writeln('  ignorar: ${jsonEncode(bugs.ignore)}');
+      }
+      if (bugs.tokenCap != d.tokenCap) {
+        b.writeln('  teto-tokens: ${bugs.tokenCap}');
+      }
+      if (!listEquals(bugs.focuses, d.focuses)) {
+        b.writeln(
+          '  focos: ${jsonEncode([for (final f in bugs.focuses) f.key])}',
+        );
+      }
+      if (bugs.schedule != d.schedule) {
+        b.writeln('  agendar: ${bugs.schedule.key}');
+      }
     }
     if (!vibe.isDefault) {
       b.writeln('vibe:');

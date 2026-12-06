@@ -73,7 +73,9 @@ void main() {
             // SPEC-108: Comparar.
             f == AppFlow.compare ||
             // SPEC-115 R4: a crítica de abordagem.
-            f == AppFlow.critique) {
+            f == AppFlow.critique ||
+            // SPEC-117 R5: o bug finder.
+            f == AppFlow.bugFinder) {
           expect(c.read(probe)(f).id, 'codex', reason: f.name);
         } else {
           expect(

@@ -100,6 +100,13 @@ enum ProviderKind {
     'Crítica de abordagem',
     'Selos e análise das opções nos gates de decisão',
     AppFlow.critique,
+  ),
+
+  /// SPEC-117 R5: the bug finder of Projeto › Bugs.
+  bugFinder(
+    'Bug finder',
+    'Varredura de bugs em Projeto › Bugs (somente leitura)',
+    AppFlow.bugFinder,
   );
 
   const ProviderKind(this.label, this.hint, this.flow);
@@ -115,8 +122,8 @@ enum ProviderKind {
 
   /// Rows editable in this version: the others show their state (R9).
   /// SPEC-101 R1 releases "Executar spec"; SPEC-115 R4 "Crítica de
-  /// abordagem".
-  static const editable = {planner, runSpec, critique};
+  /// abordagem"; SPEC-117 R5 "Bug finder".
+  static const editable = {planner, runSpec, critique, bugFinder};
 }
 
 /// The [ProviderKind] of a structured flow.
@@ -125,6 +132,7 @@ ProviderKind providerKindOf(AppFlow flow) => switch (flow) {
   AppFlow.runSpec => ProviderKind.runSpec,
   AppFlow.prompt || AppFlow.sessions => ProviderKind.sessions,
   AppFlow.critique => ProviderKind.critique,
+  AppFlow.bugFinder => ProviderKind.bugFinder,
   _ => ProviderKind.planner,
 };
 
@@ -189,6 +197,7 @@ class StructuredIntent {
     this.effortOverride,
     this.slot,
     this.label,
+    this.onEvent,
   });
 
   final String cwd;
@@ -255,6 +264,10 @@ class StructuredIntent {
   /// Name of the flow in messages ("a Nova spec").
   final String? label;
 
+  /// Every event of the round, as it arrives (SPEC-117 R9: what the bug
+  /// finder is reading). Failures of the callback are ignored.
+  final void Function(ClaudeEvent event)? onEvent;
+
   StructuredIntent copyWith({String? providerId, List<ImagePart>? images}) =>
       StructuredIntent(
         cwd: cwd,
@@ -282,6 +295,7 @@ class StructuredIntent {
         effortOverride: effortOverride,
         slot: slot,
         label: label,
+        onEvent: onEvent,
       );
 }
 
@@ -585,6 +599,13 @@ Future<StructuredResult> runStructured(
   );
   final sub = process.events.listen(
     (e) {
+      if (intent.onEvent case final on?) {
+        try {
+          on(e);
+        } catch (err) {
+          debugPrint('planner: onEvent falhou: $err');
+        }
+      }
       switch (e) {
         case SystemInit():
           final key = intent.sessionId ?? intent.resumeId;

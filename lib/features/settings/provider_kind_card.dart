@@ -184,10 +184,12 @@ class ProviderKindCard extends ConsumerWidget {
       );
     }
     // "Executar spec" runs with the model of Sessões (SPEC-101 R3); the
-    // critique has its own (SPEC-115 R4: Sonnet · low).
+    // critique has its own (SPEC-115 R4: Sonnet · low), and so does the bug
+    // finder (SPEC-117 P8: Opus · high).
     final runKind = switch (kind) {
       ProviderKind.runSpec => RunKind.session,
       ProviderKind.critique => RunKind.critique,
+      ProviderKind.bugFinder => RunKind.bugFinder,
       _ => RunKind.planner,
     };
     final model = editable

@@ -20,7 +20,10 @@ enum RunKind {
   critique(
     'Crítica de abordagem',
     'Selos e análise das opções nos gates de decisão.',
-  );
+  ),
+
+  /// The bug finder of Projeto › Bugs (SPEC-117 R5, P8).
+  bugFinder('Bug finder', 'Varredura de bugs em Projeto › Bugs.');
 
   const RunKind(this.label, this.hint);
 
@@ -64,12 +67,15 @@ class RunPrefs {
     RunKind.planner: 'inherit',
     // SPEC-115 R4: Sonnet with low effort.
     RunKind.critique: 'sonnet',
+    // SPEC-117 P8: finding bugs asks for the strongest model.
+    RunKind.bugFinder: 'opus',
   };
   static const defaultEfforts = {
     RunKind.session: 'medium',
     RunKind.conversation: 'medium',
     RunKind.planner: 'medium',
     RunKind.critique: 'low',
+    RunKind.bugFinder: 'high',
   };
   static const defaultAutocompact = '200k';
 
