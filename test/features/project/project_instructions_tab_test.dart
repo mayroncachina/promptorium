@@ -45,6 +45,7 @@ void main() {
     final labels = [for (final t in tabs.tabs) (t as Tab).text];
     expect(labels, [
       'Saúde',
+      'Bugs',
       'Configuração',
       'Instruções',
       'Memória',
@@ -55,6 +56,19 @@ void main() {
     c.read(projectInstructionsRequestProvider.notifier).request();
     await settleIo(tester, () => shows('instructions-editor-AGENTS.md'));
     expect(c.read(projectInstructionsRequestProvider), isFalse);
+    expect(tester.takeException(), isNull);
+    await unmount(tester, c);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('SPEC-117 R1: the Bugs tab comes right after Saúde; without '
+      'the core of T1 it says so instead of breaking', (tester) async {
+    final tmp = Directory.systemTemp.createTempSync('promptorium-bugs-tab-');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    File('${tmp.path}/pubspec.yaml').writeAsStringSync('name: x\n');
+    final (c, _) = await pumpProject(tester, path: tmp.path);
+    await settleIo(tester, () => shows('project-tab-bugs'));
+    await tester.tap(find.byKey(const ValueKey('project-tab-bugs')));
+    await settleIo(tester, () => shows('bugs-unavailable'));
     expect(tester.takeException(), isNull);
     await unmount(tester, c);
   }, timeout: const Timeout(Duration(minutes: 2)));

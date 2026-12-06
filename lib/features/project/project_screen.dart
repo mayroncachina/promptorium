@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/app_dialog.dart';
 import '../../ui/widgets/app_icon.dart';
+import '../bugs/widgets/bugs_tab.dart';
 import '../instructions/instructions_view.dart';
 import '../sessions/widgets/session_style.dart';
 import '../../core/providers/provider_availability.dart';
@@ -47,11 +48,11 @@ class ProjectScreen extends ConsumerWidget {
         AsyncData(value: null)
             when ref.watch(hasExistingCodeProvider(ws.path)).value ?? false =>
           DefaultTabController(
-            length: 5,
+            length: 6,
             // SPEC-113 R7: Ferramentas › Instruções and the palette open the
             // tab.
             child: _OnInstructionsRequest(
-              onRequest: (ctx) => DefaultTabController.of(ctx).index = 2,
+              onRequest: (ctx) => DefaultTabController.of(ctx).index = 3,
               child: Column(
                 children: [
                   const TabBar(
@@ -60,6 +61,8 @@ class ProjectScreen extends ConsumerWidget {
                     tabAlignment: TabAlignment.start,
                     tabs: [
                       Tab(key: ValueKey('project-tab-health'), text: 'Saúde'),
+                      // SPEC-117 R1: the bug finder, right after Saúde.
+                      Tab(key: ValueKey('project-tab-bugs'), text: 'Bugs'),
                       Tab(text: 'Configuração'),
                       Tab(
                         key: ValueKey('project-tab-instructions'),
@@ -76,6 +79,7 @@ class ProjectScreen extends ConsumerWidget {
                     child: TabBarView(
                       children: [
                         ProjectHealthView(workspace: ws),
+                        BugsTab(key: ValueKey('bugs-${ws.id}'), workspace: ws),
                         ProjectConfigView(
                           key: ValueKey('project-config-${ws.id}'),
                           workspace: ws,
