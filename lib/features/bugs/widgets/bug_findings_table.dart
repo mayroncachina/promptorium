@@ -8,6 +8,7 @@ import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_dialog.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../bug_contract.dart';
+import '../bug_debt.dart' show bugDebtFormProvider;
 import 'bug_issues_dialog.dart';
 import 'bug_screen_providers.dart';
 import 'bug_style.dart';
@@ -113,15 +114,25 @@ class _BugFindingsViewState extends ConsumerState<BugFindingsView> {
     );
   });
 
+  /// R18: one prefilled debt form per finding; cancelling one stops.
   Future<void> _toDebt(List<BugFinding> chosen) => _act(() async {
+    final codes = <String>[];
     for (final f in chosen) {
-      final ok = await runBugAction(context, () async {
-        await ref.read(bugActionsProvider).toDebt(widget.workspace, f);
-        return true;
-      }, failure: 'Não deu para registrar o débito');
-      if (ok == null || !mounted) return;
+      if (!mounted) return;
+      final code = await runBugAction(
+        context,
+        () => ref.read(bugDebtFormProvider)(context, ref, widget.workspace, f),
+        failure: 'Não deu para registrar o débito',
+      );
+      if (code == null) break;
+      codes.add(code);
     }
-    if (mounted) setState(_selected.clear);
+    if (!mounted || codes.isEmpty) return;
+    setState(_selected.clear);
+    bugToast(
+      context,
+      '${codes.join(', ')} ${codes.length == 1 ? 'registrado' : 'registrados'}.',
+    );
   });
 
   Future<void> _dismiss(List<BugFinding> chosen) async {

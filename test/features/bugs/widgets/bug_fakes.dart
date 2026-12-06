@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
+import 'package:promptorium/features/bugs/bug_debt.dart';
 import 'package:promptorium/features/bugs/bug_issue_watcher.dart';
 import 'package:promptorium/features/issues/issue_availability.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
@@ -342,7 +343,16 @@ class BugHarness {
   /// Workspaces whose finding issues were checked (R16).
   final issueChecks = <int>[];
 
+  /// The findings whose debt form opened (R18) and what the form returns
+  /// (null = cancelled).
+  final debtForms = <int?>[];
+  String? Function(BugFinding f) debtFormResult = (f) => 'DT-0${f.id}';
+
   List<Override> overrides(AppDatabase db) => [
+    bugDebtFormProvider.overrideWithValue((context, ref, ws, f) async {
+      debtForms.add(f.id);
+      return debtFormResult(f);
+    }),
     bugIssueCheckProvider.overrideWith((ref, id) async {
       issueChecks.add(id);
       return 0;

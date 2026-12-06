@@ -10,6 +10,7 @@ import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/diff_view.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../bug_contract.dart';
+import '../bug_debt.dart' show bugDebtFormProvider;
 import 'bug_issues_dialog.dart';
 import 'bug_screen_providers.dart';
 import 'bug_style.dart';
@@ -99,11 +100,15 @@ class _BugFindingDetailState extends ConsumerState<BugFindingDetail> {
     );
   });
 
+  /// R18: the debt form of the SPEC-112, already filled; nothing is
+  /// written before the person saves it.
   Future<void> _toDebt(BugFinding f) => _act(() async {
-    await runBugAction(context, () async {
-      await ref.read(bugActionsProvider).toDebt(widget.workspace, f);
-      return true;
-    }, failure: 'Não deu para registrar o débito');
+    final code = await runBugAction(
+      context,
+      () => ref.read(bugDebtFormProvider)(context, ref, widget.workspace, f),
+      failure: 'Não deu para registrar o débito',
+    );
+    if (code != null && mounted) bugToast(context, '$code registrado.');
   });
 
   Future<void> _dismiss(BugFinding f) async {

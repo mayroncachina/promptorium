@@ -281,13 +281,27 @@ void main() {
       await h.pump(tester, BugsTab(workspace: testWorkspace));
       await tester.tap(key('bug-select-1'));
       await tester.pump();
+      await tester.ensureVisible(key('bug-selection-spec'));
+      await tester.tap(key('bug-selection-spec'));
+      await settle(tester);
+      expect(find.text('Não deu para criar a spec: sem rede'), findsOneWidget);
+    });
+
+    testWidgets('E2E da T6: "Virar débito" abre um formulário preenchido '
+        'por achado (R18); cancelar um para', (tester) async {
+      final h = withFindings();
+      h.debtFormResult = (f) => f.id == 2 ? null : 'DT-0${f.id}';
+      await h.pump(tester, BugsTab(workspace: testWorkspace));
+      for (final id in [1, 2, 3]) {
+        await tester.tap(key('bug-select-$id'));
+        await tester.pump();
+      }
       await tester.ensureVisible(key('bug-selection-debt'));
       await tester.tap(key('bug-selection-debt'));
       await settle(tester);
-      expect(
-        find.text('Não deu para registrar o débito: sem rede'),
-        findsOneWidget,
-      );
+      expect(h.debtForms, [1, 2]);
+      expect(h.actions.calls, isEmpty);
+      expect(find.text('DT-01 registrado.'), findsOneWidget);
     });
   });
 
@@ -330,7 +344,9 @@ void main() {
       await settle(tester);
       await tester.tap(key('bug-detail-debt'));
       await settle(tester);
-      expect(h.actions.calls, ['fix:1', 'debt:1']);
+      // R18 (E2E da T6): the prefilled form opens; nothing written behind.
+      expect(h.actions.calls, ['fix:1']);
+      expect(h.debtForms, [1]);
       expect(find.text('Abrir sessão'), findsOneWidget);
 
       await tester.tap(find.text('Descartar ▾'));

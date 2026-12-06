@@ -25,3 +25,14 @@ Future<String?> openBugDebtForm(
   );
   return written?.code;
 }
+
+/// What the screens call for "Virar débito" (R18): [openBugDebtForm]; the
+/// widget tests swap it for a fake form.
+typedef BugDebtForm = Future<String?> Function(
+  BuildContext context,
+  WidgetRef ref,
+  Workspace ws,
+  BugFinding finding,
+);
+
+final bugDebtFormProvider = Provider<BugDebtForm>((ref) => openBugDebtForm);
