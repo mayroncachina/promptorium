@@ -3,13 +3,13 @@ id: SPEC-117
 status: rascunho
 versao: 0.30.0
 tipo: recurso
-issue: ISSUE_N
+issue: 482
 depende-de: [SPEC-116]
 ---
 
 # Bug finder: caçar bugs no código e virar issues
 
-[Issue #ISSUE_N](https://github.com/mayroncachina/promptorium/issues/ISSUE_N)
+[Issue #482](https://github.com/mayroncachina/promptorium/issues/482)
 
 ## Objetivo
 
