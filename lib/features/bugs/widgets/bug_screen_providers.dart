@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/db/app_database.dart' show Workspace;
+import '../../project/project_config.dart';
 import '../bug_contract.dart';
 
 /// The history of a workspace (R1), newest first.
@@ -78,14 +79,20 @@ class BugEstimateKey {
   int get hashCode => Object.hashAll(_parts);
 }
 
-// --- hooks for T1 / T5 ------------------------------------------------------------
+// --- config (bugs: in config.yml) ------------------------------------------------
 
-/// The focuses marked when the form opens (R3: saved per project in
-/// `bugs.focos`). TODO(SPEC-117 T1): read `BugsConfig.focos` from the
-/// project config; until then, [BugFocus.defaults].
-final bugDefaultFocusesProvider = Provider.family<List<BugFocus>, String>(
-  (ref, workspacePath) => BugFocus.defaults,
-);
+/// The focuses marked when the form opens (R3: `bugs.focos`).
+final bugDefaultFocusesProvider = Provider.family<List<BugFocus>, String>((
+  ref,
+  workspacePath,
+) {
+  try {
+    final f = ProjectConfig.loadSync(workspacePath).bugs.focuses;
+    return f.isEmpty ? BugFocus.defaults : f;
+  } catch (_) {
+    return BugFocus.defaults;
+  }
+});
 
 /// "Rodar sozinho" (R21): reads and writes `bugs.agendar`.
 abstract class BugScheduleSetting {
@@ -93,8 +100,30 @@ abstract class BugScheduleSetting {
   Future<void> write(String workspacePath, BugSchedule schedule);
 }
 
-/// TODO(SPEC-117 T5): write `bugs.agendar` in `.promptorium/config.yml`
-/// (and read it back). Until then the choice lives in memory.
+/// [BugScheduleSetting] over `.promptorium/config.yml`.
+class ConfigBugScheduleSetting implements BugScheduleSetting {
+  const ConfigBugScheduleSetting();
+
+  @override
+  BugSchedule read(String workspacePath) {
+    try {
+      return ProjectConfig.loadSync(workspacePath).bugs.schedule;
+    } catch (_) {
+      return BugSchedule.off;
+    }
+  }
+
+  @override
+  Future<void> write(String workspacePath, BugSchedule schedule) {
+    final c = ProjectConfig.loadSync(workspacePath);
+    return ProjectConfig.save(
+      workspacePath,
+      c.copyWith(bugs: c.bugs.copyWith(schedule: schedule)),
+    );
+  }
+}
+
+/// Kept for tests.
 class MemoryBugScheduleSetting implements BugScheduleSetting {
   final _values = <String, BugSchedule>{};
 
@@ -108,5 +137,5 @@ class MemoryBugScheduleSetting implements BugScheduleSetting {
 }
 
 final bugScheduleSettingProvider = Provider<BugScheduleSetting>(
-  (ref) => MemoryBugScheduleSetting(),
+  (ref) => const ConfigBugScheduleSetting(),
 );

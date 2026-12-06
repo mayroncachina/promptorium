@@ -60,15 +60,15 @@ void main() {
     await unmount(tester, c);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  testWidgets('SPEC-117 R1: the Bugs tab comes right after Saúde; without '
-      'the core of T1 it says so instead of breaking', (tester) async {
+  testWidgets('SPEC-117 R1: the Bugs tab comes right after Saúde and opens '
+      'the new scan form', (tester) async {
     final tmp = Directory.systemTemp.createTempSync('promptorium-bugs-tab-');
     addTearDown(() => tmp.deleteSync(recursive: true));
     File('${tmp.path}/pubspec.yaml').writeAsStringSync('name: x\n');
     final (c, _) = await pumpProject(tester, path: tmp.path);
     await settleIo(tester, () => shows('project-tab-bugs'));
     await tester.tap(find.byKey(const ValueKey('project-tab-bugs')));
-    await settleIo(tester, () => shows('bugs-unavailable'));
+    await settleIo(tester, () => shows('bug-scan-form'));
     expect(tester.takeException(), isNull);
     await unmount(tester, c);
   }, timeout: const Timeout(Duration(minutes: 2)));
