@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db/app_database.dart' show Workspace;
+import 'bug_prover.dart';
 
 // --- enums ------------------------------------------------------------------
 
@@ -687,7 +688,7 @@ final bugStoreProvider = Provider<BugStore>(
 
 // T2
 final bugProverProvider = Provider<BugProver>(
-  (ref) => throw UnimplementedError('SPEC-117 T2'),
+  (ref) => ref.read(worktreeBugProverProvider),
 );
 
 // T4
