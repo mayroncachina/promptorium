@@ -71,6 +71,65 @@ void main() {
     expect(refuted.refutedBecause, contains('chamador já trata'));
   });
 
+  test('o mesmo bug visto por outro foco vira uma suspeita só, e o passe '
+      'seguinte recebe as já apontadas (E2E da T6)', () async {
+    final (c, fake, ws) = await bugContainer(root);
+    addTearDown(c.dispose);
+    fake.answer = (p) => p.kind == BugPassKind.hunt
+        ? hunt([
+            if (p.focuses.single == BugFocus.concurrency)
+              suspicion(
+                BugFocus.concurrency,
+                title: 'total_do_pedido ignora o último item do pedido',
+                line: 14,
+              )
+            else ...[
+              // The same bug, other words and focus: dropped.
+              suspicion(
+                BugFocus.nulls,
+                title:
+                    'total_do_pedido ignora o último item; pedido com '
+                    '1 item custa 0',
+                line: 15,
+              ),
+              // Same lines, another bug: kept.
+              suspicion(
+                BugFocus.nulls,
+                title: 'Divisão por zero com lista vazia',
+                line: 14,
+              ),
+            ],
+          ])
+        : refuteWhere(p, (_) => false);
+    final scan = await runScan(
+      c,
+      ws,
+      const BugScanRequest(
+        scope: BugScope.repository(),
+        focuses: two,
+        prove: false,
+      ),
+    );
+    expect(fake.passes[0].prompt, isNot(contains('Já apontadas')));
+    expect(fake.passes[1].prompt, contains('## Já apontadas nos passes'));
+    expect(
+      fake.passes[1].prompt,
+      contains('- lib/a.dart:14 · total_do_pedido ignora o último item do'),
+    );
+    expect(scan.findings, 2);
+    final titles = [
+      for (final f in await c.read(bugStoreProvider).findings(scan.id!))
+        f.title,
+    ];
+    expect(
+      titles,
+      unorderedEquals([
+        'total_do_pedido ignora o último item do pedido',
+        'Divisão por zero com lista vazia',
+      ]),
+    );
+  });
+
   test('rápida: um passe só com todos os focos, sem conferência', () async {
     final (c, fake, ws) = await bugContainer(root);
     addTearDown(c.dispose);

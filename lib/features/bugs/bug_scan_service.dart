@@ -25,6 +25,7 @@ import '../project/project_config.dart';
 import '../sessions/app_notifier.dart';
 import 'bug_contract.dart';
 import 'bug_estimate.dart';
+import 'bug_issue.dart' show bugTitleSimilarity;
 import 'bug_scan_schema.dart';
 import 'bug_scope_files.dart';
 import 'bug_store.dart';
@@ -665,12 +666,15 @@ class BugScanService implements BugScanApi {
               files: files,
               focuses: pf,
               depth: req.depth,
+              already: candidates,
             ),
             instructions: bugFinderInstructions,
             schema: bugHuntSchema,
           );
           if (out == null) break;
           for (final c in _candidates(out.data, ws.path, pf)) {
+            // The same bug seen again by another focus is one suspicion.
+            if (candidates.any((o) => bugSameSuspicion(o, c))) continue;
             if (!fps.add(c.fingerprint)) continue;
             candidates.add(c);
             if (req.depth.verifies) {
@@ -1064,12 +1068,23 @@ class BugScanService implements BugScanApi {
   return (title: title, body: body);
 }
 
-/// The prompt of a hunt pass (R3, R4).
+/// Two suspicions of different passes that are the same bug: same file,
+/// lines that overlap and titles that share most of their words (each
+/// focus pass tends to report the same defect again under its own focus).
+bool bugSameSuspicion(BugCandidate a, BugCandidate b) =>
+    a.file == b.file &&
+    a.startLine <= b.endLine &&
+    b.startLine <= a.endLine &&
+    bugTitleSimilarity(a.title, b.title) >= .6;
+
+/// The prompt of a hunt pass (R3, R4). [already] are the suspicions of the
+/// previous passes: the agent is told not to report them again.
 String buildHuntPrompt({
   required BugScope scope,
   required BugScopeFiles files,
   required List<BugFocus> focuses,
   required BugScanDepth depth,
+  List<BugCandidate> already = const [],
 }) {
   final b = StringBuffer()
     ..writeln('# Caça de bugs · ${scope.label}')
@@ -1111,6 +1126,18 @@ String buildHuntPrompt({
       'suspeita, leia quem chama a função e o que ela chama (use Grep pelo '
       'nome), mesmo fora do escopo, para confirmar o cenário.',
     );
+  }
+  if (already.isNotEmpty) {
+    b
+      ..writeln()
+      ..writeln('## Já apontadas nos passes anteriores')
+      ..writeln(
+        'Não repita estas suspeitas, nem com outro título ou sob o foco '
+        'deste passe: aponte só bugs diferentes delas.',
+      );
+    for (final c in already) {
+      b.writeln('- ${c.file}:${c.startLine} · ${c.title}');
+    }
   }
   b
     ..writeln()
