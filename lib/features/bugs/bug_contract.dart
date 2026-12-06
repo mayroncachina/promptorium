@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db/app_database.dart' show Workspace;
+import 'bug_scan_service.dart' show BugScanService, driftBugStoreProvider;
 
 // --- enums ------------------------------------------------------------------
 
@@ -676,13 +677,11 @@ abstract class BugActions {
 // --- providers (cada tarefa troca só a sua linha) -------------------------------
 
 // T1
-final bugScanApiProvider = Provider<BugScanApi>(
-  (ref) => throw UnimplementedError('SPEC-117 T1'),
-);
+final bugScanApiProvider = Provider<BugScanApi>(BugScanService.new);
 
 // T1
 final bugStoreProvider = Provider<BugStore>(
-  (ref) => throw UnimplementedError('SPEC-117 T1'),
+  (ref) => ref.watch(driftBugStoreProvider),
 );
 
 // T2

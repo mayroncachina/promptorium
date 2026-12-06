@@ -7,6 +7,8 @@ import 'package:promptorium/data/repos/instruction_interviews_repo.dart';
 import 'package:promptorium/data/repos/review_comments_repo.dart';
 import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart';
 import 'package:promptorium/features/board/orchestrator/step_plan.dart';
+import 'package:promptorium/features/bugs/bug_contract.dart';
+import 'package:promptorium/features/bugs/bug_store.dart';
 
 import '../generated_migrations/schema.dart';
 
@@ -690,4 +692,67 @@ void main() {
       await db.close();
     },
   );
+  test('v40 → v41 (SPEC-117 P1): the bug finder tables are created empty and '
+      'go with the workspace', () async {
+    final schema = await verifier.schemaAt(40);
+    schema.rawDatabase.execute(
+      "INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')",
+    );
+    final db = AppDatabase(schema.newConnection());
+    await db.customStatement('PRAGMA foreign_keys = ON');
+    expect(await db.select(db.bugScans).get(), isEmpty);
+    expect(await db.select(db.bugFindings).get(), isEmpty);
+    expect(await db.select(db.bugSuspicions).get(), isEmpty);
+    final store = DriftBugStore(db);
+    await store.ready;
+    final id = await store.createScan(
+      1,
+      const BugScanRequest(
+        scope: BugScope.folder('lib'),
+        focuses: [BugFocus.logic],
+      ),
+    );
+    await store.insertFinding(
+      BugFinding(
+        scanId: id,
+        fingerprint: 'fp',
+        title: 't',
+        focus: BugFocus.logic,
+        file: 'lib/a.dart',
+        startLine: 1,
+        endLine: 1,
+        snippet: '',
+        snippetStart: 1,
+        whatHappens: '',
+        howToReproduce: const [],
+        severity: BugSeverity.low,
+        confidence: BugConfidence.low,
+        foundAt: DateTime(2026),
+      ),
+      1,
+    );
+    await store.insertSuspicions(id, const [
+      BugSuspicion(
+        title: 's',
+        focus: BugFocus.logic,
+        file: 'lib/a.dart',
+        line: 1,
+        refutedBecause: 'r',
+      ),
+    ]);
+    expect((await store.scan(id))!.request.scope, const BugScope.folder('lib'));
+    expect(await store.findings(id), hasLength(1));
+    await (db.delete(db.workspaces)..where((w) => w.id.equals(1))).go();
+    expect(await db.select(db.bugScans).get(), isEmpty);
+    expect(await db.select(db.bugFindings).get(), isEmpty);
+    expect(await db.select(db.bugSuspicions).get(), isEmpty);
+    expect(
+      (await db.customSelect('PRAGMA user_version').getSingle())
+          .data
+          .values
+          .single,
+      appSchemaVersion,
+    );
+    await db.close();
+  });
 }
