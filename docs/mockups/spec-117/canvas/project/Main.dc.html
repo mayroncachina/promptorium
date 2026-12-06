@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Projeto › Bugs · nova varredura</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+<link rel="stylesheet" href="bug.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab on">Bugs</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<div class="body" style="grid-template-columns:1fr 340px">
+<section class="col" style="gap:12px;overflow:hidden">
+<div class="row"><span style="color:#F2A541"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="7" width="10" height="13" rx="5"></rect><path d="M9 7a3 3 0 0 1 6 0M3 12h4M17 12h4M4 7l3 2M20 7l-3 2M4 18l3-2M20 18l-3-2M12 11v8"></path></svg></span><b style="font-size:16px">Procurar bugs</b><span class="muted sm">um code review do código que já está na main, foco em defeitos</span></div>
+<div class="card" style="gap:12px">
+<div class="frm"><span class="sect">Onde</span><div class="seg"><button>Repositório inteiro</button><button class="on">Pasta</button><button>Mudanças desde…</button><button>Arquivos de uma spec</button></div></div>
+<div class="frm"><span></span><div class="row"><input class="field mono" style="width:340px" value="lib/features/issues/"><span class="muted sm">38 arquivos · 6.140 linhas</span></div></div>
+<div class="frm"><span class="sect">Procurar</span><div class="row" style="flex-wrap:wrap;gap:6px"><button class="fchip on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Concorrência e async</button><button class="fchip on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Nulos e limites</button><button class="fchip on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Erros engolidos</button><button class="fchip on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Recursos não liberados</button><button class="fchip on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Segurança</button><button class="fchip on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Lógica e casos de borda</button><button class="fchip">Desempenho</button></div></div>
+<div class="frm"><span class="sect">Profundidade</span><div class="row"><div class="seg"><button>Rápida</button><button class="on">Padrão</button><button>Profunda</button></div><span class="muted sm">padrão: um passe por foco e um passe que tenta derrubar cada achado</span></div></div>
+<div class="frm"><span class="sect">Provar</span><label class="cb"><input type="checkbox" checked><span>Escrever um teste que falha para cada achado alto ou crítico <span class="muted">(numa worktree descartável; nada vai para a sua branch)</span></span></label></div>
+<div class="frm"><span class="sect">Agente</span><div class="row"><span class="chip claude">Claude Code</span><span class="mono sm">opus · esforço alto</span><a class="sm" style="color:#8AB8FF">trocar em Configurações › Provedores</a></div></div>
+<div class="row" style="border-top:1px solid #252B35;padding-top:12px"><span class="muted sm">estimativa: ~7 min · ~210 mil tokens · Uso 5h passa de 34% para ~41%</span><button class="btn pri end">Procurar bugs</button></div>
+</div>
+<span class="sect" style="margin-top:4px">Varreduras anteriores</span>
+<div style="border:1px solid #252B35;border-radius:10px;overflow:hidden">
+<div class="hrow"><span class="mono muted">04/12 15:20</span><span><b>lib/features/review/</b> <span class="muted sm">· padrão</span></span><span class="sm">7 achados</span><span class="sm muted">3 viraram issue · 1 corrigido · 2 descartados</span></div>
+<div class="hrow"><span class="mono muted">28/11 09:02</span><span><b>Repositório inteiro</b> <span class="muted sm">· rápida · agendada</span></span><span class="sm">19 achados</span><span class="sm muted">5 viraram issue · 9 descartados · 5 em aberto</span></div>
+<div class="hrow" style="border:0"><span class="mono muted">21/11 22:47</span><span><b>Mudanças desde v0.26.0</b> <span class="muted sm">· profunda</span></span><span class="sm">2 achados</span><span class="sm muted">2 viraram issue</span></div>
+</div>
+</section>
+<aside class="col bl" style="gap:12px">
+<span class="sect">Como ele trabalha</span>
+<div class="step"><b>1</b><div><b class="sm">Mapeia</b><span class="hint">Lê o código em somente leitura: chamadas, estados, onde cada recurso abre e fecha.</span></div></div>
+<div class="step"><b>2</b><div><b class="sm">Caça</b><span class="hint">Um passe por foco. Cada suspeita precisa de arquivo, linha e um cenário de falha concreto.</span></div></div>
+<div class="step"><b>3</b><div><b class="sm">Confere</b><span class="hint">Um segundo passe tenta derrubar cada suspeita. Só sobra o que resiste, com a confiança dita.</span></div></div>
+<div class="step"><b>4</b><div><b class="sm">Você decide</b><span class="hint">Nada vira issue, spec ou débito sem você. Descartar ensina: o achado não volta.</span></div></div>
+<div class="card" style="gap:5px;margin-top:2px"><b class="sm">E o revisor do Review?</b><span class="hint">O revisor olha o diff de um PR, contra a spec. O bug finder olha o código que já existe, atrás de defeitos, sem spec nenhuma.</span></div>
+<div class="card" style="gap:8px"><b class="sm">Rodar sozinho</b><div class="seg"><button class="on">Desligado</button><button>Toda semana</button><button>Após merge na main</button></div><span class="hint">Agendado roda na pasta das mudanças, em profundidade rápida, e só avisa se achar alto ou crítico.</span></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

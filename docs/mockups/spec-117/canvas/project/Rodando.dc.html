@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Varredura em andamento</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+<link rel="stylesheet" href="bug.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab on">Bugs</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<div class="body" style="grid-template-columns:1fr 340px">
+<section class="col" style="gap:12px">
+<div class="row"><span style="color:#F2A541"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="7" width="10" height="13" rx="5"></rect><path d="M9 7a3 3 0 0 1 6 0M3 12h4M17 12h4M4 7l3 2M20 7l-3 2M4 18l3-2M20 18l-3-2M12 11v8"></path></svg></span><b style="font-size:16px">Procurando bugs em <span class="mono">lib/features/issues/</span></b><span class="chip">padrão</span><button class="btn end">Parar</button></div>
+<div class="card" style="gap:10px">
+<div class="row"><span class="bar" style="flex:1"><i style="width:58%"></i></span><span class="mono sm">58%</span><span class="muted sm">~3 min restantes</span></div>
+<div class="row" style="gap:10px"><span class="st done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span style="flex:1">Mapear</span><span class="muted sm">38 arquivos · 412 funções</span></div>
+<div class="row" style="gap:10px"><span class="st run"></span><span style="flex:1">Caçar · Erros engolidos</span><span class="muted sm">foco 3 de 6</span></div>
+<div style="padding-left:28px;display:flex;flex-direction:column;gap:5px" class="sm muted"><span>✓ Concorrência e async · 2 suspeitas</span><span>✓ Nulos e limites · 2 suspeitas</span><span class="amber">● Erros engolidos · lendo glab_cli.dart, gh_issues.dart…</span><span>Recursos não liberados · Segurança · Lógica e casos de borda</span></div>
+<div class="row" style="gap:10px"><span class="st wait"></span><span style="flex:1">Conferir</span><span class="muted sm">começa quando a caça termina</span></div>
+<div class="row" style="gap:10px"><span class="st wait"></span><span style="flex:1">Provar com teste</span><span class="muted sm">só os altos e críticos que restarem</span></div>
+</div>
+<span class="sect">Suspeitas até agora · 5</span>
+<div style="border:1px solid #252B35;border-radius:10px;overflow:hidden"><div class="hrow" style="grid-template-columns:96px 1fr 210px 130px"><span class="chip amber">a conferir</span><span>Dois cliques em "Criar issue" criam duas issues</span><span class="mono sm muted">issue_new_spec.dart:142</span><span class="sm muted">Concorrência</span></div><div class="hrow" style="grid-template-columns:96px 1fr 210px 130px"><span class="chip amber">a conferir</span><span>Timer do debounce sobrevive ao dispose</span><span class="mono sm muted">issue_sync.dart:57</span><span class="sm muted">Recursos</span></div><div class="hrow" style="grid-template-columns:96px 1fr 210px 130px;opacity:.55"><span class="chip">derrubada</span><span style="text-decoration:line-through">firstWhere sem orElse em lista de labels</span><span class="mono sm muted">issue_body.dart:88</span><span class="sm muted">Nulos e limites</span></div><div class="hrow" style="grid-template-columns:96px 1fr 210px 130px"><span class="chip amber">a conferir</span><span>firstWhere sem orElse quebra com filtro vazio</span><span class="mono sm muted">issue_filter.dart:31</span><span class="sm muted">Nulos e limites</span></div><div class="hrow" style="grid-template-columns:96px 1fr 210px 130px"><span class="chip amber">a conferir</span><span>catch genérico transforma qualquer erro em "não logado"</span><span class="mono sm muted">glab_cli.dart:88</span><span class="sm muted">Erros engolidos</span></div></div>
+<span class="hint">Uma suspeita só vira achado depois da conferência. A riscada foi derrubada cedo: a lista de labels nunca chega vazia ali, o chamador já filtra.</span>
+</section>
+<aside class="col bl" style="gap:10px">
+<span class="sect">O agente agora</span>
+<pre class="ed" style="font-size:11px;flex:1">Read  lib/core/git/glab_cli.dart
+Grep  "catch (_)" lib/features/issues
+Read  lib/features/issues/issue_new_spec.dart
+      L120–L180
+<b>Pensa</b> o catch da L88 cobre o
+      ProcessException e também o
+      erro 401; os dois viram
+      GlabNotLoggedIn…
+Read  test/core/git/glab_cli_test.dart</pre>
+<div class="row sm muted"><span>somente leitura</span><span class="end mono">84 mil tokens · opus</span></div>
+<div class="ok">Pode sair da tela. A varredura segue e o sino avisa quando terminar.</div>
+<span class="hint">"Parar" guarda as suspeitas já conferidas; as outras ficam marcadas como não conferidas.</span>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

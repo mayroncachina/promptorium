@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Achados da varredura</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+<link rel="stylesheet" href="bug.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab on">Bugs</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<div class="body" style="grid-template-columns:1fr 300px">
+<section class="col" style="gap:10px">
+<div class="row"><b style="font-size:15px">7 achados em <span class="mono">lib/features/issues/</span></b><span class="muted sm">hoje 23:58 · padrão · 6 min · 196 mil tokens</span><button class="btn s end">Nova varredura</button></div>
+<div class="row" style="flex-wrap:wrap;gap:6px"><button class="fchip on">Todos <span>7</span></button><button class="fchip">Crítico <span>1</span></button><button class="fchip">Alto <span>2</span></button><button class="fchip">Médio <span>3</span></button><button class="fchip">Baixo <span>1</span></button><span style="width:10px"></span><button class="fchip">Novos <span>6</span></button><button class="fchip">Com issue <span>1</span></button><button class="fchip">Descartados <span>0</span></button></div>
+<div style="border:1px solid #252B35;border-radius:10px;overflow:hidden">
+<div class="frow sect" style="background:#161B23;font-size:10.5px"><input type="checkbox" aria-label="selecionar todos"><span>Gravidade</span><span>Achado</span><span>Confiança</span><span>Issue</span></div>
+<div class="frow on"><input type="checkbox" checked aria-label="selecionar"><span><span class="sev crit">crítico</span></span><span><b>Dois cliques em "Criar issue" criam duas issues</b><span class="chip teal" style="margin-left:6px">✓ teste falha</span><br><span class="mono sm muted">issue_new_spec.dart:142</span> <span class="sm muted">· Concorrência</span></span><span><span class="conf" aria-label="confiança alta"><i class="on"></i><i class="on"></i><i class="on"></i><span>alta</span></span></span><span><span class="muted sm">—</span></span></div><div class="frow"><input type="checkbox" checked aria-label="selecionar"><span><span class="sev alto">alto</span></span><span><b>Qualquer falha do glab vira "glab não está logado"</b><span class="chip teal" style="margin-left:6px">✓ teste falha</span><br><span class="mono sm muted">glab_cli.dart:88</span> <span class="sm muted">· Erros engolidos</span></span><span><span class="conf" aria-label="confiança alta"><i class="on"></i><i class="on"></i><i class="on"></i><span>alta</span></span></span><span><span class="muted sm">—</span></span></div><div class="frow"><input type="checkbox" checked aria-label="selecionar"><span><span class="sev alto">alto</span></span><span><b>Timer do debounce sobrevive ao dispose e grava na spec fechada</b><span class="chip teal" style="margin-left:6px">✓ teste falha</span><br><span class="mono sm muted">issue_sync.dart:57</span> <span class="sm muted">· Recursos</span></span><span><span class="conf" aria-label="confiança média"><i class="on"></i><i class="on"></i><i class=""></i><span>média</span></span></span><span><span class="muted sm">—</span></span></div><div class="frow"><input type="checkbox" aria-label="selecionar"><span><span class="sev medio">médio</span></span><span><b>firstWhere sem orElse quebra com o filtro vazio</b><br><span class="mono sm muted">issue_filter.dart:31</span> <span class="sm muted">· Nulos e limites</span></span><span><span class="conf" aria-label="confiança alta"><i class="on"></i><i class="on"></i><i class="on"></i><span>alta</span></span></span><span><span class="ib open">#482 · aberta</span></span></div><div class="frow"><input type="checkbox" aria-label="selecionar"><span><span class="sev medio">médio</span></span><span><b>Token do gh aparece no log quando a chamada falha</b><br><span class="mono sm muted">gh_issues.dart:64</span> <span class="sm muted">· Segurança</span></span><span><span class="conf" aria-label="confiança média"><i class="on"></i><i class="on"></i><i class=""></i><span>média</span></span></span><span><span class="muted sm">—</span></span></div><div class="frow"><input type="checkbox" aria-label="selecionar"><span><span class="sev medio">médio</span></span><span><b>Hash do corpo muda com CRLF: issue parece editada à mão</b><br><span class="mono sm muted">issue_body.dart:210</span> <span class="sm muted">· Lógica</span></span><span><span class="conf" aria-label="confiança média"><i class="on"></i><i class="on"></i><i class=""></i><span>média</span></span></span><span><span class="muted sm">—</span></span></div><div class="frow"><input type="checkbox" aria-label="selecionar"><span><span class="sev baixo">baixo</span></span><span><b>Data comparada no fuso local: badge "há 1 dia" erra perto da meia-noite</b><br><span class="mono sm muted">issue_state_watcher.dart:120</span> <span class="sm muted">· Lógica</span></span><span><span class="conf" aria-label="confiança baixa"><i class="on"></i><i class=""></i><i class=""></i><span>baixa</span></span></span><span><span class="muted sm">—</span></span></div>
+</div>
+<div class="selbar"><b>3 selecionados</b><span class="muted sm">os três provados por teste</span><button class="btn pri end">Criar 3 issues</button><button class="btn">Virar uma spec</button><button class="btn">Virar débito</button><button class="btn">Descartar</button></div>
+</section>
+<aside class="col bl" style="gap:10px">
+<span class="sect">Resumo</span>
+<div class="card" style="gap:6px"><div class="row sm"><span style="flex:1">Concorrência e async</span><b>1</b></div><div class="row sm"><span style="flex:1">Erros engolidos</span><b>1</b></div><div class="row sm"><span style="flex:1">Recursos não liberados</span><b>1</b></div><div class="row sm"><span style="flex:1">Nulos e limites</span><b>1</b></div><div class="row sm"><span style="flex:1">Segurança</span><b>1</b></div><div class="row sm"><span style="flex:1">Lógica e casos de borda</span><b>2</b></div></div>
+<div class="card" style="gap:5px"><b class="sm">4 suspeitas derrubadas</b><span class="hint">A conferência mostrou que não eram bugs (o chamador já trata, o caso não acontece). <a style="color:#8AB8FF">Ver por quê</a></span></div>
+<div class="card" style="gap:5px"><b class="sm">Já tinha issue</b><span class="hint">O achado do filtro vazio bate com a <b>#482</b>, aberta em 01/12. O app achou pelo marcador e não sugere outra.</span></div>
+<div class="card" style="gap:6px"><b class="sm">Gravidade × confiança</b><span class="hint"><b>Gravidade</b> é o estrago se acontecer. <b>Confiança</b> é a chance de ser bug de verdade. Baixa confiança aparece apagada e nunca entra em agendada.</span></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

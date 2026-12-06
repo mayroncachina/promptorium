@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Detalhe de um achado</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+<link rel="stylesheet" href="bug.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab on">Bugs</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<div class="body" style="grid-template-columns:1fr 400px">
+<section class="col" style="gap:10px;overflow:hidden">
+<div class="row"><button class="btn s">‹ Achados</button><span class="muted sm">1 de 7</span></div>
+<div class="row" style="gap:8px"><span class="sev crit">crítico</span><b style="font-size:16px">Dois cliques em "Criar issue" criam duas issues</b></div>
+<div class="row" style="gap:10px"><span class="conf" aria-label="confiança alta"><i class="on"></i><i class="on"></i><i class="on"></i><span>alta</span></span><span class="chip">Concorrência e async</span><span class="mono sm muted">lib/features/issues/issue_new_spec.dart:142</span><span class="chip teal">✓ teste falha hoje</span></div>
+<div class="card md" style="gap:6px"><p><b>O que acontece.</b> A trava da L141 olha o estado antes do <span class="mono">await _branch(ws)</span>, mas o estado só vira "criando" depois dele. Dois cliques dentro desse intervalo (~200 ms com o git lento) passam os dois pela trava, e cada um cria uma issue.</p>
+<p><b>Como reproduzir.</b> Nova spec no modo perguntar → falha de rede → clicar duas vezes rápido em "Tentar de novo". Saem #491 e #492 para a mesma spec, e o <span class="mono">issue:</span> fica com a segunda.</p></div>
+<pre class="ed" style="font-size:11.5px"><span class="ln"><span class="lno">136</span>  Future&lt;void> start(Workspace ws, Spec spec) async {</span><span class="ln"><span class="lno">137</span>    final mode = config.issues.createOnNewSpec;</span><span class="ln"><span class="lno">138</span>    if (mode == IssueCreateMode.off) return;</span><span class="ln"><span class="lno">139</span></span><span class="ln"><span class="lno">140</span>    final current = state[spec.id];</span><span class="ln"><span class="lno">141</span>    if (current?.creating == true) return;</span><span class="ln hit"><span class="lno">142</span>    final branch = await _branch(ws);   // ← espera aqui</span><span class="ln hit"><span class="lno">143</span>    state = {...state,</span><span class="ln hit"><span class="lno">144</span>      spec.id: const IssueCreationState.creating()};</span><span class="ln"><span class="lno">145</span>    final n = await _create(ws, spec, branch);</span><span class="ln"><span class="lno">146</span>    ...</span></pre>
+<span class="hint">O conferente tentou derrubar: "o botão some ao clicar?" Não, ele só some depois do primeiro rebuild, que vem depois do await. Manteve.</span>
+</section>
+<aside class="col bl" style="gap:10px">
+<span class="sect">Correção sugerida</span>
+<pre class="ed" style="font-size:11px"><span class="ln">  if (state[spec.id]?.creating == true) return;</span><span class="ln del">- final branch = await _branch(ws);</span><span class="ln">  state = {...state, spec.id: creating};</span><span class="ln add">+ final branch = await _branch(ws);</span><span class="ln">  final n = await _create(ws, spec, branch);</span></pre>
+<span class="sect">Teste que prova</span>
+<div class="card" style="gap:6px"><span class="mono sm">test/features/issues/issue_new_spec_race_test.dart</span><div class="row sm"><span class="red">✗</span><span>falha hoje: <span class="mono">create</span> chamado 2 vezes</span></div><div class="row sm"><span class="teal">✓</span><span>passa com a correção</span></div><span class="hint">Escrito numa worktree descartável. Vai junto se você pedir.</span></div>
+<div class="col" style="padding:0;gap:6px;margin-top:auto">
+<button class="btn pri" style="justify-content:center">Criar issue</button>
+<div class="row"><button class="btn" style="flex:1;justify-content:center">Corrigir agora</button><button class="btn" style="flex:1;justify-content:center">Virar débito</button></div>
+<button class="btn" style="justify-content:center">Descartar ▾</button>
+<span class="hint">"Corrigir agora" abre uma sessão numa worktree nova com a correção e o teste. Descartar pergunta o motivo (falso positivo, não vale a pena, já sabia) e guarda em <span class="mono">.promptorium/bugs-descartados.yml</span>.</span>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

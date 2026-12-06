@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>A issue do achado no GitHub</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+<link rel="stylesheet" href="bug.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<div class="page">
+<div class="hostbar"><span class="chip">GitHub</span><span class="mono muted">mayroncachina/promptorium</span><span class="muted">›</span><span>Issues</span><span class="muted sm end">o que o app gera · esboço, não a tela do site</span></div>
+<div style="padding:16px 28px;display:flex;flex-direction:column;gap:10px">
+<div class="row" style="gap:10px"><b style="font-size:21px">[bug] Dois cliques em "Criar issue" criam duas issues</b><span class="muted" style="font-size:21px">#493</span></div>
+<div class="row" style="gap:10px"><span class="pill open">Aberta</span><span class="muted sm">aberta pelo Promptorium em nome de <b style="color:#E7E9EE">você</b> · agora</span></div>
+<div style="display:grid;grid-template-columns:1fr 260px;gap:24px">
+<article class="card md" style="padding:12px 18px;gap:6px;font-size:12.5px">
+<p><b>Achado pelo bug finder</b> em 05/12 · foco Concorrência e async · gravidade <b>crítico</b> · confiança <b>alta</b></p>
+<h3>O que acontece</h3>
+<p>A trava olha o estado antes do <code>await _branch(ws)</code>, mas o estado só vira "criando" depois dele. Dois cliques nesse intervalo criam duas issues para a mesma spec.</p>
+<h3>Como reproduzir</h3>
+<ul><li>Nova spec no modo perguntar, com a rede caída.</li><li>Clicar duas vezes rápido em "Tentar de novo": saem duas issues.</li></ul>
+<h3>Onde</h3>
+<p><a href="#">lib/features/issues/issue_new_spec.dart#L141-L144</a> <span class="muted sm">(fixado no SHA 8f6e0d0)</span></p>
+<h3>Correção sugerida</h3>
+<pre class="ed" style="font-size:11px;margin:0"><span class="ln del">-    final branch = await _branch(ws);</span><span class="ln add">+    state = {...state, spec.id: const IssueCreationState.creating()};</span><span class="ln add">+    final branch = await _branch(ws);</span></pre>
+<p><b>▸ Teste que prova</b> <span class="muted sm">(recolhido · <code>issue_new_spec_race_test.dart</code>, falha hoje e passa com a correção)</span></p>
+<h3>Contexto</h3>
+<p>Varredura de <code>lib/features/issues/</code> · <a href="#">outros 6 achados</a> ficaram no Promptorium. Cada achado tem a sua issue; esta não depende das outras.</p>
+</article>
+<aside class="side2">
+<div style="display:flex;flex-direction:column;gap:6px"><b>Labels</b><div class="row" style="gap:6px;flex-wrap:wrap"><span class="lab bug">bug</span><span class="lab sevl crit">crítico</span><span class="lab spec">bug-finder</span></div></div>
+<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid #252B35;padding-top:12px"><b>No Promptorium</b><span>O achado mostra o selo <span class="ib open">#493 · aberta</span> e segue o estado: quando a issue fechar, o achado vira resolvido.</span></div>
+<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid #252B35;padding-top:12px"><b>Virar spec depois</b><span>Da issue dá para criar a spec da correção pelo "Importar issues" de sempre.</span></div>
+<div class="card" style="gap:6px"><b class="sm">Escondido no corpo</b><span class="mono" style="color:#C9CED8;font-size:10.5px">&lt;!-- promptorium:bug fp=3f9a1c --&gt;</span><span class="hint">Impressão digital do achado (arquivo, função, foco). A próxima varredura reconhece o mesmo bug e não sugere outra issue.</span></div>
+</aside>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
