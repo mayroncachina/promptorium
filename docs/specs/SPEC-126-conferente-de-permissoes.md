@@ -3,13 +3,13 @@ id: SPEC-126
 status: rascunho
 versao: 0.32.0
 tipo: recurso
-issue: 0
+issue: 500
 depende-de: [SPEC-118, SPEC-100, SPEC-085]
 ---
 
 # Conferente e registro das permissões
 
-[Issue #0](https://github.com/mayroncachina/promptorium/issues/0)
+[Issue #500](https://github.com/mayroncachina/promptorium/issues/500)
 
 ## Objetivo
 
