@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Seguiu com falha</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="board" uso="22%" reinicia="4h05" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><span class="chip teal">SPEC-140</span><b>Exportar relatório</b></span><button class="tab">Spec</button><button class="tab">Etapas</button><button class="tab on">Revisão</button></div>
+<div class="body" style="grid-template-columns:330px 1fr">
+<section class="col br" style="gap:12px">
+<span class="sect">No Quadro</span>
+<div class="card" style="gap:8px"><div class="row"><span class="chip teal">SPEC-140</span><span class="chip end">Revisão</span></div><b>Exportar relatório</b><div class="row" style="gap:6px;flex-wrap:wrap"><span class="selo"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3l9 16H3z"></path><path d="M12 10v4M12 17h.01"></path></svg>seguiu com falha · lint</span><span class="sm muted">5/5 etapas</span></div><span class="bar"><i style="width:100%"></i></span></div>
+<span class="sect">Etapa R5</span>
+<div class="card" style="gap:7px"><div class="row"><b class="sm">R5 · Lint e docs</b><span class="selo end">seguiu</span></div><span class="sm muted">Lint reprovou 2 vezes. A escada de lint é <span class="rx ag">corrigir 1</span> <span class="rx go">seguir</span>, então a etapa ficou feita com o relatório anexado.</span>
+<pre class="ed" style="font-size:10.5px">info · Unnecessary 'this.' qualifier
+  export_service.dart:48
+info · Prefer const constructors
+  export_button.dart:22</pre>
+<span class="hint">Não marcou critérios pelo gate e não virou base da contagem de testes.</span></div>
+</section>
+<section class="col" style="gap:12px">
+<div class="row"><b class="h">Pronto para merge?</b><span class="chip amber">Com avisos · 1</span><button class="btn pri end" disabled style="opacity:.5">Mergear</button></div>
+<div class="tbl">
+<div class="hrow" style="grid-template-columns:22px 230px 1fr 170px"><span class="st pass">✓</span><b class="sm">Revisor automático</b><span class="sm muted">2 comentários resolvidos</span><span></span></div>
+<div class="hrow" style="grid-template-columns:22px 230px 1fr 170px"><span class="st pass">✓</span><b class="sm">Gate do projeto · flutter test e flutter analyze</b><span class="sm muted">passou no topo da branch</span><span></span></div>
+<div class="hrow" style="grid-template-columns:22px 230px 1fr 170px;background:#1d1910"><span class="st no" style="color:#F2A541;border-color:#5C4520;background:#241E12">!</span><b class="sm">Etapas que seguiram com falha · 1</b><span class="sm">R5 · lint reprovou 2× · <span class="amber">pendente até você abrir e decidir</span></span><span class="row" style="gap:6px"><button class="btn s">Aceito</button><button class="btn s teal">Corrigir agora</button></span></div>
+<div class="hrow" style="grid-template-columns:22px 230px 1fr 170px"><span class="st pass">✓</span><b class="sm">Checks do PR</b><span class="sm muted">CI verde · #512</span><span></span></div>
+<div class="hrow" style="grid-template-columns:22px 230px 1fr 170px"><span class="st pass">✓</span><b class="sm">Conflitos</b><span class="sm muted">nenhum com a main</span><span></span></div>
+<div class="hrow" style="grid-template-columns:22px 230px 1fr 170px"><span class="st pass">✓</span><b class="sm">Critérios de aceite</b><span class="sm muted">9 de 9 marcados</span><span></span></div>
+</div>
+<div class="card" style="gap:6px"><span class="sm"><b>Aceito</b> registra que você viu a falha e libera o item. <b>Corrigir agora</b> faz o "Corrigir e verificar" da etapa R5 com o relatório do lint.</span><span class="hint">Só o "seguir" passa uma etapa reprovada, e sempre deixa rastro aqui. Teste quebrado nunca segue: o "seguir" só vale em lint, build, contagem e verificar.</span></div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

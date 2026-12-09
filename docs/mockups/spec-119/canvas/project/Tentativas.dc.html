@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tentativas da etapa</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="specs" uso="41%" reinicia="2h10" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><span class="chip teal">SPEC-140</span><b>Exportar relatório</b></span><button class="tab">Spec</button><button class="tab on">Etapas</button><button class="tab">Revisão</button></div>
+<div class="body" style="grid-template-columns:220px 1fr 470px">
+<section class="col br" style="gap:6px">
+<span class="sect">Etapas</span>
+<button class="item"><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>R1 · Modelo do CSV</button>
+<button class="item"><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>R2 · Serviço de exportação</button>
+<button class="item on"><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>R3 · Botão no relatório</button>
+<button class="item"><span class="st run"></span>R4 · Testes de widget</button>
+<button class="item"><span class="st wait"></span>R5 · Lint e docs</button>
+</section>
+<section class="col br" style="gap:9px">
+<div class="row"><b class="h">R3 · Botão no relatório</b><span class="chip teal">feita</span><span class="muted sm end">passou no refazer</span></div>
+<span class="sect">Linha do tempo</span>
+<div class="tl"><span class="t">22:41</span><span class="st no">×</span><span>Verificação: ✗ <b>testes</b> · 2 falhas em export_button_test.dart</span></div>
+<div class="tl"><span class="t">22:41</span><span class="st no">×</span><span><span class="rx free">rerodar 1 de 1</span> · 0 tokens · <b>mesma falha</b></span></div>
+<div class="tl"><span class="t">22:47</span><span class="st no">×</span><span><span class="rx ag">corrigir 1 de 2</span> · 38 mil tokens · falha igual à anterior</span></div>
+<div class="tl"><span class="t">22:47</span><span class="st wait"></span><span class="amber">Mesma falha duas vezes: pula o 2º corrigir e vai para refazer</span></div>
+<div class="tl"><span class="t">22:48</span><span class="st wait"></span><span><span class="rx ag">refazer 1 de 1</span> · volta ao início da etapa · sessão nova com a resposta, o relatório e o diff da tentativa anterior</span></div>
+<div class="tl"><span class="t">23:02</span><span class="st pass">✓</span><span>Verificação: ✓ commit · árvore · testes (212 → 214) · lint</span></div>
+<div class="ok" style="margin-top:4px">Passou depois de refazer. Gasto nas tentativas: 152 mil de 400 mil tokens.</div>
+<div class="row" style="margin-top:auto"><button class="btn s">Ver diff da etapa</button><button class="btn s">Abrir sessão</button><button class="btn s">Ver replay</button></div>
+</section>
+<aside class="col" style="gap:10px">
+<div class="row"><span class="sect">Tentativas · 4</span><span class="hint end">total 152 mil tokens · 21 min</span></div>
+<div class="tbl">
+<div class="hrow head" style="grid-template-columns:22px 1fr 70px 76px 56px 66px"><span>#</span><span>Reação</span><span>Falhou</span><span>Modelo</span><span>Tokens</span><span>Resultado</span></div>
+<div class="hrow" style="grid-template-columns:22px 1fr 70px 76px 56px 66px"><span class="mono">0</span><span class="sm">execução</span><span class="sm">testes</span><span class="chip claude">opus</span><span class="mono sm">—</span><span class="red sm">reprovou</span></div>
+<div class="hrow" style="grid-template-columns:22px 1fr 70px 76px 56px 66px"><span class="mono">1</span><span class="rx free">rerodar</span><span class="sm">testes</span><span class="muted sm">sem agente</span><span class="mono sm">0</span><span class="red sm">igual</span></div>
+<div class="hrow" style="grid-template-columns:22px 1fr 70px 76px 56px 66px"><span class="mono">2</span><span class="rx ag">corrigir</span><span class="sm">testes</span><span class="chip claude">opus</span><span class="mono sm">38 mil</span><span class="red sm">igual</span></div>
+<div class="hrow" style="grid-template-columns:22px 1fr 70px 76px 56px 66px;background:#11201D"><span class="mono">3</span><span class="rx ag">refazer</span><span class="sm">—</span><span class="chip claude">opus</span><span class="mono sm">114 mil</span><span class="teal sm">passou</span></div>
+</div>
+<span class="hint">A execução inicial não conta para o teto; só as tentativas. O refazer usa o modelo da última tentativa; subir de modelo é do "escalar".</span>
+<div class="card" style="gap:6px"><span class="sect">Duração</span><div class="row sm"><span class="muted">rerodar</span><span class="mono end">0:42</span></div><div class="row sm"><span class="muted">corrigir</span><span class="mono end">5:10</span></div><div class="row sm"><span class="muted">refazer</span><span class="mono end">14:05</span></div></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
