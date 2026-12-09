@@ -654,6 +654,8 @@ void main() {
       expect(key('run-spec-mode'), findsOneWidget);
       expect(key('step-plan-list'), findsNothing);
       expect(key('run-spec-rules'), findsNothing);
+      // SPEC-119 R15: the policy line is only of Automático.
+      expect(key('gate-policy-summary'), findsNothing);
       expect(classifier.calls, 0);
 
       await tester.tap(key('run-spec-submit'));
@@ -678,6 +680,10 @@ void main() {
       expect(key('run-spec-mode'), findsOneWidget);
       expect(key('run-spec-rules'), findsOneWidget);
       expect(key('step-plan-skeleton'), findsOneWidget);
+      // SPEC-119 R15: what happens when a check fails, with "ajustar".
+      expect(key('gate-policy-summary'), findsOneWidget);
+      expect(find.text('Se a verificação falhar: Padrão'), findsOneWidget);
+      expect(key('gate-policy-adjust'), findsOneWidget);
       expect(find.text('Classificando as etapas com Haiku…'), findsOneWidget);
       expect(key('run-spec-use-manual'), findsOneWidget);
       expect(classifier.calls, 1);

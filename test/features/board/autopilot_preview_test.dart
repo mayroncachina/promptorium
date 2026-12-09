@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/board/autopilot.dart';
 import 'package:promptorium/features/board/board_screen.dart';
+import 'package:promptorium/features/project/project_config.dart';
 
 import 'canvas_fixture.dart';
 
@@ -67,6 +68,49 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(pilot.started, hasLength(1));
     expect(key('autopilot-preview'), findsNothing);
+  });
+
+  testWidgets('SPEC-119 R15: a linha da política, com "ajustar"', (
+    tester,
+  ) async {
+    await pumpCanvas(
+      tester,
+      const [CanvasSpec('SPEC-001')],
+      size: const Size(1800, 900),
+      view: BoardView.columns,
+      overrides: (db) => [
+        autopilotProvider.overrideWith(() => pilot = _Pilot()),
+        projectConfigProvider.overrideWith(
+          (ref, path) async => ProjectConfig.parse(
+            'testes: flutter test\nlint: flutter analyze\n'
+            'verificacao:\n'
+            '  quando-falhar:\n'
+            '    testes: [rerodar 1, corrigir 2, refazer 1, escalar, parar]\n'
+            '    lint: [corrigir 1, seguir]\n'
+            '    build: [corrigir 1, seguir]\n'
+            '    contagem: [corrigir 1, parar]\n'
+            '    verificar: [corrigir 1, parar]\n'
+            '    commit: [corrigir 1, parar]\n'
+            '    arvore: [corrigir 1, parar]\n'
+            '    conflito: [corrigir 1, refazer 1, parar]\n',
+          ),
+        ),
+      ],
+    );
+    await open(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(key('gate-policy-summary'), findsOneWidget);
+    expect(find.text('Se a verificação falhar: Autônomo'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'até 400 mil tokens por etapa · para com a janela de 5 h em 90%',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(key('gate-policy-adjust'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(key('autopilot-preview'), findsNothing);
+    expect(pilot.started, isEmpty);
   });
 
   testWidgets('R3: Feito changes the reason and is kept', (tester) async {

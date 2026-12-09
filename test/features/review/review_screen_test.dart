@@ -413,6 +413,34 @@ void main() {
       }
     });
 
+    testWidgets('steps that went on with a failure: a warning with "Aceito" '
+        'and "Corrigir agora" for the first one (SPEC-119 R9)', (tester) async {
+      await pumpReview(
+        tester,
+        size: const Size(1440, 1600),
+        readiness: evaluateReadiness(
+          const ReadinessInputs(
+            hasSpec: true,
+            waivedSteps: ['R5', 'R7'],
+            waivedDetail: 'R5 · lint reprovou; R7 · build reprovou',
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('review-readiness')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('review-readiness-seguiram')), findsOne);
+      expect(find.text('Etapas que seguiram com falha · 2'), findsOne);
+      expect(
+        find.textContaining('pendente até você abrir e decidir'),
+        findsOne,
+      );
+      expect(find.byKey(const ValueKey('review-waived-ack-R5')), findsOne);
+      expect(find.byKey(const ValueKey('review-waived-fix-R5')), findsOne);
+      expect(find.byKey(const ValueKey('review-waived-ack-R7')), findsNothing);
+      // A warning: the merge stays available.
+      expect(enabled(tester, 'review-merge'), isTrue);
+    });
+
     testWidgets('with a blocker "Fazer merge" is disabled and its tooltip '
         'lists the blockers; with warnings the dialog lists them', (
       tester,

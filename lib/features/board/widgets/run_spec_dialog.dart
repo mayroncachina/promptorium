@@ -19,6 +19,9 @@ import '../../../ui/widgets/app_dialog.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../../project/spec_auto_planner.dart';
 import '../../project/project_config.dart';
+import '../../project/widgets/gate_policy_section.dart';
+import '../../project/widgets/project_config_view.dart'
+    show openGatePolicySettings;
 import '../../review/widgets/reviewer_run_line.dart';
 import '../../review/auto_reviewer.dart' show reviewerApplies;
 import '../../settings/settings_sections.dart';
@@ -602,6 +605,15 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
       );
     }
     return (checking: true, blocked: null);
+  }
+
+  /// The project config of the policy line (SPEC-119 R15), read once.
+  late final ProjectConfig _policyConfig = ProjectConfig.loadSync(_projectPath);
+
+  void _adjustPolicy() {
+    final container = ProviderScope.containerOf(context, listen: false);
+    Navigator.of(context).pop();
+    openGatePolicySettings(container);
   }
 
   void _openSettings(SettingsSection section) {
@@ -1399,6 +1411,16 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: PlanQuotaHeader(providers: quotaProviders),
+                  ),
+                // SPEC-119 R15: the policy when a check fails, with
+                // "ajustar".
+                if (auto)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: GatePolicySummary(
+                      config: _policyConfig,
+                      onAdjust: _adjustPolicy,
+                    ),
                   ),
                 if (blocked != null)
                   Container(

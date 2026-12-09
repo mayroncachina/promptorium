@@ -280,4 +280,45 @@ void main() {
     expect(f.cli.last.writtenJson, hasLength(3));
     expect((await f.row('R1')).gateAttempts, 2);
   });
+
+  test('"Corrigir agora" of a step that went on: back to waiting with the '
+      'waived report, the failure goes to its session (T4b, R9)', () async {
+    f = await OrchestratorFixture.create(config: 'testes: "true"\n');
+    final runner = f.c.read(specRunnerProvider);
+    await runner.runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(() async => (await f.states())['R1'] == StepStatus.done);
+    await settle();
+    final waived = GateReport(
+      at: DateTime(2026, 12, 9),
+      checks: const [
+        GateCheck(name: 'testes', ok: true),
+        GateCheck(name: 'lint', ok: false, output: 'info · prefer const'),
+      ],
+    );
+    await f.c.read(specStepsRepoProvider).setWaived(f.spec.id, [
+      'R1',
+    ], report: waived.encode());
+    bool sent() => f.cli.processes.any(
+      (p) => p.writtenJson.any(
+        (m) => '${(m['message'] as Map?)?['content']}'.contains('falhou: lint'),
+      ),
+    );
+    expect(sent(), isFalse);
+
+    await runner.fixWaived(f.spec.id, 'R1');
+
+    final row = await f.row('R1');
+    // Waiting again (then running, once the session takes the message).
+    expect(row.status, isNot(StepStatus.done));
+    expect(row.waived, isNull);
+    expect(GateReport.decode(row.gateReport)!.summary, 'lint');
+    await waitFor(() async => sent());
+    // Nothing waived any more: a second call refuses.
+    await expectLater(
+      runner.fixWaived(f.spec.id, 'R1'),
+      throwsA(isA<SpecRunException>()),
+    );
+  });
 }
