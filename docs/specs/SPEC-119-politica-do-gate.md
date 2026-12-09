@@ -39,10 +39,12 @@ Cada projeto passa a dizer **o que o app faz quando uma verificação da etapa f
   - `escalar`: sobe a escada de modelos da SPEC-035/109, com os limites do Orquestrador (escaladas, "Perguntar antes de escalar para Opus", segunda opinião). Em Manual, é pulada.
   - `parar`: a etapa fica em "aguardando você", com o resumo do que foi tentado.
   - `seguir`: a etapa fica feita, com o selo "seguiu com falha" (R9).
-- R3 · **Terminar sempre.** Toda escada termina em `parar` ou `seguir`. Uma escada sem um dos dois ganha `parar` no fim, com aviso na Configuração. `seguir` só vale onde a P1 deixar.
+- R3 · **Terminar sempre.** Toda escada termina em `parar` ou `seguir`. Uma escada sem um dos dois ganha `parar` no fim, com aviso na Configuração. `seguir` só vale em `lint`, `build`, `contagem` e `verificar` (D5); teste quebrado, commit, árvore e conflito nunca seguem sozinhos.
 - R4 · **Padrão igual a hoje.** Sem a chave nova, a escada de todas é `[corrigir <tentativas>, escalar, parar]`, com o `verificacao.tentativas` de hoje. Um projeto que não mexe em nada não percebe diferença. `tentativas` continua aceito e vira o N do `corrigir` de `padrao`.
 - R5 · **Mesma falha, próximo degrau.** Se uma falha tem a mesma impressão da anterior (a verificação e o hash das últimas 40 linhas da saída, sem horários e caminhos temporários), os `corrigir` que restam são pulados e a escada vai para o degrau seguinte. Um agente que não sai do lugar não queima as tentativas todas.
 - R6 · **Conflito.** A escada `conflito` vale para a verificação da resolução (SPEC-043 R1) e aceita só `corrigir`, `refazer` (uma resolução nova, do zero) e `parar`. `review: resolver-conflitos: automatico` continua ligando o automático; a escada diz o que ele faz quando a verificação reprova (hoje, um "Corrigir e verificar" e para).
+
+- R6a · **Fora do Automático.** Numa etapa rodada no Manual (a pessoa clicou e acompanha), a escada vale só com `rerodar` e `corrigir`: `refazer`, `seguir` e `escalar` são pulados, e a etapa vai para `parar`. `refazer` e `seguir` só agem no Automático (SPEC-035/109) e no "Executar tudo" (SPEC-064) (D9).
 
 ### Teto e cota
 
@@ -63,7 +65,7 @@ Cada projeto passa a dizer **o que o app faz quando uma verificação da etapa f
 ### Telas
 
 - R14 · **Configuração.** Projeto › Configuração troca o campo "tentativas · reenvios ao agente" pela seção **Quando a verificação falha**:
-  - três presets: **Cuidadoso** (`[parar]` em tudo), **Padrão** (o de hoje, R4) e **Autônomo** (R16);
+  - três presets: **Cuidadoso** (`testes: [rerodar 1, parar]` e `[parar]` no resto: nada que gaste tokens sem a pessoa ver), **Padrão** (o de hoje, R4) e **Autônomo** (R16);
   - uma tabela com uma linha por verificação que o projeto tem (só aparecem `testes`, `lint` e `build` quando há comando), com a escada em chips editáveis;
   - os campos "Teto por etapa" e "Parar com a janela de 5 h em", e a frase "Hoje: mais de N falhas iguais seguidas pulam para o próximo degrau".
 
@@ -93,27 +95,17 @@ verificacao:
 - D2 · **Tokens e cota, não US$.** O teto é em tokens e a cota é a janela de 5 h do plano. O `autopilot.orcamento-dia` em US$ continua como está.
 - D3 · **Só o "seguir" passa uma etapa reprovada**, e ele sempre deixa rastro no card e no "Pronto para merge?". Nenhuma etapa reprovada chega ao merge sem a pessoa ver.
 - D4 · **`rerodar` não chama o agente.** Teste instável se resolve sem gastar cota; se a falha continua, o próximo degrau recebe a saída da última rodada.
+- D5 · **Onde o `seguir` vale:** só em `lint`, `build`, `contagem` e `verificar`. Teste quebrado nunca segue sozinho (grill de 09/12, P1 b).
+- D6 · **Teto por etapa**, não por spec: é onde a tentativa acontece, e uma etapa ruim não come o orçamento das seguintes (P2 a). Padrões: 400 mil tokens e cota em 90% da janela de 5 h.
+- D7 · **Quando a escada para no "Executar tudo"**, só aquela spec espera; as outras seguem, como hoje. Nenhuma reação desliga o piloto (P3 a).
+- D8 · **Só no `config.yml`**, igual para o time; sem sobreposição por máquina (P4 a).
+- D9 · **`refazer` usa o modelo da última tentativa**, como o "Refazer etapa" de hoje; subir de modelo é só do `escalar` (P5 a). No Manual só valem `rerodar` e `corrigir` (R6a).
+- D10 · **Preset Cuidadoso** = `testes: [rerodar 1, parar]`, resto `[parar]`.
+- D11 · **Uma lista de Tentativas só**, no `step_trace_panel.dart`, criada aqui. A SPEC-121 acrescenta nela o selo "contexto mudou" e o Comparar.
 
 ## Perguntas em aberto
 
-- P1 · **Onde o `seguir` vale?**
-  - a) em todas, menos `commit`, `arvore` e `conflito`;
-  - b) só em `lint`, `build`, `contagem` e `verificar` (**recomendada**: teste quebrado nunca segue sozinho);
-  - c) em todas.
-- P2 · **Onde fica o teto?**
-  - a) por etapa (**recomendada**: é onde a tentativa acontece);
-  - b) por spec;
-  - c) os dois, com o da spec padrão em 3× o da etapa.
-- P3 · **Quando a escada para dentro do "Executar tudo":**
-  - a) só a spec espera, as outras seguem, como hoje (**recomendada**);
-  - b) uma reação nova, `encerrar`, que desliga o piloto do workspace;
-  - c) desligar o piloto quando duas specs pararem na mesma noite.
-- P4 · **Política por máquina?**
-  - a) só no `config.yml`, igual para o time (**recomendada**);
-  - b) `config.yml` com sobreposição local, só na máquina, em `app_settings`.
-- P5 · **Com que modelo o `refazer` roda?**
-  - a) o da última tentativa, como o "Refazer etapa" de hoje (**recomendada**: subir de modelo é papel do `escalar`);
-  - b) o do plano.
+Nenhuma. Decididas no grill de 09/12/2026 (D5–D11).
 
 ## Fora do escopo
 
@@ -134,7 +126,7 @@ verificacao:
 - **Núcleo novo:** `lib/features/board/gate_policy.dart`: `GateReaction` (`rerun`, `fix`, `redo`, `escalate`, `stop`, `proceed`), `GatePolicy` (escada por verificação, teto, cota, presets), o parser tolerante e `nextReaction(policy, report, history)`, função pura que decide o degrau a partir do relatório e das tentativas já feitas (com a regra da mesma falha, R5). `failureFingerprint(GateCheck)` no mesmo arquivo.
 - **Runner:** `_verify` deixa de decidir sozinho e chama `nextReaction`. `rerun` roda o comando no `StepGate` (um método novo `rerunCheck`). `fix` é o envio de hoje. `redo` usa `redo`. `escalate` usa `_afterFailure`. `stop` é o `needsInput` de hoje com o resumo. `proceed` marca feita com `waived`. O teto (R7) e a cota (R8) são conferidos antes de `fix`, `redo` e `escalate`. A resolução de conflito usa o mesmo `nextReaction` com a escada `conflito`.
 - **Config:** `VerificationConfig` ganha `onFailure` (`GatePolicy`), `stepTokenCap` e `quotaMax`; leitura e escrita em `project_config.dart`, com `tentativas` mapeado para o padrão (R4).
-- **Banco:** `step_runs` ganha `reaction`, `check` e `fingerprint`; `StepRunResult` ganha `retried`, `redone`, `rerun` e `waived`; `spec_steps` ganha `waived` (o relatório da falha aceita) e `waivedAck`. Próxima migração livre (v42 se nenhuma outra spec da 0.31.0 entrar antes).
+- **Banco:** `step_runs` ganha `reaction`, `check` e `fingerprint`; `StepRunResult` ganha `retried`, `redone`, `rerun` e `waived`; `spec_steps` ganha `waived` (o relatório da falha aceita) e `waivedAck`. Migração **v42** (ordem da 0.31.0: 119 = v42, 121 = v43, 118 = v44).
 - **Telas:** `lib/features/project/widgets/gate_policy_section.dart` (presets, tabela, chips), uma linha na prévia da SPEC-064 e no diálogo do Automático, o selo `GateWaivedBadge` ao lado do `GateFixBadge`, a lista Tentativas no `step_trace_panel.dart` e o item novo em `lib/features/review/widgets/merge_status_view.dart`.
 
 ## Telas
@@ -153,7 +145,7 @@ A desenhar no canvas:
 ## Tarefas
 
 - T1 · **Política e config** (R1–R5, R17): `gate_policy.dart`, presets, parser tolerante, `VerificationConfig` e o mapeamento de `tentativas`. Verificar: testes puros de `nextReaction` (cada reação, mesma falha, escada sem fim, padrão igual a hoje) e do round-trip do `config.yml`.
-- T2 · **Runner** (R2, R6–R8, R10): `_verify` e a resolução de conflito pela política, `rerunCheck`, teto e cota antes de cada tentativa, `proceed` sem contagem nem critérios. Verificar: testes do runner com provedor e shell falsos (rerodar que passa, corrigir, mesma falha pulando, refazer, escalar, teto, cota a 91%, conflito).
+- T2 · **Runner** (R2, R6–R8, R6a, R10): `_verify` e a resolução de conflito pela política, `rerunCheck`, teto e cota antes de cada tentativa, `proceed` sem contagem nem critérios. Verificar: testes do runner com provedor e shell falsos (rerodar que passa, corrigir, mesma falha pulando, refazer, escalar, teto, cota a 91%, conflito).
 - T3 · **Registro** (R11–R13): notas da linha do tempo, `step_runs` com reação, migração, lista Tentativas, resumo no modal, Histórico. Verificar: testes da migração, do repositório e de widget do painel e do modal.
 - T4 · **Telas** (R9, R14–R16): seção da Configuração, linha na prévia e no Automático, selo, item do "Pronto para merge?". Verificar: testes de widget de cada estado e da gravação do `config.yml`.
 - T5 · **Ponta a ponta** no app compilado, com dados isolados, num projeto de teste com um teste instável, um teste quebrado de verdade e um lint sujo, rodando "Executar tudo" com o preset Autônomo. Verificar: prints, linha do tempo e relatório com os tokens de cada tentativa.
@@ -167,6 +159,7 @@ A desenhar no canvas:
 - [ ] Uma etapa para, com o motivo, ao passar do teto de tokens ou da cota máxima, e nenhuma tentativa nova começa.
 - [ ] `seguir` deixa a etapa feita com o selo, não marca critérios, não vira base da contagem, e o "Pronto para merge?" fica pendente até a pessoa aceitar.
 - [ ] A verificação da resolução de conflito segue a escada `conflito`.
+- [ ] No Manual, uma etapa que reprova só faz `rerodar` e `corrigir` e para; `refazer` e `seguir` não agem.
 - [ ] Cada tentativa aparece na linha do tempo e na lista Tentativas, com reação, verificação, modelo, tokens e resultado, e o Histórico do Orquestrador conta cada desfecho.
 - [ ] Uma política mal escrita cai no padrão, mostra o erro na Configuração e nunca desliga a verificação.
 - [ ] A prévia do "Executar tudo" mostra o preset, o teto e a cota em vigor.
