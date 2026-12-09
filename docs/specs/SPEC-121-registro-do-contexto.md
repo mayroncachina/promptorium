@@ -4,7 +4,7 @@ status: rascunho
 versao: 0.31.0
 tipo: recurso
 issue: 494
-depende-de: [SPEC-082, SPEC-085, SPEC-087, SPEC-098, SPEC-104, SPEC-105, SPEC-110, SPEC-113]
+depende-de: [SPEC-082, SPEC-085, SPEC-087, SPEC-098, SPEC-104, SPEC-105, SPEC-110, SPEC-113, SPEC-119]
 ---
 
 # Registro do contexto de cada execução
@@ -41,7 +41,7 @@ O registro guarda **só hashes e metadados**: nome, tamanho, hash e, quando coub
 
 ### O que se grava
 
-- R1 · **Um registro por execução.** Toda vez que o app inicia ou retoma um processo de agente, ele grava um registro do contexto: sessões (Claude e Codex), etapas do Quadro, best-of-N, conversas do Prompt e execuções estruturadas (`runStructured`: revisor, verificador, crítica, bug finder). O registro é montado no mesmo ponto em que o `promptorium_run` é gravado hoje (`session_manager.dart`, `conversation_manager.dart`, `compare_controller.dart`) e não atrasa o início da execução em mais de 200 ms num projeto médio.
+- R1 · **Um registro por execução.** Toda vez que o app inicia ou retoma um processo de agente de uma **sessão** (Claude e Codex) ou de uma **etapa do Quadro**, ele grava um registro do contexto. O registro é montado no mesmo ponto em que o `promptorium_run` é gravado hoje (`session_manager.dart`) e não atrasa o início da execução em mais de 200 ms num projeto médio. As execuções estruturadas (`runStructured`: revisor, verificador, crítica, bug finder), as conversas do Prompt e o best-of-N ficam para depois (ver Fora do escopo); o coletor é o mesmo e os ganchos entram sem mudar o formato.
 - R2 · **Instruções.** Para o `AGENTS.md` e o `CLAUDE.md` da raiz e para os aninhados que se aplicam ao cwd, o registro guarda o caminho, o tamanho, as linhas, o sha256 e o blob do git, quando o arquivo está versionado e limpo. Também guarda o estado da SPEC-113 (`AgentsMdState`: fonte única, import ausente, duas fontes) e, no Codex, os `instructionSources` reportados, para separar "previsto" de "carregado" (SPEC-104 R2). Se o arquivo passar do limite de 32 KiB do Codex, o registro marca o corte (SPEC-113 R11).
 - R3 · **Spec.** O registro guarda o caminho da spec, o sha256 do arquivo, o blob do git, o commit do HEAD e se o arquivo tinha mudanças fora de commit. Guarda também o hash do texto das etapas enviadas, inclusive `REV1` e `R3.1` (`spec_steps.body`). Isso já existe em parte no `planHash`, que é usado só para a classificação.
 - R4 · **Memória.** O registro guarda o hash e o número de linhas de `.promptorium/memoria.md` (`project_memory.dart`), que vai no prompt das etapas. Com o ai-memory ligado (SPEC-098), guarda se os hooks estavam ativos nessa execução e os ids das passagens abertas do projeto no início, sem o texto delas.
@@ -53,36 +53,22 @@ O registro guarda **só hashes e metadados**: nome, tamanho, hash e, quando coub
 
 ### Onde se vê
 
-- R10 · **Card "Contexto desta execução".** No Replay (SPEC-082) e no painel Contexto da sessão (SPEC-087), um card lista o registro por grupo: Instruções, Spec, Memória, Skills, MCP, Execução e Acréscimos do app. Cada item mostra o resumo e o hash curto e diz se foi **carregado** (prova do agente) ou só **previsto** (configuração). Uma sessão retomada mostra um registro por execução, com um seletor.
-- R11 · **Tentativas da etapa.** O painel de etapas do Quadro (`spec_steps_panel.dart`) ganha "Tentativas" em cada etapa: a lista de `step_runs` com data, provedor, modelo, resultado e um selo "contexto mudou" quando o registro difere do da tentativa anterior.
-- R12 · **Comparar duas execuções.** "Comparar" abre a diferença entre dois registros: duas tentativas da mesma etapa, duas sessões ou uma tentativa e a execução de agora, antes de rodar. Só aparece o que mudou, agrupado como no R10, e cada mudança diz o antes e o depois.
+- R10 · **Card "Contexto desta execução".** No Replay (SPEC-082) e no painel Contexto da sessão (SPEC-087), um card lista o registro por grupo: Instruções, Spec, Memória, Skills, MCP, Execução e Acréscimos do app. Cada item mostra o resumo e o hash curto e diz se foi **carregado** (prova do agente) ou só **previsto** (configuração). Uma sessão retomada mostra um registro por execução, com um seletor. Uma sessão sem registro (anterior a esta spec) não mostra o card.
+- R11 · **Tentativas da etapa.** A lista **Tentativas** que a SPEC-119 (R11) cria no painel da etapa (`step_trace_panel.dart`) ganha, em cada tentativa, o selo "contexto mudou" quando o registro difere do da tentativa anterior, e a ação **Comparar**. O painel de etapas do Quadro (`spec_steps_panel.dart`) não ganha lista própria: só um link "Tentativas" que abre esse painel.
+- R12 · **Comparar duas execuções.** "Comparar" abre a diferença entre dois registros: duas tentativas da mesma etapa, duas sessões ou a última tentativa de uma etapa e o registro que a execução de agora teria, calculado antes de rodar (é o que alimenta o R14). Só aparece o que mudou, agrupado como no R10, e cada mudança diz o antes e o depois.
 - R13 · **Ver o diff do arquivo.** Uma mudança num arquivo versionado (instruções, spec, memória, skill de projeto) oferece "Ver diff", que roda `git diff <blob-antes> <blob-depois>`. Sem blob, porque o arquivo não estava commitado, ou quando o blob some do repositório, a ação explica que só o hash ficou registrado.
-- R14 · **No replay de uma sessão antiga.** As sessões gravadas antes desta spec mostram o que der para reconstruir do `promptorium_run` v1 e do `system/init`, com o aviso "registro parcial: execução anterior à 0.31.0".
+- R14 · **Aviso ao re-executar.** Ao re-executar uma etapa cuja última tentativa falhou, o diálogo mostra uma linha discreta com o que mudou desde ela ("desde a última tentativa mudou: AGENTS.md, modelo"), calculada como no R12. A linha não bloqueia e some quando nada mudou.
 
 ## Decisões
 
 - D1 · **Hash e metadado, não conteúdo.** O banco local não vira cópia das instruções nem da memória. O conteúdo antigo, quando existir, vem do git pelo blob.
 - D2 · **Prova antes de configuração.** Como no SPEC-104 R2 e no SPEC-087 R4: "carregado" só com evidência do agente (`instructionSources`, `system/init`, `skills/list`). O resto fica como "previsto".
 - D3 · **Um registro por início de processo.** O registro é feito por início de processo, não por turno: retomar a sessão gera outro registro, e mandar mensagem no mesmo processo não gera.
-
-## Perguntas em aberto
-
-- P1 · **Onde guardar o registro.**
-  - a) Uma tabela nova, `RunContexts` (id, sessão ou conversa, seq do evento, versão do formato, JSON e hash do registro inteiro), com uma coluna `contextId` em `step_runs`. Migração na próxima versão livre (v42, se nenhuma spec anterior a usar).
-  - b) Dentro do `promptorium_run`, na versão 2 do evento, sem migração. A comparação de tentativas teria de ler `session_events`.
-  - **Recomendada: a.** Comparar tentativas fica com uma consulta simples, e o `promptorium_run` passa a levar só o `contextId`.
-- P2 · **Guardar algum texto pequeno?**
-  - a) Só hashes, sempre.
-  - b) Hashes e, para arquivos **não versionados** de até 4 KiB (memória e acréscimos do app), um snapshot comprimido, para o diff funcionar sem git.
-  - **Recomendada: a**, com b como opção desligada em Configurações › Privacidade. O R9 vale nos dois casos.
-- P3 · **Quanto tempo guardar.**
-  - a) Enquanto a sessão existir (cascata).
-  - b) Os 90 dias mais recentes, com limpeza ao abrir o app.
-  - **Recomendada: a.** Cada registro tem poucos KB, e apagar a sessão já apaga o registro.
-- P4 · **Avisar antes de rodar?**
-  - a) Não, só comparar sob demanda.
-  - b) Ao re-executar uma etapa que já falhou, mostrar no diálogo "desde a última tentativa mudou: AGENTS.md, modelo".
-  - **Recomendada: b**, como uma linha discreta no diálogo, sem bloquear.
+- D4 · **Tabela própria.** O registro vai numa tabela nova, `RunContexts` (id, sessão, seq do evento, versão do formato, JSON e hash do registro inteiro), com uma coluna `contextId` em `step_runs`. O `promptorium_run` passa a levar só o `contextId`. Migração **v43** (a v42 é da SPEC-119).
+- D5 · **Só hashes, sempre.** Nenhum snapshot de texto, nem de arquivo não versionado. Sem blob no git, o "Ver diff" explica que só o hash ficou registrado.
+- D6 · **Vive com a sessão.** O registro é apagado em cascata com a sessão. Sem limpeza por idade.
+- D7 · **Aviso só ao re-executar o que falhou** (R14): uma linha discreta, sem bloquear.
+- D8 · **Uma lista de Tentativas.** A SPEC-119 cria a lista no `step_trace_panel.dart`; esta spec só acrescenta o selo e o Comparar.
 
 ## Fora do escopo
 
@@ -91,6 +77,8 @@ O registro guarda **só hashes e metadados**: nome, tamanho, hash e, quando coub
 - Contexto hierárquico por organização ou departamento (seção 4.9 de origem).
 - Enviar o registro para fora da máquina ou incluí-lo em issues e PRs.
 - Medir quanto cada fonte pesa no contexto, que já está no painel da SPEC-087.
+- Nesta versão: o registro das execuções estruturadas (`runStructured`: revisor, verificador, crítica, bug finder), das conversas do Prompt e do best-of-N. O coletor fica pronto para elas.
+- Reconstruir um registro parcial para sessões anteriores a esta spec (a partir do `promptorium_run` v1 e do `system/init`).
 
 ## Design
 
@@ -99,38 +87,37 @@ O registro guarda **só hashes e metadados**: nome, tamanho, hash e, quando coub
   - `run_context_collector.dart`: monta o registro a partir do `InstructionsInventory` e `agentsMdState` (`workspace_assets.dart`, `instructions_files.dart`), do `ProjectMemory`, do `AiMemoryWiring` e das passagens (`lib/core/memory/`), do `SkillRepository`/`skillHash` e do `CodexSkillsInventory`, de `mcp_config.dart`/`codex_mcp_overrides.dart`/`run_extensions.dart`/`mcp_rules.dart` e das preferências (`run_prefs.dart`, `provider_preferences.dart`);
   - `run_context_diff.dart`: a diferença por chave, com o rótulo do antes e do depois;
   - `run_context_redact.dart`: o R9, que reusa o detector da SPEC-085.
-- **Ganchos:** o `runEvent` de `context_tracker.dart` ganha o `contextId`. O coletor roda onde o `runEvent` já é chamado (`session_manager.dart` perto da linha 2050, `conversation_manager.dart`, `compare_controller.dart`) e em `structured_run.dart`. Os acréscimos do prompt (R8) saem de `spec_runner.dart`, que já monta o prompt da etapa e as instruções dos subagentes.
+- **Ganchos:** o `runEvent` de `context_tracker.dart` ganha o `contextId`. O coletor roda onde o `runEvent` já é chamado (`session_manager.dart` perto da linha 2050), para sessões e etapas. Os acréscimos do prompt (R8) saem de `spec_runner.dart`, que já monta o prompt da etapa e as instruções dos subagentes.
 - **Prova:** o `system/init` (Claude) e o `instructionSources` (Codex) completam o registro quando chegam: o item passa de "previsto" para "carregado". A lógica é a mesma de `context_sources.dart`.
-- **Banco (P1-a):** tabela `RunContexts` em `lib/data/db/app_database.dart` e a coluna `step_runs.contextId`, gravada em `_recordRuns` (`spec_runner.dart`). Repositório `run_contexts_repo.dart` em `lib/data/repos/`. Migração em `migrations.dart`, com `schema_versions.dart` regenerado.
-- **Telas:** `widgets/run_context_card.dart`, no `replay_side_panel.dart` e no painel Contexto; `step_attempts_section.dart`, no `spec_steps_panel.dart`; e `run_context_compare_dialog.dart`, com "Ver diff" via `lib/core/git/`.
-- **Sessões antigas (R14):** `legacy_run_context.dart`, que reconstrói a partir do `promptorium_run` v1 e do `system/init`.
+- **Banco (D4):** tabela `RunContexts` em `lib/data/db/app_database.dart` e a coluna `step_runs.contextId`, gravada em `_recordRuns` (`spec_runner.dart`). Repositório `run_contexts_repo.dart` em `lib/data/repos/`. Migração **v43** em `migrations.dart`, com `schema_versions.dart` regenerado.
+- **Telas:** `widgets/run_context_card.dart`, no `replay_side_panel.dart` e no painel Contexto; o selo e o Comparar na lista de Tentativas da SPEC-119 (`step_trace_panel.dart`), com um link no `spec_steps_panel.dart`; e `run_context_compare_dialog.dart`, com "Ver diff" via `lib/core/git/`.
 
 ## Telas
 
 A desenhar no canvas:
 
 1. Replay · card "Contexto desta execução", com os grupos e os selos carregado/previsto.
-2. Painel de etapas · "Tentativas" de uma etapa, com o selo "contexto mudou".
+2. Painel da etapa · lista "Tentativas" (da SPEC-119), com o selo "contexto mudou" e o Comparar.
 3. Comparar duas tentativas: só as diferenças, por grupo.
 4. Ver diff do `AGENTS.md` entre duas execuções.
-5. Diálogo de re-executar a etapa, com a linha "desde a última tentativa mudou…" (P4).
-6. Sessão antiga, com o registro parcial (R14).
+5. Diálogo de re-executar a etapa, com a linha "desde a última tentativa mudou…" (R14).
 
 ## Tarefas
 
 - T1 · **Modelo, coletor e banco** (R1–R9): modelos, coletor por grupo, redação, tabela, migração e repositório. Verificar: testes do coletor com um workspace temporário (git com arquivo limpo e sujo, aninhados, memória, skills, MCP falso), teste do R9 com segredos plantados e teste da migração.
-- T2 · **Ganchos nas execuções** (R1, R7, R8): sessões, conversas, comparação, execuções estruturadas e `step_runs.contextId`; a prova do agente completando o registro. Verificar: testes com o provedor falso do Claude e do Codex e medida do tempo de coleta.
-- T3 · **Diferença e diff** (R12, R13): `run_context_diff.dart` e "Ver diff" por blob. Verificar: testes de diff (igual, item novo, item removido, hash mudou, sem blob).
-- T4 · **Telas** (R10, R11, R14 e P4): card, tentativas, comparar e linha no diálogo de re-executar. Verificar: testes de widget de cada estado, inclusive o registro parcial.
+- T2 · **Ganchos nas execuções** (R1, R7, R8): sessões, etapas do Quadro e `step_runs.contextId`; a prova do agente completando o registro. Verificar: testes com o provedor falso do Claude e do Codex e medida do tempo de coleta.
+- T3 · **Diferença e diff** (R12, R13, R14): `run_context_diff.dart` e "Ver diff" por blob. Verificar: testes de diff (igual, item novo, item removido, hash mudou, sem blob).
+- T4 · **Telas** (R10, R11, R14): card, selo e Comparar na lista de Tentativas da SPEC-119, e a linha no diálogo de re-executar. Verificar: testes de widget de cada estado, inclusive sessão sem registro.
 - T5 · **Ponta a ponta** no app compilado, com dados isolados: rodar uma etapa, mudar o `AGENTS.md` e desligar uma skill, rodar de novo e comparar. Verificar: prints e relatório.
 
 ## Critérios de aceite
 
-- [ ] Toda execução (sessão, etapa, conversa e execução estruturada) grava um registro com instruções, spec, memória, skills, MCP, execução e acréscimos do app.
+- [ ] Toda execução de sessão e de etapa do Quadro grava um registro com instruções, spec, memória, skills, MCP, execução e acréscimos do app.
 - [ ] O registro não contém o texto das instruções, da memória ou do prompt; um segredo plantado num rótulo aparece como `•••`.
 - [ ] No Codex, o `AGENTS.md` aparece como "carregado" só depois do `instructionSources`; antes, aparece como "previsto".
 - [ ] Duas tentativas da mesma etapa, com o `AGENTS.md` mudado e uma skill a menos, mostram exatamente essas duas diferenças, e nada mais.
 - [ ] "Ver diff" mostra o diff do arquivo pelo blob do git; sem blob, explica que só o hash ficou registrado.
 - [ ] O selo "contexto mudou" aparece na tentativa cujo registro difere do anterior.
-- [ ] Uma sessão anterior à 0.31.0 abre o card com o registro parcial, sem erro.
+- [ ] Uma sessão anterior à 0.31.0 abre sem erro e sem o card.
+- [ ] Re-executar uma etapa que falhou, depois de mudar o `AGENTS.md`, mostra no diálogo a linha "desde a última tentativa mudou: AGENTS.md".
 - [ ] Coletar o registro não atrasa o início da execução em mais de 200 ms num projeto médio.
