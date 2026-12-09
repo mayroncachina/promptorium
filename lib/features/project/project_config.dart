@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yaml/yaml.dart';
 
+import '../board/gate_policy.dart';
 import '../bugs/bug_contract.dart'
     show BugFocus, BugSchedule, defaultBugTokenCap;
 import '../specs/spec_file.dart';
@@ -29,6 +30,11 @@ import '../specs/spec_file.dart';
 ///   exigir-commit: true
 ///   exigir-arvore-limpa: true
 ///   contar-testes: sim       # fewer / more skipped tests fail the gate
+///   quando-falhar:           # reaction ladder per check (SPEC-119)
+///     testes: [rerodar 1, corrigir 2, refazer 1, escalar, parar]
+///     lint: [corrigir 1, seguir]
+///   teto-tokens-etapa: 400000  # automatic attempts of one step
+///   cota-maxima: 90          # % of the 5 h window; 0 = ignore
 /// bloquear-comandos:         # Bash commands refused by the managed hook
 ///   - "git push --force*"
 /// worktree:
@@ -75,7 +81,13 @@ class VerificationConfig {
     this.requireCommit = true,
     this.requireCleanTree = true,
     this.countTests = true,
+    this.onFailure = const GatePolicy(),
+    this.stepTokenCap = defaultStepTokenCap,
+    this.quotaMax = defaultQuotaMax,
   });
+
+  static const defaultStepTokenCap = 400000;
+  static const defaultQuotaMax = 90;
 
   /// Automatic resends to the agent before asking the user.
   final int attempts;
@@ -89,6 +101,40 @@ class VerificationConfig {
   /// spec's last approved gate (SPEC-023 R2, R5).
   final bool countTests;
 
+  /// `quando-falhar:`: the reaction ladders (SPEC-119). Empty = today's
+  /// `[corrigir <tentativas>, escalar, parar]` for every check (R4).
+  final GatePolicy onFailure;
+
+  /// `teto-tokens-etapa`: tokens the automatic attempts of one step may
+  /// spend before it stops (R7). 0 = no cap.
+  final int stepTokenCap;
+
+  /// `cota-maxima`: % of the 5 h window above which no attempt calls the
+  /// agent (R8). 0 = do not look.
+  final int quotaMax;
+
+  /// The ladder in force for a check key (see [GateKeys]).
+  List<GateRung> ladderFor(String key) =>
+      onFailure.ladderFor(key, attempts: attempts);
+
+  GatePreset get preset => onFailure.presetOf(attempts: attempts);
+
+  VerificationConfig copyWith({
+    int? attempts,
+    GatePolicy? onFailure,
+    int? stepTokenCap,
+    int? quotaMax,
+  }) => VerificationConfig(
+    attempts: attempts ?? this.attempts,
+    timeoutSeconds: timeoutSeconds,
+    requireCommit: requireCommit,
+    requireCleanTree: requireCleanTree,
+    countTests: countTests,
+    onFailure: onFailure ?? this.onFailure,
+    stepTokenCap: stepTokenCap ?? this.stepTokenCap,
+    quotaMax: quotaMax ?? this.quotaMax,
+  );
+
   bool get isDefault => this == const VerificationConfig();
 
   Duration get timeout => Duration(seconds: timeoutSeconds);
@@ -100,7 +146,10 @@ class VerificationConfig {
       other.timeoutSeconds == timeoutSeconds &&
       other.requireCommit == requireCommit &&
       other.requireCleanTree == requireCleanTree &&
-      other.countTests == countTests;
+      other.countTests == countTests &&
+      other.onFailure == onFailure &&
+      other.stepTokenCap == stepTokenCap &&
+      other.quotaMax == quotaMax;
 
   @override
   int get hashCode => Object.hash(
@@ -109,6 +158,9 @@ class VerificationConfig {
     requireCommit,
     requireCleanTree,
     countTests,
+    onFailure,
+    stepTokenCap,
+    quotaMax,
   );
 }
 
@@ -1036,6 +1088,12 @@ class ProjectConfig {
               requireCleanTree:
                   boolean(v['exigir-arvore-limpa']) ?? dv.requireCleanTree,
               countTests: boolean(v['contar-testes']) ?? dv.countTests,
+              onFailure: GatePolicy.parse(v['quando-falhar']),
+              stepTokenCap: integer(v['teto-tokens-etapa']) ?? dv.stepTokenCap,
+              quotaMax: switch (integer(v['cota-maxima'])) {
+                final n? when n <= 100 => n,
+                _ => dv.quotaMax,
+              },
             )
           : null,
       blockedCommands: strings(root['bloquear-comandos']),
@@ -1115,6 +1173,15 @@ class ProjectConfig {
         ..writeln('  exigir-commit: ${v.requireCommit}')
         ..writeln('  exigir-arvore-limpa: ${v.requireCleanTree}');
       if (!v.countTests) b.writeln('  contar-testes: nao');
+      for (final line in v.onFailure.toYamlLines()) {
+        b.writeln(line);
+      }
+      if (v.stepTokenCap != VerificationConfig.defaultStepTokenCap) {
+        b.writeln('  teto-tokens-etapa: ${v.stepTokenCap}');
+      }
+      if (v.quotaMax != VerificationConfig.defaultQuotaMax) {
+        b.writeln('  cota-maxima: ${v.quotaMax}');
+      }
     }
     if (blockedCommands.isNotEmpty) {
       b.writeln('bloquear-comandos:');
