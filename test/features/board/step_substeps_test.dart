@@ -115,6 +115,7 @@ SpecStep row(
   body: body,
   userPicked: false,
   escalations: 0,
+  waivedAck: false,
 );
 
 void main() {

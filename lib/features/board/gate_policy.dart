@@ -172,6 +172,14 @@ class GatePolicy {
     return defaultLadder(GateKeys.fallback, attempts: attempts);
   }
 
+  /// The ladder of [key] comes from `config.yml` (its own or `padrao`), not
+  /// from the default of today.
+  bool isWritten(String key) =>
+      ladders.containsKey(key) ||
+      (key != GateKeys.conflict &&
+          ladders[GateKeys.fallback] != null &&
+          validate(key, ladders[GateKeys.fallback]!) == null);
+
   /// Why [ladder] is not valid for [key] (null = valid). Unknown reactions
   /// and counts out of 1–5 are caught by the parser.
   static String? validate(String key, List<GateRung> ladder) {
@@ -418,8 +426,8 @@ class GateDecision {
 ///
 /// - The deciding check is the first failure of the report.
 /// - Each past attempt on the same key consumes its rung, in order.
-/// - Same fingerprint as the last attempt on a `corrigir` rung: the rest of
-///   it is skipped (R5).
+/// - Same fingerprint as the last attempt on a `corrigir` rung of a ladder
+///   written in `config.yml`: the rest of it is skipped (R5).
 /// - [manual]: `refazer`, `seguir` and `escalar` are skipped and the ladder
 ///   ends in `parar` (R6a). [canEscalate] false (no next model) also skips
 ///   `escalar`.
@@ -462,7 +470,12 @@ GateDecision nextReaction({
     }
   }
 
-  final same = mine.isNotEmpty && mine.last.fingerprint == fingerprint;
+  // R5 only on ladders written in `config.yml`: the default stays exactly
+  // as today (R4), resending `tentativas` times whatever the failure.
+  final same =
+      policy.isWritten(key) &&
+      mine.isNotEmpty &&
+      mine.last.fingerprint == fingerprint;
   final skipped = <GateReaction>[];
   while (pos < ladder.length) {
     final rung = ladder[pos];
@@ -522,6 +535,37 @@ String? gateBudgetStop({
     return 'janela de 5 h em $quotaPercent% (limite $quotaMax%)';
   }
   return null;
+}
+
+/// "rerodou 1×, corrigiu 2×, refez 1×; a falha de `testes` não mudou"
+/// (R13): what the ladder tried in a step, for the stop note and the modal.
+String gateTrailSummary(
+  List<GateAttempt> attempts,
+  GateReport report, {
+  bool sameFailure = false,
+}) {
+  const verbs = {
+    GateReaction.rerun: 'rerodou',
+    GateReaction.fix: 'corrigiu',
+    GateReaction.redo: 'refez',
+    GateReaction.escalate: 'escalou',
+  };
+  final parts = [
+    for (final MapEntry(:key, :value) in verbs.entries)
+      if (attempts.where((a) => a.reaction == key).length case final n
+          when n > 0)
+        '$value $n×',
+  ];
+  final failed = report.failures.firstOrNull;
+  final tail = failed == null
+      ? ''
+      : sameFailure
+      ? 'a falha de `${failed.name}` não mudou'
+      : 'última falha: `${failed.name}`';
+  return [
+    if (parts.isNotEmpty) parts.join(', '),
+    if (tail.isNotEmpty && parts.isNotEmpty) tail,
+  ].join('; ');
 }
 
 String _thousands(int n) => n >= 1000 ? '${(n / 1000).round()} mil' : '$n';

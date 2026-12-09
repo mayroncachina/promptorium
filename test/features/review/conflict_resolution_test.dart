@@ -6,6 +6,7 @@ import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/core/process/shell_runner.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/board/spec_runner.dart';
+import 'package:promptorium/features/board/gate_policy.dart';
 import 'package:promptorium/features/board/step_gate.dart';
 import 'package:promptorium/features/board/test_count.dart';
 import 'package:promptorium/features/project/project_config.dart';
@@ -163,6 +164,52 @@ index 1111111..2222222 100644
       // Base first (merge-tree of base and spec).
       final swapped = parseResolutionDiff(diff, firstIsBase: true);
       expect(swapped.first.base, ['linha 5 spec']);
+    });
+
+    test('SPEC-119 R6: the ladder history round-trips; an old record '
+        'counts its single fix', () {
+      const tried = [
+        GateAttempt(
+          reaction: GateReaction.fix,
+          key: GateKeys.conflict,
+          fingerprint: 'abc',
+        ),
+        GateAttempt(
+          reaction: GateReaction.redo,
+          key: GateKeys.conflict,
+          fingerprint: 'def',
+        ),
+      ];
+      final r = ConflictResolution(
+        state: ResolutionState.reprovada,
+        workspaceId: 1,
+        autoAttempts: tried,
+      );
+      final back = ConflictResolution.decode(r.encode())!;
+      expect(back.autoAttempts.map((a) => a.reaction), [
+        GateReaction.fix,
+        GateReaction.redo,
+      ]);
+      expect(back.autoAttempts.last.fingerprint, 'def');
+      const old = ConflictResolution(
+        state: ResolutionState.reprovada,
+        workspaceId: 1,
+        autoFixUsed: true,
+      );
+      expect(old.ladderHistory.single.reaction, GateReaction.fix);
+      expect(
+        nextReaction(
+          policy: GatePolicy.autonomous,
+          report: GateReport(
+            at: DateTime(2026),
+            checks: const [GateCheck(name: 'marcadores', ok: false)],
+          ),
+          attempts: 1,
+          history: old.ladderHistory,
+          conflict: true,
+        ).reaction,
+        GateReaction.redo,
+      );
     });
 
     test('the resolution round-trips through the app settings', () {
