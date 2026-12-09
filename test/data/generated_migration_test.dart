@@ -755,4 +755,50 @@ void main() {
     );
     await db.close();
   });
+  test('v41 → v42 (SPEC-119 R9, R12): step_runs and spec_steps gain the '
+      'gate policy columns; the rows of before keep them empty', () async {
+    final schema = await verifier.schemaAt(41);
+    schema.rawDatabase
+      ..execute("INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')")
+      ..execute(
+        "INSERT INTO specs (id, workspace_id, code, title, path) "
+        "VALUES (1, 1, 'SPEC-001', 'x', 'specs/x.md')",
+      )
+      ..execute(
+        "INSERT INTO spec_steps (spec_id, step, status) "
+        "VALUES (1, 'R1', 'done')",
+      )
+      ..execute(
+        "INSERT INTO step_runs (spec_id, step, model, result, created_at) "
+        "VALUES (1, 'R1', 'opus', 'failed', 0)",
+      );
+    final db = AppDatabase(schema.newConnection());
+    final run = await db.select(db.stepRuns).getSingle();
+    expect(run.result, StepRunResult.failed);
+    expect(
+      (run.reaction, run.gateCheck, run.fingerprint, run.attemptTokens),
+      (null, null, null, null),
+    );
+    expect(run.endedAt, isNull);
+    final step = await db.select(db.specSteps).getSingle();
+    expect((step.waived, step.waivedAck), (null, false));
+    // The new results are stored by name, next to the old ones.
+    await db
+        .into(db.stepRuns)
+        .insert(
+          StepRunsCompanion.insert(
+            specId: 1,
+            step: 'R1',
+            model: 'opus',
+            result: StepRunResult.retried,
+            reaction: const Value('corrigir'),
+          ),
+        );
+    final rows = await db.select(db.stepRuns).get();
+    expect(rows.map((r) => r.result), [
+      StepRunResult.failed,
+      StepRunResult.retried,
+    ]);
+    await db.close();
+  });
 }

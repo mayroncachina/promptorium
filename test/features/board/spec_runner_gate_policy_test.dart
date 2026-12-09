@@ -53,6 +53,18 @@ void main() {
       contains('Verificação: ✗ testes · rerodar 1 de 1 · 0 tokens'),
     );
     expect(GateReport.decode((await f.row('R1')).gateReport)!.ok, isTrue);
+    // R11, R12: the attempt has its row, finished with 0 tokens; the end of
+    // the step is the usual row.
+    final runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+    final attempt = runs.firstWhere((r) => r.reaction != null);
+    expect(
+      (attempt.result, attempt.reaction, attempt.gateCheck),
+      (StepRunResult.rerun, 'rerodar', 'testes'),
+    );
+    expect(attempt.attemptTokens, 0);
+    expect(attempt.endedAt, isNotNull);
+    expect(runs.last.result, StepRunResult.passed);
+    expect(runs.last.reaction, isNull);
   });
 
   test(
@@ -84,6 +96,8 @@ void main() {
       expect(f.prompt(1), contains('Verificação falhou'));
       final notes = await allNotes();
       expect(notes, contains('Mesma falha: pula para refazer.'));
+      // R11: the attempt's line, with its tokens, when its gate ran again.
+      expect(notes, contains(startsWith('Corrigir 1 de 2 · ')));
       expect(notes, contains(startsWith('Refazer 1 de 1: R1 volta ao início')));
 
       // The new session fails too: refazer used up → parar.
@@ -100,6 +114,16 @@ void main() {
           'mudou',
         ),
       );
+      // R11: one row per attempt, in order, with the same fingerprint.
+      final runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+      final attempts = [
+        for (final r in runs)
+          if (r.reaction != null) r,
+      ];
+      expect(attempts.map((r) => r.reaction), ['corrigir', 'refazer']);
+      expect(attempts.map((r) => r.fingerprint).toSet(), hasLength(1));
+      expect(attempts.every((r) => r.endedAt != null), isTrue);
+      expect(runs.last.result, StepRunResult.failed);
     },
   );
 
@@ -205,6 +229,12 @@ void main() {
       await allNotes(),
       contains(startsWith('Seguiu com falha · lint: R1 fica feita')),
     );
+    // R9: the failed report waits in spec_steps.waived.
+    final row = await f.row('R1');
+    expect(GateReport.decode(row.waived)!.summary, 'lint');
+    expect(row.waivedAck, isFalse);
+    final runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+    expect(runs.where((r) => r.step == 'R1').last.result, StepRunResult.waived);
     // A failed report is never the test baseline (R10).
     expect(await f.c.read(specRunnerProvider).testBaseline(f.spec.id), isNull);
     await waitFor(() async => (await f.states())['R2'] == StepStatus.running);
@@ -249,5 +279,46 @@ void main() {
     );
     expect(f.cli.last.writtenJson, hasLength(3));
     expect((await f.row('R1')).gateAttempts, 2);
+  });
+
+  test('"Corrigir agora" of a step that went on: back to waiting with the '
+      'waived report, the failure goes to its session (T4b, R9)', () async {
+    f = await OrchestratorFixture.create(config: 'testes: "true"\n');
+    final runner = f.c.read(specRunnerProvider);
+    await runner.runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(() async => (await f.states())['R1'] == StepStatus.done);
+    await settle();
+    final waived = GateReport(
+      at: DateTime(2026, 12, 9),
+      checks: const [
+        GateCheck(name: 'testes', ok: true),
+        GateCheck(name: 'lint', ok: false, output: 'info · prefer const'),
+      ],
+    );
+    await f.c.read(specStepsRepoProvider).setWaived(f.spec.id, [
+      'R1',
+    ], report: waived.encode());
+    bool sent() => f.cli.processes.any(
+      (p) => p.writtenJson.any(
+        (m) => '${(m['message'] as Map?)?['content']}'.contains('falhou: lint'),
+      ),
+    );
+    expect(sent(), isFalse);
+
+    await runner.fixWaived(f.spec.id, 'R1');
+
+    final row = await f.row('R1');
+    // Waiting again (then running, once the session takes the message).
+    expect(row.status, isNot(StepStatus.done));
+    expect(row.waived, isNull);
+    expect(GateReport.decode(row.gateReport)!.summary, 'lint');
+    await waitFor(() async => sent());
+    // Nothing waived any more: a second call refuses.
+    await expectLater(
+      runner.fixWaived(f.spec.id, 'R1'),
+      throwsA(isA<SpecRunException>()),
+    );
   });
 }

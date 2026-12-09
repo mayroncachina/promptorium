@@ -39,6 +39,7 @@ import '../debts/piggyback.dart';
 import '../review/ci_fixer.dart' show ciFixerProvider;
 import '../specs/spec_service.dart';
 import '../specs/workspace_watcher.dart';
+import '../settings/orchestrator_history.dart' show historyTokens;
 import 'autopilot.dart';
 import 'board_rules.dart';
 import 'duel_attempt.dart';
@@ -2572,6 +2573,8 @@ class SpecRunner {
       );
       final trail = _trailOf(specId, steps.first, attempts);
       while (true) {
+        // R11: the open attempt ended with this report.
+        await _closeAttempts(s, trail);
         if (report.ok && ws != null) {
           // How long the project's commands take (F8).
           for (final c in report.checks) {
@@ -2596,6 +2599,7 @@ class SpecRunner {
         await _manager.note(s.id, gateNote(report), error: !report.ok);
         if (report.ok) {
           _trails.remove(_trailKey(specId, steps.first));
+          await repo.setWaived(specId, steps, report: null);
           for (final step in steps) {
             await repo.set(specId, step, StepStatus.done, sessionId: s.id);
           }
@@ -2618,7 +2622,7 @@ class SpecRunner {
         }
         // `rerodar` (R2, D4): the command again, without the agent.
         final d = next.decision;
-        _noteAttempt(specId, steps, trail, d, tokens: 0);
+        await _noteAttempt(s, steps, trail, d);
         await repo.setGate(
           specId,
           steps,
@@ -2672,8 +2676,16 @@ class SpecRunner {
       } else {
         // After the ladder's `escalar` the new model starts the ladder
         // again (as today's resends), but the cap keeps counting (R7).
-        final spent = trail.escalated ? trail.spent : 0;
-        trail = _GateTrail().._closed = spent;
+        final old = trail;
+        final spent = old.escalated ? old.spent : 0;
+        trail = _GateTrail()
+          .._closed = spent
+          // The escalated session is the attempt: it counts whole, and the
+          // open `escalar` row ends at its first gate.
+          ..countWhole = old.escalated
+          ..openRows.addAll(old.escalated ? old.openRows : const [])
+          ..openSpent = old.escalated ? old.openSpent : 0
+          ..openLabel = old.escalated ? old.openLabel : '';
         _trails[key] = trail;
       }
     }
@@ -2766,23 +2778,96 @@ class SpecRunner {
     );
   }
 
-  /// Records an automatic attempt of [steps]. T3 writes it to `step_runs`
-  /// (reaction, check, fingerprint) from here.
-  void _noteAttempt(
-    int specId,
+  /// Records an automatic attempt of [steps] (R11, R12): in the trail and
+  /// as one `step_runs` row per step, with the reaction, the check and the
+  /// fingerprint. The row stays open until the gate runs again
+  /// ([_closeAttempts]): then it gets its tokens and its end.
+  Future<void> _noteAttempt(
+    Session s,
     List<String> steps,
     _GateTrail trail,
-    GateDecision decision, {
-    int tokens = 0,
-  }) {
+    GateDecision decision,
+  ) async {
     trail.attempts.add(
       GateAttempt(
         reaction: decision.reaction,
         key: decision.key,
         fingerprint: decision.fingerprint,
-        tokens: tokens,
       ),
     );
+    final result = switch (decision.reaction) {
+      GateReaction.rerun => StepRunResult.rerun,
+      GateReaction.fix => StepRunResult.retried,
+      GateReaction.redo => StepRunResult.redone,
+      GateReaction.escalate => StepRunResult.escalated,
+      _ => null,
+    };
+    if (result == null) return;
+    try {
+      final specId = s.specId!;
+      final session = await _ref.read(sessionsRepoProvider).getById(s.id) ?? s;
+      final rows = await _ref.read(specStepsRepoProvider).bySpec(specId);
+      final orchestrator = _ref.read(orchestratorPrefsProvider);
+      trail.openSpent = trail.spent;
+      trail.openLabel = decision.label;
+      for (final step in steps) {
+        final id = await _ref
+            .read(stepRunsRepoProvider)
+            .add(
+              specId: specId,
+              step: step,
+              kind: stepRunPlan(step, rows, orchestrator)?.kind.name,
+              model: session.model,
+              effort: session.effort,
+              sessionId: session.id,
+              result: result,
+              provider: session.provider,
+              reaction: decision.reaction.key,
+              gateCheck: decision.key,
+              fingerprint: decision.fingerprint,
+            );
+        trail.openRows.add(id);
+      }
+    } catch (e) {
+      debugPrint('sessão ${s.id}: tentativa não gravada — $e');
+    }
+  }
+
+  /// The gate of [s] ran again: the open attempts end, with the tokens
+  /// spent since they started, split among their rows (R11).
+  Future<void> _closeAttempts(Session s, _GateTrail trail) async {
+    if (trail.openRows.isEmpty) return;
+    try {
+      final session = await _ref.read(sessionsRepoProvider).getById(s.id) ?? s;
+      trail.see(session);
+      final rows = [...trail.openRows];
+      trail.openRows.clear();
+      final rerun = trail.attempts.lastOrNull?.reaction == GateReaction.rerun;
+      final spent = rerun ? 0 : trail.spent - trail.openSpent;
+      final tokens = spent < 0 ? 0 : spent;
+      // R11: "Corrigir 1 de 2 · 38 mil tokens" (`rerodar` said its 0 when
+      // it ran).
+      if (!rerun && trail.openLabel.isNotEmpty) {
+        final label = trail.openLabel;
+        await _manager.note(
+          s.id,
+          '${label[0].toUpperCase()}${label.substring(1)} · '
+          '${historyTokens(tokens)} tokens',
+        );
+      }
+      for (final id in rows) {
+        await _ref
+            .read(stepRunsRepoProvider)
+            .finishAttempt(
+              id,
+              tokens: tokens ~/ rows.length,
+              model: rerun ? null : session.model,
+              provider: rerun ? null : session.provider,
+            );
+      }
+    } catch (e) {
+      debugPrint('sessão ${s.id}: tentativa não fechada — $e');
+    }
   }
 
   /// Applies a [next] that is not `rerodar` (R2).
@@ -2803,7 +2888,7 @@ class SpecRunner {
     }
     switch (d.reaction) {
       case GateReaction.fix:
-        _noteAttempt(specId, steps, trail, d);
+        await _noteAttempt(s, steps, trail, d);
         await repo.setGate(
           specId,
           steps,
@@ -2818,20 +2903,20 @@ class SpecRunner {
         );
         await _manager.send(s.id, gateRetryMessage(report, steps));
       case GateReaction.redo:
-        _noteAttempt(specId, steps, trail, d);
+        await _noteAttempt(s, steps, trail, d);
         trail.carry = true;
         await _manager.note(
           s.id,
           'Refazer ${d.round} de ${d.of}: $ids volta ao início da etapa, '
           'numa sessão nova com a tentativa anterior no prompt.',
         );
-        // TODO(T3): a result of its own for a redone attempt.
-        await _recordRuns(s, steps, StepRunResult.failed);
+        // The end of the session that failed (the attempt has its own row).
+        await _recordRuns(s, steps, StepRunResult.redone);
         // The next session needs the gate free.
         _gates.remove(specId);
         await redo(specId, steps.first);
       case GateReaction.escalate:
-        _noteAttempt(specId, steps, trail, d);
+        await _noteAttempt(s, steps, trail, d);
         trail.escalated = true;
         for (final st in steps) {
           await repo.set(specId, st, StepStatus.needsInput, sessionId: s.id);
@@ -2847,13 +2932,13 @@ class SpecRunner {
           'feita, com o relatório da falha para você ver antes do merge.',
           error: true,
         );
+        // R9: the failed report waits for the person in "Pronto para
+        // merge?".
+        await repo.setWaived(specId, steps, report: report.encode());
         for (final st in steps) {
-          // TODO(T3): spec_steps.waived, the badge and the "Pronto para
-          // merge?" item.
           await repo.set(specId, st, StepStatus.done, sessionId: s.id);
         }
-        // TODO(T3): a result of its own for a waived attempt.
-        await _recordRuns(s, steps, StepRunResult.failed);
+        await _recordRuns(s, steps, StepRunResult.waived);
         await _closeRequirements(specId, steps, sessionId: s.id);
         await _continue(s);
       case GateReaction.stop || GateReaction.rerun:
@@ -3234,6 +3319,40 @@ class SpecRunner {
     }
     await repo.setGate(specId, steps, report: raw, attempts: 0);
     await _manager.send(s.id, gateRetryMessage(report, steps));
+  }
+
+  /// "Corrigir agora" of a step that went on with a failed gate (`seguir`,
+  /// SPEC-119 R9): the step goes back to waiting with the waived report and
+  /// the failure goes to its session, as "Corrigir e verificar".
+  Future<void> fixWaived(int specId, String step) async {
+    if (_ref.read(gateRunningProvider).contains(specId)) {
+      throw const SpecRunException('A verificação ainda está rodando.');
+    }
+    final repo = _ref.read(specStepsRepoProvider);
+    final row = (await repo.bySpec(specId))
+        .where((r) => r.step == step)
+        .firstOrNull;
+    final raw = row?.waived;
+    final report = GateReport.decode(raw);
+    if (row == null || report == null || report.ok) {
+      throw SpecRunException('$step não seguiu com falha.');
+    }
+    final id = row.sessionId;
+    final s = id == null
+        ? null
+        : await _ref.read(sessionsRepoProvider).getById(id);
+    if (s == null) {
+      throw SpecRunException('A sessão de $step não existe mais.');
+    }
+    if (_manager.isAlive(s.id) &&
+        (s.status == SessionStatus.running ||
+            s.status == SessionStatus.waitingApproval)) {
+      throw SpecRunException('A sessão ${s.title} ainda está rodando.');
+    }
+    await repo.setWaived(specId, [step], report: null);
+    await repo.setGate(specId, [step], report: raw, attempts: 0);
+    await repo.set(specId, step, StepStatus.needsInput, sessionId: s.id);
+    await _manager.send(s.id, gateRetryMessage(report, [step]));
   }
 
   /// "Commitar o que sobrou": commits every uncommitted file of the spec's
@@ -3933,6 +4052,18 @@ class _GateTrail {
   /// The ladder escalated: the next trail of the step keeps [spent].
   bool escalated = false;
 
+  /// The first session seen counts whole (the escalated one): it is an
+  /// attempt, not the step's first run.
+  bool countWhole = false;
+
+  /// `step_runs` rows of the attempt still open (R11) and [spent] when it
+  /// started.
+  final List<int> openRows = [];
+  int openSpent = 0;
+
+  /// "corrigir 1 de 2" of the open attempt, for its line (R11).
+  String openLabel = '';
+
   String? _session;
   int _base = 0;
   int _last = 0;
@@ -3948,7 +4079,7 @@ class _GateTrail {
     final tokens = s.tokensIn + s.tokensOut;
     if (_session != s.id) {
       if (_session != null) _closed += _last - _base;
-      _base = attempts.isEmpty ? tokens : 0;
+      _base = attempts.isEmpty && !countWhole ? tokens : 0;
       _session = s.id;
     }
     _last = tokens;
