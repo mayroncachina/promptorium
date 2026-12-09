@@ -20,6 +20,7 @@ import '../orchestrator/orchestrator_rules.dart' show orchestratorPrefsProvider;
 import '../spec_runner.dart';
 import 'quota_widgets.dart';
 import 'gate_report_view.dart';
+import 'gate_waived_badge.dart';
 import 'step_attempts_list.dart';
 import 'subagent_status.dart';
 import '../board_screen.dart';
@@ -616,6 +617,10 @@ class _StepRow extends ConsumerWidget {
             if (step.gate case final g?) ...[
               const SizedBox(height: 4),
               GateChips(report: g, keyPrefix: 'step-gate-${step.id}'),
+            ],
+            if (step.waived != null && step.isDone) ...[
+              const SizedBox(height: 4),
+              GateWaivedBadge(steps: [step], keyId: 'step-${step.id}'),
             ],
           ],
         ),

@@ -3321,6 +3321,40 @@ class SpecRunner {
     await _manager.send(s.id, gateRetryMessage(report, steps));
   }
 
+  /// "Corrigir agora" of a step that went on with a failed gate (`seguir`,
+  /// SPEC-119 R9): the step goes back to waiting with the waived report and
+  /// the failure goes to its session, as "Corrigir e verificar".
+  Future<void> fixWaived(int specId, String step) async {
+    if (_ref.read(gateRunningProvider).contains(specId)) {
+      throw const SpecRunException('A verificação ainda está rodando.');
+    }
+    final repo = _ref.read(specStepsRepoProvider);
+    final row = (await repo.bySpec(specId))
+        .where((r) => r.step == step)
+        .firstOrNull;
+    final raw = row?.waived;
+    final report = GateReport.decode(raw);
+    if (row == null || report == null || report.ok) {
+      throw SpecRunException('$step não seguiu com falha.');
+    }
+    final id = row.sessionId;
+    final s = id == null
+        ? null
+        : await _ref.read(sessionsRepoProvider).getById(id);
+    if (s == null) {
+      throw SpecRunException('A sessão de $step não existe mais.');
+    }
+    if (_manager.isAlive(s.id) &&
+        (s.status == SessionStatus.running ||
+            s.status == SessionStatus.waitingApproval)) {
+      throw SpecRunException('A sessão ${s.title} ainda está rodando.');
+    }
+    await repo.setWaived(specId, [step], report: null);
+    await repo.setGate(specId, [step], report: raw, attempts: 0);
+    await repo.set(specId, step, StepStatus.needsInput, sessionId: s.id);
+    await _manager.send(s.id, gateRetryMessage(report, [step]));
+  }
+
   /// "Commitar o que sobrou": commits every uncommitted file of the spec's
   /// worktree with the step's message, then verifies again.
   Future<void> commitLeftovers(int specId) async {

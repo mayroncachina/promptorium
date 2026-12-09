@@ -6,6 +6,7 @@ import '../../../ui/theme/tokens.dart';
 import '../../sessions/widgets/session_style.dart' show formatDuration;
 import '../../settings/orchestrator_history.dart' show historyTokens;
 import '../gate_policy.dart';
+import 'gate_reaction_chip.dart';
 import '../step_gate.dart';
 
 /// The attempts of the gate policy of one step (SPEC-119 R11): the list
@@ -76,42 +77,6 @@ String attemptOutcome(List<StepRun> attempts, int i, StepRun? end) {
     StepRunResult.failed => 'parou',
     _ => 'aguardando',
   };
-}
-
-/// Color of a reaction (as in the canvas): `rerodar` teal (spends no
-/// tokens), `escalar` lilac, `parar` and `seguir` amber, the rest neutral.
-Color gateReactionColor(GateReaction r) => switch (r) {
-  GateReaction.rerun => AppColors.teal,
-  GateReaction.escalate => AppColors.lilac,
-  GateReaction.stop || GateReaction.proceed => AppColors.amber,
-  _ => AppColors.textSecondary,
-};
-
-/// `rerodar`, `corrigir`… in a pill of its color.
-class GateReactionChip extends StatelessWidget {
-  const GateReactionChip(this.reaction, {super.key, this.label});
-
-  final GateReaction reaction;
-
-  /// Text instead of the key (`corrigir 1 de 2`).
-  final String? label;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = gateReactionColor(reaction);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        border: Border.all(color: color.withValues(alpha: 0.6)),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label ?? reaction.key,
-        style: TextStyle(fontFamily: AppFonts.mono, fontSize: 11, color: color),
-      ),
-    );
-  }
 }
 
 /// "Tentativas · N": number, reaction, failed check, model, tokens and
@@ -261,7 +226,7 @@ class StepAttemptsList extends StatelessWidget {
                     extra: trailing?.call(a),
                     [
                       ellipsis('${i + 1}', mono),
-                      GateReactionChip(reaction),
+                      GateReactionChip(reaction, fontSize: 11),
                       ellipsis(
                         i == 0 || attempts[i - 1].fingerprint != a.fingerprint
                             ? (a.gateCheck ?? '—')

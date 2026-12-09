@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:promptorium/features/board/widgets/gate_reaction_chip.dart';
 import 'package:promptorium/features/board/gate_policy.dart';
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/project/widgets/gate_policy_section.dart';
@@ -182,10 +183,10 @@ verificacao:
     // The row shows the ladder in force: the default of today.
     final chips = find.descendant(
       of: find.byKey(const ValueKey('gate-policy-ladder-testes')),
-      matching: find.byType(ReactionChip),
+      matching: find.byType(GateReactionChip),
     );
     expect(
-      [for (final c in tester.widgetList<ReactionChip>(chips)) c.label],
+      [for (final c in tester.widgetList<GateReactionChip>(chips)) c.label],
       ['corrigir 1', 'escalar', 'parar'],
     );
   });
