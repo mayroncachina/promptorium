@@ -10,6 +10,7 @@ import '../../core/git/git_service.dart';
 import '../../core/git/worktree_setup.dart';
 import '../../core/process/shell_runner.dart';
 import '../../data/providers.dart';
+import '../board/gate_policy.dart';
 import '../board/step_gate.dart';
 import '../board/test_count.dart';
 import '../project/project_config.dart';
@@ -73,6 +74,7 @@ class ConflictResolution {
     this.answer,
     this.gates = 0,
     this.autoFixUsed = false,
+    this.autoAttempts = const [],
     this.restackMark,
     this.approvedCount,
     this.approvedAt,
@@ -120,6 +122,23 @@ class ConflictResolution {
   /// The automatic mode already sent its single "Corrigir e verificar".
   final bool autoFixUsed;
 
+  /// What the automatic mode already did about failed gates of this
+  /// conflict, in order (SPEC-119 R6: the `conflito` ladder). A `refazer`
+  /// carries them to the new resolution.
+  final List<GateAttempt> autoAttempts;
+
+  /// [autoAttempts], counting the single fix of a record written before
+  /// SPEC-119.
+  List<GateAttempt> get ladderHistory => autoAttempts.isEmpty && autoFixUsed
+      ? const [
+          GateAttempt(
+            reaction: GateReaction.fix,
+            key: GateKeys.conflict,
+            fingerprint: '',
+          ),
+        ]
+      : autoAttempts;
+
   /// Restack mark cleared when the resolution started (restored on undo).
   final String? restackMark;
 
@@ -154,6 +173,7 @@ class ConflictResolution {
     String? Function()? answer,
     int? gates,
     bool? autoFixUsed,
+    List<GateAttempt>? autoAttempts,
     TestCount? Function()? approvedCount,
     DateTime? Function()? approvedAt,
   }) => ConflictResolution(
@@ -171,6 +191,7 @@ class ConflictResolution {
     answer: answer == null ? this.answer : answer(),
     gates: gates ?? this.gates,
     autoFixUsed: autoFixUsed ?? this.autoFixUsed,
+    autoAttempts: autoAttempts ?? this.autoAttempts,
     restackMark: restackMark,
     approvedCount: approvedCount == null ? this.approvedCount : approvedCount(),
     approvedAt: approvedAt == null ? this.approvedAt : approvedAt(),
@@ -192,6 +213,11 @@ class ConflictResolution {
     'resposta': ?answer,
     'gates': gates,
     'correcao-automatica': autoFixUsed,
+    if (autoAttempts.isNotEmpty)
+      'tentativas-automaticas': [
+        for (final a in autoAttempts)
+          {'reacao': a.reaction.key, 'impressao': a.fingerprint},
+      ],
     'marca-restack': ?restackMark,
     if (approvedCount != null) 'contagem-aprovada': approvedCount!.toJson(),
     if (approvedAt != null) 'aprovada-em': approvedAt!.toIso8601String(),
@@ -223,6 +249,16 @@ class ConflictResolution {
         answer: str('resposta'),
         gates: (j['gates'] as num?)?.toInt() ?? 0,
         autoFixUsed: j['correcao-automatica'] == true,
+        autoAttempts: [
+          for (final a in (j['tentativas-automaticas'] as List? ?? const []))
+            if (a is Map)
+              if (GateReaction.fromKey('${a['reacao']}') case final r?)
+                GateAttempt(
+                  reaction: r,
+                  key: GateKeys.conflict,
+                  fingerprint: '${a['impressao'] ?? ''}',
+                ),
+        ],
         restackMark: str('marca-restack'),
         approvedCount: TestCount.fromJson(j['contagem-aprovada']),
         approvedAt: DateTime.tryParse(str('aprovada-em') ?? ''),
@@ -803,8 +839,19 @@ class ConflictResolver {
         verdict: state.name,
         sha: head,
       );
-      final autoFix =
-          state == ResolutionState.reprovada && r.automatic && !r.autoFixUsed;
+      // SPEC-119 R6: the `conflito` ladder decides (default: one fix,
+      // then stop, as before).
+      final next = state == ResolutionState.reprovada && r.automatic
+          ? nextReaction(
+              policy: config.gate.onFailure,
+              report: report,
+              attempts: config.gate.attempts,
+              history: r.ladderHistory,
+              conflict: true,
+            )
+          : null;
+      final autoFix = next?.reaction == GateReaction.fix;
+      final autoRedo = next?.reaction == GateReaction.redo;
       if (r.automatic) {
         final who = c.spec?.code ?? sessionTitle(c.session);
         unawaited(
@@ -818,7 +865,11 @@ class ConflictResolver {
                 '$who: a $base mudou durante a resolução. Resolva de novo.',
               _ when autoFix =>
                 '$who: o gate reprovou a resolução (${report.summary}). '
-                    'O agente vai corrigir uma vez.',
+                    'O agente vai corrigir '
+                    '${next!.of == 1 ? 'uma vez' : '(${next.label})'}.',
+              _ when autoRedo =>
+                '$who: o gate reprovou a resolução (${report.summary}). '
+                    'O agente vai resolver de novo, do zero.',
               _ =>
                 '$who: o gate reprovou a resolução de novo '
                     '(${report.summary}). As próximas correções são com você.',
@@ -827,7 +878,13 @@ class ConflictResolver {
         );
       }
       if (autoFix) {
-        unawaited(Future<void>.microtask(() => fix(sessionId, auto: true)));
+        unawaited(
+          Future<void>.microtask(
+            () => fix(sessionId, auto: true, decision: next),
+          ),
+        );
+      } else if (autoRedo) {
+        unawaited(Future<void>.microtask(() => _redo(sessionId, next!)));
       }
       return r;
     } finally {
@@ -837,7 +894,11 @@ class ConflictResolver {
 
   /// "Corrigir e verificar" (R3): the gate's report goes to the session;
   /// the gate runs again when it finishes.
-  Future<void> fix(String sessionId, {bool auto = false}) async {
+  Future<void> fix(
+    String sessionId, {
+    bool auto = false,
+    GateDecision? decision,
+  }) async {
     final r = get(sessionId);
     final c = await _context(sessionId);
     if (r == null || c == null || r.report == null) return;
@@ -847,6 +908,9 @@ class ConflictResolver {
         state: ResolutionState.resolvendo,
         running: () => null,
         autoFixUsed: auto ? true : null,
+        autoAttempts: decision == null
+            ? null
+            : [...r.ladderHistory, _attemptOf(decision)],
       ),
     );
     try {
@@ -866,6 +930,41 @@ class ConflictResolver {
       await _ref
           .read(taskActionsProvider)
           .move(c.session.taskId!, TaskStatus.running);
+    }
+  }
+
+  static GateAttempt _attemptOf(GateDecision d) => GateAttempt(
+    reaction: d.reaction,
+    key: GateKeys.conflict,
+    fingerprint: d.fingerprint,
+  );
+
+  /// `refazer` of the `conflito` ladder (SPEC-119 R6): undoes the
+  /// resolution and starts a new one from zero, keeping what the ladder
+  /// already tried. When it cannot (a dirty worktree, a live session), the
+  /// resolution stays refused and the person is told.
+  Future<void> _redo(String sessionId, GateDecision decision) async {
+    final tried = [...?get(sessionId)?.ladderHistory, _attemptOf(decision)];
+    try {
+      await undo(sessionId);
+      await _ref
+          .read(reviewServiceProvider)
+          .resolveConflict(sessionId, origin: ResolutionOrigin.automatic);
+      final r = get(sessionId);
+      if (r != null) {
+        await _save(sessionId, r.copyWith(autoAttempts: tried));
+      }
+    } catch (e) {
+      debugPrint('resolução de $sessionId não refeita — $e');
+      unawaited(
+        _ref
+            .read(appNotifierProvider)
+            .show(
+              'Resolução automática',
+              'A resolução não foi refeita ($e). As próximas correções são '
+                  'com você.',
+            ),
+      );
     }
   }
 

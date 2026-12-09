@@ -49,6 +49,7 @@ import 'widgets/card_extras.dart';
 import 'widgets/duel_dialog.dart';
 import 'widgets/duel_start_dialog.dart';
 import 'widgets/gate_fix_badge.dart';
+import 'widgets/gate_waived_badge.dart';
 import 'widgets/gate_report_view.dart';
 import 'widgets/legacy_tasks_dialog.dart';
 import 'widgets/run_spec_dialog.dart';
@@ -1979,6 +1980,12 @@ class SpecCard extends ConsumerWidget {
                                       data: data,
                                       compact: true,
                                     ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  GateWaivedBadge(
+                                    steps: data.steps,
+                                    compact: true,
+                                    keyId: spec.code,
                                   ),
                                 ],
                               ),
