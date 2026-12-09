@@ -364,6 +364,39 @@ void main() {
     });
   });
 
+  group('T2', () {
+    test('padrão (não escrito) não pula corrigir na mesma falha (R4)', () {
+      final report = fail('testes', 'igual');
+      final d = nextReaction(
+        policy: const GatePolicy(),
+        report: report,
+        attempts: 2,
+        history: [done(GateReaction.fix, 'testes', report)],
+      );
+      expect(d.label, 'corrigir 2 de 2');
+      expect(d.sameFailure, isFalse);
+    });
+
+    test('gateTrailSummary conta cada reação (R13)', () {
+      final r = fail('testes');
+      final tried = [
+        done(GateReaction.rerun, 'testes', r),
+        done(GateReaction.fix, 'testes', r),
+        done(GateReaction.fix, 'testes', r),
+        done(GateReaction.redo, 'testes', r),
+      ];
+      expect(
+        gateTrailSummary(tried, r, sameFailure: true),
+        'rerodou 1×, corrigiu 2×, refez 1×; a falha de `testes` não mudou',
+      );
+      expect(
+        gateTrailSummary(tried.take(1).toList(), r),
+        'rerodou 1×; última falha: `testes`',
+      );
+      expect(gateTrailSummary(const [], r), isEmpty);
+    });
+  });
+
   group('gateBudgetStop', () {
     test('teto e cota só antes de chamar o agente (R7, R8)', () {
       expect(
