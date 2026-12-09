@@ -25,6 +25,9 @@ class StepRunsRepo {
     int? tokensIn,
     int? tokensOut,
     String? diverted,
+    String? reaction,
+    String? gateCheck,
+    String? fingerprint,
     DateTime? at,
   }) => _db
       .into(_t)
@@ -42,9 +45,31 @@ class StepRunsRepo {
           tokensIn: Value(tokensIn),
           tokensOut: Value(tokensOut),
           diverted: Value(diverted),
+          reaction: Value(reaction),
+          gateCheck: Value(gateCheck),
+          fingerprint: Value(fingerprint),
           createdAt: Value.absentIfNull(at),
         ),
       );
+
+  /// The attempt [id] of the gate policy ended: its gate ran again after
+  /// it spent [tokens] (SPEC-119 R11).
+  /// [model] and [provider] are of the session that ran it (an `escalar`
+  /// or a `refazer` runs in a new one).
+  Future<void> finishAttempt(
+    int id, {
+    required int tokens,
+    String? model,
+    String? provider,
+    DateTime? at,
+  }) => (_db.update(_t)..where((r) => r.id.equals(id))).write(
+    StepRunsCompanion(
+      attemptTokens: Value(tokens),
+      endedAt: Value(at ?? DateTime.now()),
+      model: Value.absentIfNull(model),
+      provider: Value.absentIfNull(provider),
+    ),
+  );
 
   SimpleSelectStatement<$StepRunsTable, StepRun> _since(
     DateTime from, [

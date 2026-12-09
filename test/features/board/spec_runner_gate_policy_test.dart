@@ -53,6 +53,18 @@ void main() {
       contains('Verificação: ✗ testes · rerodar 1 de 1 · 0 tokens'),
     );
     expect(GateReport.decode((await f.row('R1')).gateReport)!.ok, isTrue);
+    // R11, R12: the attempt has its row, finished with 0 tokens; the end of
+    // the step is the usual row.
+    final runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+    final attempt = runs.firstWhere((r) => r.reaction != null);
+    expect(
+      (attempt.result, attempt.reaction, attempt.gateCheck),
+      (StepRunResult.rerun, 'rerodar', 'testes'),
+    );
+    expect(attempt.attemptTokens, 0);
+    expect(attempt.endedAt, isNotNull);
+    expect(runs.last.result, StepRunResult.passed);
+    expect(runs.last.reaction, isNull);
   });
 
   test(
@@ -84,6 +96,8 @@ void main() {
       expect(f.prompt(1), contains('Verificação falhou'));
       final notes = await allNotes();
       expect(notes, contains('Mesma falha: pula para refazer.'));
+      // R11: the attempt's line, with its tokens, when its gate ran again.
+      expect(notes, contains(startsWith('Corrigir 1 de 2 · ')));
       expect(notes, contains(startsWith('Refazer 1 de 1: R1 volta ao início')));
 
       // The new session fails too: refazer used up → parar.
@@ -100,6 +114,16 @@ void main() {
           'mudou',
         ),
       );
+      // R11: one row per attempt, in order, with the same fingerprint.
+      final runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+      final attempts = [
+        for (final r in runs)
+          if (r.reaction != null) r,
+      ];
+      expect(attempts.map((r) => r.reaction), ['corrigir', 'refazer']);
+      expect(attempts.map((r) => r.fingerprint).toSet(), hasLength(1));
+      expect(attempts.every((r) => r.endedAt != null), isTrue);
+      expect(runs.last.result, StepRunResult.failed);
     },
   );
 
@@ -205,6 +229,12 @@ void main() {
       await allNotes(),
       contains(startsWith('Seguiu com falha · lint: R1 fica feita')),
     );
+    // R9: the failed report waits in spec_steps.waived.
+    final row = await f.row('R1');
+    expect(GateReport.decode(row.waived)!.summary, 'lint');
+    expect(row.waivedAck, isFalse);
+    final runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+    expect(runs.where((r) => r.step == 'R1').last.result, StepRunResult.waived);
     // A failed report is never the test baseline (R10).
     expect(await f.c.read(specRunnerProvider).testBaseline(f.spec.id), isNull);
     await waitFor(() async => (await f.states())['R2'] == StepStatus.running);

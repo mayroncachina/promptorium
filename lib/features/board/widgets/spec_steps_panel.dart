@@ -20,6 +20,7 @@ import '../orchestrator/orchestrator_rules.dart' show orchestratorPrefsProvider;
 import '../spec_runner.dart';
 import 'quota_widgets.dart';
 import 'gate_report_view.dart';
+import 'step_attempts_list.dart';
 import 'subagent_status.dart';
 import '../board_screen.dart';
 import 'run_spec_dialog.dart';
@@ -396,6 +397,10 @@ class SpecStepsPanel extends ConsumerWidget {
             ),
           ),
         ),
+        // SPEC-119 R13: what was tried before the ladder stopped.
+        for (final st in steps)
+          if (st.gateFailed && st.status == StepStatus.needsInput)
+            StoppedStepSummary(specId: spec.id, step: st.id, report: st.gate!),
         const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.end,

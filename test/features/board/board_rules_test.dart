@@ -38,6 +38,7 @@ SpecStep row(int spec, String step, StepStatus status) => SpecStep(
   gateAttempts: 0,
   userPicked: false,
   escalations: 0,
+  waivedAck: false,
 );
 
 void main() {

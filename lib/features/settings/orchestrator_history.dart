@@ -33,9 +33,16 @@ class KindHistory {
     this.diverted = 0,
     this.tokensIn,
     this.tokensOut,
+    this.outcomes = const {},
   });
 
   final StepKind kind;
+
+  /// How the steps that ended here ended (SPEC-119 R12), by
+  /// [StepOutcome]; a step still running is not in it.
+  final Map<StepOutcome, int> outcomes;
+
+  int outcome(StepOutcome o) => outcomes[o] ?? 0;
 
   /// `claude` or `codex`.
   final String provider;
@@ -73,6 +80,48 @@ class KindHistory {
 
   /// Keys of the widgets and of "Ignorar": the Claude keeps the old ones.
   String get id => provider == 'claude' ? kind.name : '${kind.name}.$provider';
+}
+
+/// How a step ended (SPEC-119 R12): at first, after the ladder's
+/// `corrigir`, `refazer` or `escalar`, went on with a failure (`seguir`) or
+/// stopped and waits for the person.
+enum StepOutcome {
+  firstPass('De primeira'),
+  afterFix('Após corrigir'),
+  afterRedo('Após refazer'),
+  afterEscalate('Após escalar'),
+  waived('Seguiram'),
+  stopped('Pararam');
+
+  const StepOutcome(this.label);
+
+  final String label;
+}
+
+/// How the step of [attempts] (its rows, oldest first) ended; null = it has
+/// not (an attempt is still open). A `rerodar` does not call the agent: a
+/// step that passed after it alone passed at first.
+StepOutcome? stepOutcome(List<StepRun> attempts) {
+  final real = [
+    for (final a in attempts)
+      if (a.result != StepRunResult.diverted) a,
+  ];
+  final last = real.lastOrNull;
+  if (last == null || last.reaction != null) return null;
+  bool any(StepRunResult r) => real.any((a) => a.result == r);
+  return switch (last.result) {
+    StepRunResult.waived => StepOutcome.waived,
+    StepRunResult.failed => StepOutcome.stopped,
+    StepRunResult.passed =>
+      any(StepRunResult.escalated)
+          ? StepOutcome.afterEscalate
+          : any(StepRunResult.redone)
+          ? StepOutcome.afterRedo
+          : any(StepRunResult.retried)
+          ? StepOutcome.afterFix
+          : StepOutcome.firstPass,
+    _ => null,
+  };
 }
 
 int _order(StepRun a, StepRun b) {
@@ -116,8 +165,14 @@ List<KindHistory> orchestratorHistory(
       attempts.sort(_order);
       final real = [
         for (final a in attempts)
-          if (a.result != StepRunResult.diverted) a,
+          if (a.result != StepRunResult.diverted &&
+              a.result != StepRunResult.rerun)
+            a,
       ];
+      final outcome = stepOutcome(attempts);
+      final endedIn = outcome == null
+          ? null
+          : attempts.lastWhere((a) => a.result != StepRunResult.diverted);
       final seen = <(String, String?), List<StepRun>>{};
       for (final a in attempts) {
         (seen[(a.provider, byModel ? a.model : null)] ??= []).add(a);
@@ -138,6 +193,10 @@ List<KindHistory> orchestratorHistory(
         }
         if (own.any((a) => a.result == StepRunResult.escalated)) g.escalated++;
         if (own.any((a) => a.result == StepRunResult.diverted)) g.diverted++;
+        // R12: counted where the step ended.
+        if (outcome != null && own.contains(endedIn)) {
+          g.outcomes[outcome] = (g.outcomes[outcome] ?? 0) + 1;
+        }
         for (final a in own) {
           g.add(a);
         }
@@ -163,6 +222,7 @@ List<KindHistory> orchestratorHistory(
           tokensOut: g.tokensOut,
           costUsd: key.$1 == 'claude' ? g.cost : null,
           lastEscalation: g.lastEscalation,
+          outcomes: Map.unmodifiable(g.outcomes),
         ),
       );
     }
@@ -180,6 +240,7 @@ class _Group {
   int? tokensOut;
   DateTime? lastEscalation;
   final models = <String>{};
+  final outcomes = <StepOutcome, int>{};
 
   void add(StepRun a) {
     models.add(a.model);
@@ -482,6 +543,7 @@ class _OrchestratorHistoryCardState
               ),
             ],
           ],
+          if (history.isNotEmpty) _OutcomesTable(history: history),
           const SizedBox(height: 12),
           const Text(
             'Uma etapa conta uma vez por tipo: "passou de primeira" é a que '
@@ -616,6 +678,89 @@ class _Suggestion extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "Como as etapas terminaram" (SPEC-119 R12): per kind of step, how many
+/// passed at first, after each reaction of the ladder, went on with a
+/// failure or stopped.
+class _OutcomesTable extends StatelessWidget {
+  const _OutcomesTable({required this.history});
+
+  final List<KindHistory> history;
+
+  @override
+  Widget build(BuildContext context) {
+    final byKind = <StepKind, Map<StepOutcome, int>>{};
+    for (final h in history) {
+      final m = byKind[h.kind] ??= {};
+      for (final MapEntry(:key, :value) in h.outcomes.entries) {
+        m[key] = (m[key] ?? 0) + value;
+      }
+    }
+    const header = TextStyle(fontSize: 11, color: AppColors.textMuted);
+    Color colorOf(StepOutcome o, int n) => n == 0
+        ? AppColors.textMuted
+        : switch (o) {
+            StepOutcome.firstPass => AppColors.teal,
+            StepOutcome.afterEscalate => AppColors.lilac,
+            StepOutcome.stopped || StepOutcome.waived => AppColors.amber,
+            _ => AppColors.text,
+          };
+    Widget row(List<Widget> cells, {Key? key}) => Padding(
+      key: key,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(flex: 4, child: cells.first),
+          for (final c in cells.skip(1))
+            Expanded(
+              flex: 3,
+              child: Align(alignment: Alignment.centerRight, child: c),
+            ),
+        ],
+      ),
+    );
+    return Column(
+      key: const ValueKey('orchestrator-history-outcomes'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 18),
+        const Text(
+          'Como as etapas terminaram',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.text,
+          ),
+        ),
+        const SizedBox(height: 8),
+        row([
+          const Text('Tipo', style: header),
+          for (final o in StepOutcome.values) Text(o.label, style: header),
+        ]),
+        for (final MapEntry(key: kind, value: counts) in byKind.entries) ...[
+          const Divider(height: 1, color: AppColors.border),
+          row(key: ValueKey('orchestrator-history-outcomes-${kind.name}'), [
+            Text(
+              kind.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+              ),
+            ),
+            for (final o in StepOutcome.values)
+              Text(
+                '${counts[o] ?? 0}',
+                style: _mono.copyWith(color: colorOf(o, counts[o] ?? 0)),
+              ),
+          ]),
+        ],
+      ],
     );
   }
 }
