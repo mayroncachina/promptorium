@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/providers/agent_event.dart';
-import 'package:promptorium/data/db/app_database.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/run_contexts_repo.dart';
 import 'package:promptorium/features/context/run_context.dart';
