@@ -543,12 +543,7 @@ class _PromptScreenState extends ConsumerState<PromptScreen> {
     }
     final sidesProblem = comparing ? _sidesProblem(_sideA, _sideB) : null;
     final handoffLetters = comparing
-        ? _handoffLetters(
-            conv,
-            transcriptOf(items).isNotEmpty,
-            _sideA,
-            _sideB,
-          )
+        ? _handoffLetters(conv, transcriptOf(items).isNotEmpty, _sideA, _sideB)
         : const <String>[];
     if (handoffLetters.isNotEmpty) {
       ref.watch(compareHandoffProvider(conv!.id));
@@ -758,11 +753,11 @@ class _PromptScreenState extends ConsumerState<PromptScreen> {
                               final e? when e != defaultEffort => e,
                               _ when isClaudeCode(providerId) => null,
                               _ => providerEffortFrom(
-                                    ref.watch(runPrefsProvider),
-                                    ref.watch(appSettingsProvider),
-                                    providerId,
-                                    RunKind.conversation,
-                                  ),
+                                ref.watch(runPrefsProvider),
+                                ref.watch(appSettingsProvider),
+                                providerId,
+                                RunKind.conversation,
+                              ),
                             },
                             // SPEC-071 R5: no request while the VIBE's gate
                             // runs.
@@ -858,10 +853,8 @@ class _PromptScreenState extends ConsumerState<PromptScreen> {
                         provider: conv!.provider,
                         onClose: () => setState(() => _handoffOpen = false),
                         onEdit: (text) => setState(
-                          () => _handoffEdit = (
-                            conv.id,
-                            handoff.withText(text),
-                          ),
+                          () =>
+                              _handoffEdit = (conv.id, handoff.withText(text)),
                         ),
                         onReset: () => setState(() => _handoffEdit = null),
                       ),

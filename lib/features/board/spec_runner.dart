@@ -2712,7 +2712,8 @@ class SpecRunner {
           ..countWhole = old.escalated
           ..openRows.addAll(old.escalated ? old.openRows : const [])
           ..openSpent = old.escalated ? old.openSpent : 0
-          ..openLabel = old.escalated ? old.openLabel : '';
+          ..openLabel = old.escalated ? old.openLabel : ''
+          ..openReaction = old.escalated ? old.openReaction : null;
         _trails[key] = trail;
       }
     }
@@ -2893,6 +2894,7 @@ class SpecRunner {
       final orchestrator = _ref.read(orchestratorPrefsProvider);
       trail.openSpent = trail.spent;
       trail.openLabel = decision.label;
+      trail.openReaction = decision.reaction;
       for (final step in steps) {
         final id = await _ref
             .read(stepRunsRepoProvider)
@@ -2926,6 +2928,10 @@ class SpecRunner {
       final rows = [...trail.openRows];
       trail.openRows.clear();
       final rerun = trail.attempts.lastOrNull?.reaction == GateReaction.rerun;
+      // An `escalar` row keeps the model that failed (the History counts
+      // the escalation there, R12); the new model is the next row's.
+      final keepModel = rerun || trail.openReaction == GateReaction.escalate;
+      trail.openReaction = null;
       final spent = rerun ? 0 : trail.spent - trail.openSpent;
       final tokens = spent < 0 ? 0 : spent;
       // R11: "Corrigir 1 de 2 · 38 mil tokens" (`rerodar` said its 0 when
@@ -2944,8 +2950,8 @@ class SpecRunner {
             .finishAttempt(
               id,
               tokens: tokens ~/ rows.length,
-              model: rerun ? null : session.model,
-              provider: rerun ? null : session.provider,
+              model: keepModel ? null : session.model,
+              provider: keepModel ? null : session.provider,
             );
       }
     } catch (e) {
@@ -4164,6 +4170,9 @@ class _GateTrail {
 
   /// "corrigir 1 de 2" of the open attempt, for its line (R11).
   String openLabel = '';
+
+  /// Reaction of the open attempt.
+  GateReaction? openReaction;
 
   String? _session;
   int _base = 0;

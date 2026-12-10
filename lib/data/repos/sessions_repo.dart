@@ -363,7 +363,9 @@ class SessionsRepo {
   /// the CLI already knows the session and `--resume` works).
   Future<bool> hasEventOfType(String sessionId, String type) async =>
       (await (_db.select(_e)
-                ..where((e) => e.sessionId.equals(sessionId) & e.type.equals(type))
+                ..where(
+                  (e) => e.sessionId.equals(sessionId) & e.type.equals(type),
+                )
                 ..limit(1))
               .get())
           .isNotEmpty;

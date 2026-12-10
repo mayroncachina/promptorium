@@ -128,7 +128,8 @@ class ProjectService {
     if (t != null && !t.isEmpty) {
       // The text in the AGENTS.md, the import in the CLAUDE.md (SPEC-113
       // R2); a file left in the folder that is the person's is kept.
-      if (t.claudeMd case final md?) await writeNewProjectInstructions(path, md);
+      if (t.claudeMd case final md?)
+        await writeNewProjectInstructions(path, md);
     }
     try {
       await setup.init(path, remoteUrl: remoteUrl, branch: b);

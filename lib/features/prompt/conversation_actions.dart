@@ -1,6 +1,7 @@
 import '../sessions/handoff/continue_controller.dart'
     show continueLabel, continueTarget;
 import 'conversation_continue.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -495,8 +496,7 @@ Future<void> showConversationMenu(
         enabled: !busy && c.claudeSessionId != null,
       ),
       // SPEC-099 R12: only where the other provider runs in the Prompt.
-      if (continueTarget(c.provider) case final to?
-          when promptRunsIn(ref, to))
+      if (continueTarget(c.provider) case final to? when promptRunsIn(ref, to))
         entry(
           ConversationMenuAction.continueOther,
           Icons.swap_horiz,

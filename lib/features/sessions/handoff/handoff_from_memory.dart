@@ -144,7 +144,8 @@ Future<String> startFromHandoff(
       .create(
         NewSessionRequest(
           workspace: ws,
-          title: 'Passagem ${h.shortId} (${target == 'codex' ? 'Codex' : 'Claude'})',
+          title:
+              'Passagem ${h.shortId} (${target == 'codex' ? 'Codex' : 'Claude'})',
           prompt:
               'Continue a partir da passagem ${h.id} do ai-memory, deixada '
               'por ${h.agentName}. Se ela não estiver no seu contexto, '

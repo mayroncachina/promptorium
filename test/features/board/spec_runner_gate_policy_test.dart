@@ -214,6 +214,37 @@ void main() {
     expect((await f.row('R1')).escalations, 1);
   });
 
+  test('escalar: the attempt row keeps the model that failed, for the '
+      'History (R12)', () async {
+    f = await OrchestratorFixture.create(
+      config:
+          'testes: "false"\n'
+          'verificacao:\n'
+          '  quando-falhar:\n'
+          '    testes: [escalar, parar]\n',
+    );
+    await f.prefs.setMaxEscalations(1);
+    await f.prefs.setAskBeforeOpus(false);
+    await automatic();
+    await f.c.read(specRunnerProvider).runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(() async => f.cli.processes.length == 2);
+    await waitFor(() async => (await f.states())['R1'] == StepStatus.running);
+    // The escalated session fails too: its gate closes the escalar row.
+    await finishR1();
+    await waitFor(
+      () async => (await f.states())['R1'] == StepStatus.needsInput,
+    );
+    await settle();
+    final runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+    final up = runs.singleWhere((r) => r.reaction == 'escalar');
+    expect(up.result, StepRunResult.escalated);
+    expect(up.model, 'haiku');
+    expect(up.endedAt, isNotNull);
+    expect(runs.last.model, 'sonnet');
+  });
+
   test('teto da etapa: no new attempt after the cap', () async {
     f = await OrchestratorFixture.create(
       config:

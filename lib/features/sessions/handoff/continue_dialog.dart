@@ -175,7 +175,8 @@ class _ContinueDialogState extends ConsumerState<ContinueDialog> {
         worktree: _o.worktreePath != root,
         noSandbox: noSandbox,
       );
-      if (mode == null) throw const SessionException(ContinueReasons.noSandboxRoot);
+      if (mode == null)
+        throw const SessionException(ContinueReasons.noSandboxRoot);
       if (_path == ContinuePath.terminal) {
         await _source.openTerminal?.call(_o);
         if (mounted) Navigator.of(context).pop();
@@ -236,9 +237,8 @@ class _ContinueDialogState extends ConsumerState<ContinueDialog> {
     );
     final look = SessionLook.of(_o.status, alive: alive);
     final limited = ref.watch(
-      sessionTimelineProvider(
-        _o.id,
-      ).select((t) => lastLimit(t.timeline.items) != null),
+      sessionTimelineProvider(_o.id)
+          .select((t) => lastLimit(t.timeline.items) != null),
     );
     final targetName = providerWords(_target);
     final fromName = providerWords(_o.provider);
@@ -435,9 +435,7 @@ class _ContinueDialogState extends ConsumerState<ContinueDialog> {
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: TextField(
-                                          key: const ValueKey(
-                                            'continue-title',
-                                          ),
+                                          key: const ValueKey('continue-title'),
                                           controller: _title,
                                           style: const TextStyle(
                                             fontSize: 13,
@@ -540,27 +538,27 @@ class _ContinueDialogState extends ConsumerState<ContinueDialog> {
                                 const SizedBox(height: 8),
                                 kv(
                                   'Modelo',
-                                  select<String>(
-                                    const ValueKey('continue-model'),
-                                    _model,
-                                    [
-                                      for (final m in models)
-                                        (
-                                          m,
-                                          m == 'inherit'
-                                              ? 'padrão do ${providerBrandName(_target)}'
-                                              : m,
-                                        ),
-                                    ],
-                                    (v) => setState(() => _model = v),
-                                  ),
+                                  select<
+                                    String
+                                  >(const ValueKey('continue-model'), _model, [
+                                    for (final m in models)
+                                      (
+                                        m,
+                                        m == 'inherit'
+                                            ? 'padrão do ${providerBrandName(_target)}'
+                                            : m,
+                                      ),
+                                  ], (v) => setState(() => _model = v)),
                                 ),
                                 kv(
                                   'Esforço',
                                   select<String>(
                                     const ValueKey('continue-effort'),
                                     _effort,
-                                    [for (final e in efforts) (e, effortLabel(e))],
+                                    [
+                                      for (final e in efforts)
+                                        (e, effortLabel(e)),
+                                    ],
                                     (v) => setState(() => _effort = v),
                                   ),
                                 ),
@@ -731,8 +729,7 @@ class _ContinueDialogState extends ConsumerState<ContinueDialog> {
                       onTap:
                           _busy ||
                               mode == null ||
-                              (_path == ContinuePath.aiMemory &&
-                                  !_source.ready)
+                              (_path == ContinuePath.aiMemory && !_source.ready)
                           ? null
                           : _go,
                     ),

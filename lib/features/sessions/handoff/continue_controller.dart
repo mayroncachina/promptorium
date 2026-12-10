@@ -45,7 +45,10 @@ abstract final class ContinueReasons {
 /// Whether the button shows and why it is disabled (R1, P4).
 @immutable
 class ContinueAvailability {
-  const ContinueAvailability.hidden() : visible = false, reason = null, target = null;
+  const ContinueAvailability.hidden()
+    : visible = false,
+      reason = null,
+      target = null;
   const ContinueAvailability.ready(this.target) : visible = true, reason = null;
   const ContinueAvailability.disabled(this.target, this.reason)
     : visible = true;

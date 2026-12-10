@@ -21,10 +21,10 @@ enum CritiqueGate {
 
   /// Modo de fábrica (R11): automático no modal e nas Decisões, botão nos outros.
   CritiqueGateMode get defaultMode => switch (this) {
-        CritiqueGate.stepDecision || CritiqueGate.specDecisions =>
-          CritiqueGateMode.automatic,
-        _ => CritiqueGateMode.button,
-      };
+    CritiqueGate.stepDecision ||
+    CritiqueGate.specDecisions => CritiqueGateMode.automatic,
+    _ => CritiqueGateMode.button,
+  };
 
   static CritiqueGate? fromKey(String? key) {
     for (final g in values) {
@@ -63,8 +63,11 @@ class KnowledgeContext {
     this.themeIds = const [],
   });
 
-  static const empty =
-      KnowledgeContext(appBase: '', projectIndex: '', hasProjectBase: false);
+  static const empty = KnowledgeContext(
+    appBase: '',
+    projectIndex: '',
+    hasProjectBase: false,
+  );
 
   /// Markdown dos temas do app ligados, concatenado, no máximo 40 KB (R9).
   final String appBase;

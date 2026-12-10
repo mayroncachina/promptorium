@@ -11,7 +11,8 @@ import '../../data/providers.dart';
 import '../../ui/providers/provider_logos.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/app_dialog.dart';
-import '../sessions/handoff/continue_controller.dart' show continueLabel, continueTarget;
+import '../sessions/handoff/continue_controller.dart'
+    show continueLabel, continueTarget;
 import '../sessions/handoff/session_summary.dart' show providerWords;
 import '../sessions/timeline.dart';
 import '../sessions/widgets/session_style.dart';
@@ -114,9 +115,11 @@ Future<void> showConversationContinueDialog(
     builder: (_) => _ConversationContinueDialog(
       conversation: c,
       target: target,
-      summary: conversationSummary(c, items, mentionedFiles([
-        for (final e in transcriptOf(items)) e.text,
-      ])),
+      summary: conversationSummary(
+        c,
+        items,
+        mentionedFiles([for (final e in transcriptOf(items)) e.text]),
+      ),
       handoff: handoff,
     ),
   );
@@ -163,9 +166,9 @@ class _ConversationContinueDialogState
   @override
   Widget build(BuildContext context) {
     final c = widget.conversation;
-    final mode = PromptMode.values
-        .where((m) => m.name == c.mode)
-        .firstOrNull ?? PromptMode.ask;
+    final mode =
+        PromptMode.values.where((m) => m.name == c.mode).firstOrNull ??
+        PromptMode.ask;
     const label = TextStyle(fontSize: 12, color: AppColors.textSecondary);
     Widget radio(bool value, String title, {String? keyName}) => InkWell(
       key: ValueKey('conversation-continue-${keyName ?? title}'),

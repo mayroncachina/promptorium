@@ -366,10 +366,7 @@ class CompareItem extends NoticeItem {
 /// [NoticeItem] for every view that does not know it: its text is the note.
 class ConversationItem extends NoticeItem {
   ConversationItem(this.data, {super.at})
-    : super(
-        data.note,
-        level: data.ok ? NoticeLevel.info : NoticeLevel.error,
-      );
+    : super(data.note, level: data.ok ? NoticeLevel.info : NoticeLevel.error);
 
   final ConversationRevert data;
 
