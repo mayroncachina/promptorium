@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Parada por teto e por cota</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="board" uso="91%" reinicia="1h12" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab on">Quadro</button><button class="tab">Grafo</button><button class="tab">Lista</button><span class="chip amber end" style="align-self:center">Executar tudo · 1 rodando · 2 esperam você</span></div>
+<div class="body" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+<section class="col br"><span class="sect">Backlog · 1</span><div class="card"><b class="sm">SPEC-143 · Tema de alto contraste</b><span class="hint">espera vaga</span></div></section>
+<section class="col br" style="gap:12px"><span class="sect">Em execução · 3</span>
+<div class="card on" style="gap:8px"><div class="row"><span class="chip teal">SPEC-140</span><span class="chip amber end">aguardando você</span></div><b class="sm">Exportar relatório</b><span class="sm">R4 · Testes de widget</span>
+<div class="warn" style="font-size:11.5px"><b>Teto da etapa:</b> 412 mil de 400 mil tokens nas tentativas. Nenhuma tentativa nova começou.</div>
+<div class="row"><button class="btn s">Ver tentativas</button><button class="btn s end">Corrigir e verificar</button></div></div>
+<div class="card on" style="gap:8px"><div class="row"><span class="chip teal">SPEC-141</span><span class="chip amber end">aguardando você</span></div><b class="sm">Filtro por tag</b><span class="sm">R2 · Consulta com tags</span>
+<div class="warn" style="font-size:11.5px"><b>Cota:</b> janela de 5 h em 91% (limite 90%). Renova às 04:12. O app não tentou de novo.</div>
+<div class="row"><button class="btn s">Ver tentativas</button><button class="btn s end">Corrigir e verificar</button></div></div>
+<div class="card"><div class="row"><span class="chip teal">SPEC-142</span><span class="sm muted end">R1 · rodando</span></div><b class="sm">Atalhos do editor</b><span class="bar"><i style="width:40%"></i></span></div>
+</section>
+<section class="col br"><span class="sect">Revisão · 0</span></section>
+<section class="col" style="gap:10px"><span class="sect">Avisos</span>
+<div class="card" style="gap:5px"><div class="row sm"><span class="amber">●</span><b>SPEC-141 parou</b><span class="mono hint end">03:01</span></div><span class="sm muted">Cota da janela de 5 h em 91%. Desvio por cota desligado, então ela espera a renovação.</span></div>
+<div class="card" style="gap:5px"><div class="row sm"><span class="amber">●</span><b>SPEC-140 parou</b><span class="mono hint end">01:47</span></div><span class="sm muted">Teto de 400 mil tokens da etapa R4.</span></div>
+<span class="hint">Uma spec que para espera você; as outras do Executar tudo seguem. Com o desvio por cota ligado e reserva disponível, a tentativa iria para o outro provedor.</span>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

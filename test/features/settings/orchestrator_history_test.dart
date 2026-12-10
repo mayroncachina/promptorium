@@ -24,6 +24,8 @@ StepRun _run(
   int? tokensIn,
   int? tokensOut,
   String? diverted,
+  String? reaction,
+  String? fingerprint,
   required DateTime at,
 }) => StepRun(
   id: ++_id,
@@ -37,6 +39,8 @@ StepRun _run(
   tokensIn: tokensIn,
   tokensOut: tokensOut,
   diverted: diverted,
+  reaction: reaction,
+  fingerprint: fingerprint,
   createdAt: at,
 );
 
@@ -309,6 +313,20 @@ void main() {
       );
     }
     expect(find.text('Etapas'), findsNothing);
+    // SPEC-119 R12: how the steps ended, per kind (the escalated ones that
+    // did not end yet are not counted).
+    final outcomes = key('orchestrator-history-outcomes-altoRisco');
+    expect(
+      find.descendant(
+        of: key('orchestrator-history-outcomes'),
+        matching: find.text('Após escalar'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: outcomes, matching: find.text('4')),
+      findsOneWidget,
+    );
     final codexRow = key('orchestrator-history-mecanica-codex-gpt-6-luna');
     expect(
       find.descendant(of: codexRow, matching: find.text('Codex')),
@@ -374,5 +392,81 @@ void main() {
       )],
       isNotNull,
     );
+  });
+
+  group('SPEC-119 R12: como as etapas terminaram', () {
+    const impl = StepKind.implementacao;
+    StepRun attempt(String step, StepRunResult r, String reaction, int m) =>
+        _run(step, impl, r, cost: 0, reaction: reaction, at: at(m));
+
+    test('stepOutcome lê a última linha e as reações', () {
+      expect(
+        stepOutcome([_run('R1', impl, passed, at: at(0))]),
+        StepOutcome.firstPass,
+      );
+      expect(
+        stepOutcome([
+          attempt('R1', StepRunResult.rerun, 'rerodar', 0),
+          _run('R1', impl, passed, at: at(1)),
+        ]),
+        StepOutcome.firstPass,
+      );
+      expect(
+        stepOutcome([
+          attempt('R1', StepRunResult.retried, 'corrigir', 0),
+          _run('R1', impl, passed, at: at(1)),
+        ]),
+        StepOutcome.afterFix,
+      );
+      expect(
+        stepOutcome([
+          attempt('R1', StepRunResult.retried, 'corrigir', 0),
+          attempt('R1', StepRunResult.redone, 'refazer', 1),
+          _run('R1', impl, StepRunResult.redone, at: at(2)),
+          _run('R1', impl, passed, at: at(3)),
+        ]),
+        StepOutcome.afterRedo,
+      );
+      expect(
+        stepOutcome([
+          attempt('R1', StepRunResult.escalated, 'escalar', 0),
+          _run('R1', impl, escalated, at: at(1)),
+          _run('R1', impl, passed, model: 'opus', at: at(2)),
+        ]),
+        StepOutcome.afterEscalate,
+      );
+      expect(
+        stepOutcome([_run('R1', impl, StepRunResult.waived, at: at(0))]),
+        StepOutcome.waived,
+      );
+      expect(
+        stepOutcome([_run('R1', impl, failed, at: at(0))]),
+        StepOutcome.stopped,
+      );
+      // Still running: an attempt is open.
+      expect(
+        stepOutcome([attempt('R1', StepRunResult.retried, 'corrigir', 0)]),
+        isNull,
+      );
+    });
+
+    test('orchestratorHistory conta os desfechos e as tentativas não contam '
+        'como passou de primeira', () {
+      final h = orchestratorHistory([
+        _run('R1', impl, passed, at: at(0)),
+        attempt('R2', StepRunResult.retried, 'corrigir', 1),
+        _run('R2', impl, passed, at: at(2)),
+        attempt('R3', StepRunResult.rerun, 'rerodar', 3),
+        _run('R3', impl, passed, at: at(4)),
+        _run('R4', impl, StepRunResult.waived, at: at(5)),
+        _run('R5', impl, failed, at: at(6)),
+      ]).single;
+      expect(h.steps, 5);
+      expect(h.firstPass, 2);
+      expect(h.outcome(StepOutcome.firstPass), 2);
+      expect(h.outcome(StepOutcome.afterFix), 1);
+      expect(h.outcome(StepOutcome.waived), 1);
+      expect(h.outcome(StepOutcome.stopped), 1);
+    });
   });
 }

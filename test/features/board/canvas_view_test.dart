@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/board/board_screen.dart';
 import 'package:promptorium/features/board/spec_references.dart';
+import 'package:promptorium/features/board/step_gate.dart';
 import 'package:promptorium/features/board/widgets/canvas_view_controller.dart';
 import 'package:promptorium/features/board/widgets/run_spec_dialog.dart';
 import 'package:promptorium/features/board/widgets/spec_canvas.dart';
@@ -684,5 +685,33 @@ void main() {
       );
       semantics.dispose();
     });
+  });
+
+  testWidgets('a step that went on with a failed check puts the amber badge '
+      'on the node (SPEC-119 R9)', (tester) async {
+    // The app's fonts: the width of the short badge is part of the check.
+    await loadAppFonts();
+    final (_, db) = await pumpCanvas(tester, const [
+      CanvasSpec(
+        'SPEC-001',
+        stage: SpecStage.review,
+        steps: [StepStatus.done, StepStatus.done],
+      ),
+      CanvasSpec('SPEC-002', stage: SpecStage.done, steps: [StepStatus.done]),
+    ]);
+    expect(byKey('board-gate-waived-node-SPEC-001'), findsNothing);
+    final report = GateReport(
+      at: DateTime(2026, 12, 9),
+      checks: const [GateCheck(name: 'lint', ok: false, output: 'info')],
+    ).encode();
+    await tester.runAsync(
+      () => (db.update(db.specSteps)..where((s) => s.step.equals('R2'))).write(
+        SpecStepsCompanion(waived: Value(report)),
+      ),
+    );
+    await pumpFor(tester, 20);
+    expect(byKey('board-gate-waived-node-SPEC-001'), findsOneWidget);
+    expect(byKey('board-gate-waived-node-SPEC-002'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

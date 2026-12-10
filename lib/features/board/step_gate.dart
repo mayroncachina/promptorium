@@ -228,6 +228,63 @@ class StepGate {
     return GateReport(checks: checks, at: DateTime.now(), attempt: attempt);
   }
 
+  /// `rerodar` (SPEC-119 R2): runs again, without the agent, the command
+  /// that failed in [previous] and, when it passes now, the commands after
+  /// it (the gate stopped at the failure). The items before it are kept.
+  /// A report whose first failure is not a command comes back as it is.
+  Future<GateReport> rerunFrom(
+    GateReport previous, {
+    required ProjectConfig config,
+    List<String> extraCommands = const [],
+    Map<String, String>? environment,
+    TestCount? baseline,
+  }) async {
+    final failed = previous.failures.firstOrNull;
+    if (failed == null || failed.command == null) return previous;
+    final gate = config.gate;
+    final commands = [
+      if (config.testCommand case final c?) ('testes', c),
+      if (config.lintCommand case final c?) ('lint', c),
+      if (config.buildCommand case final c?) ('build', c),
+      for (final c in extraCommands) ('verificar', c),
+    ];
+    final from = commands.indexWhere(
+      (e) => e.$1 == failed.name && e.$2 == failed.command,
+    );
+    if (from == -1) return previous;
+    final checks = [
+      ...previous.checks.sublist(0, previous.checks.indexOf(failed)),
+    ];
+    for (final (name, cmd) in commands.sublist(from)) {
+      final r = await shell(
+        cmd,
+        cwd: git.repoRoot,
+        timeout: gate.timeout,
+        environment: environment,
+      );
+      final count = name == 'testes' && r.ok ? parseTestCount(r.output) : null;
+      checks.add(
+        GateCheck(
+          name: name,
+          ok: r.ok,
+          output: r.ok ? tailLines(r.output, 20) : r.output,
+          duration: r.duration,
+          command: cmd,
+          count: count,
+        ),
+      );
+      if (!r.ok) break;
+      if (name == 'testes' && gate.countTests) {
+        checks.add(countCheck(baseline, count, cmd));
+      }
+    }
+    return GateReport(
+      checks: checks,
+      at: DateTime.now(),
+      attempt: previous.attempt,
+    );
+  }
+
   /// Names of the items [runResolution] runs for [config], in order.
   static List<String> resolutionPlan(
     ProjectConfig config, {
