@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart';
 import 'package:promptorium/features/board/spec_runner.dart';
 import 'package:promptorium/features/context/run_context.dart';
+import 'package:promptorium/features/sessions/session_manager.dart';
 
 import 'orchestrator/orchestrator_fixture.dart';
 
@@ -47,5 +50,41 @@ void main() {
         .read(runContextsRepoProvider)
         .byStepRun(runs.last.id);
     expect(byRun?.id, saved.single.id);
+  });
+
+  test('achado 8 (R14): "antes de rodar" usa o modelo que a próxima '
+      'execução escolheria; sem a worktree, não compara', () async {
+    f = await OrchestratorFixture.create();
+    await f.plan({
+      for (final r in ['R1', 'R2', 'R3', 'R4'])
+        r: (StepKind.mecanica, 'haiku', 'low'),
+    });
+    await f.c.read(specRunnerProvider).runNext(f.spec.id);
+    await settle();
+    final session = (await f.sessions()).first;
+    await f.commit('R1');
+    f.cli.last.emit(resultLine('ETAPA CONCLUÍDA: R1'));
+    await waitFor(() async => (await f.states())['R1'] == StepStatus.done);
+    final m = f.c.read(sessionManagerProvider.notifier);
+    var input = await m.runContextInputFor(f.spec.id, 'R1');
+    expect(input?.model, 'haiku');
+
+    // The Orchestrator's plan of the step changes: the next run is opus.
+    await f.c
+        .read(specStepsRepoProvider)
+        .setPlan(
+          f.spec.id,
+          'R1',
+          kind: StepKind.mecanica.name,
+          model: 'opus',
+          effort: 'high',
+        );
+    input = await m.runContextInputFor(f.spec.id, 'R1');
+    expect(input?.model, 'opus');
+    expect(input?.effort, 'high');
+
+    // The worktree was removed: nothing to compare with.
+    Directory(session.worktreePath).deleteSync(recursive: true);
+    expect(await m.runContextInputFor(f.spec.id, 'R1'), isNull);
   });
 }

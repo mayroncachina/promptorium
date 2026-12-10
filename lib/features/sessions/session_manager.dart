@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert' show jsonEncode, jsonDecode;
-import 'dart:io' show File, Platform;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -44,7 +45,10 @@ import '../../data/repos/sessions_repo.dart';
 import '../../ui/shell/navigation.dart';
 import '../agents/agent_repository.dart';
 import '../agents/codex_agent.dart';
+import '../board/orchestrator/orchestrator_rules.dart'
+    show orchestratorPrefsProvider;
 import '../board/orchestrator/quota_divert.dart' show QuotaHit;
+import '../board/orchestrator/step_plan.dart' show stepRunPlan;
 import '../board/spec_runner.dart';
 import '../mcp/mcp_rules.dart';
 import '../prompt/conversation_manager.dart' show conversationManagerProvider;
@@ -3268,8 +3272,10 @@ class SessionManager extends Notifier<SessionManagerState> {
   }
 
   /// The input a new run of [step] of [specId] would collect now (R12,
-  /// R14): the session of its last record, in its folder, with its model.
-  /// Null when the step has no record or its session is gone.
+  /// R14): in the folder of its last record, with the model, effort and
+  /// provider the next run picks (the Orchestrator's plan of the step; in
+  /// Manual, the last session's). Null when the step has no record, its
+  /// session is gone or its worktree was removed.
   Future<RunContextInput?> runContextInputFor(int specId, String step) async {
     final records = await ref
         .read(runContextsRepoProvider)
@@ -3278,9 +3284,22 @@ class SessionManager extends Notifier<SessionManagerState> {
     final last = records[records.keys.reduce((a, b) => a > b ? a : b)]!;
     final sid = last.sessionId;
     if (sid == null) return null;
-    final session = await _repo.getById(sid);
+    var session = await _repo.getById(sid);
     if (session == null) return null;
     final cwd = session.worktreePath;
+    if (!Directory(cwd).existsSync()) return null;
+    final rows = await ref.read(specStepsRepoProvider).bySpec(specId);
+    final plan = stepRunPlan(step, rows, ref.read(orchestratorPrefsProvider));
+    if (plan != null) {
+      session = session.copyWith(
+        model: plan.rule.model,
+        effort: Value(plan.rule.effort),
+        provider: plan.rule.provider,
+      );
+    }
+    final ws = await ref
+        .read(workspacesRepoProvider)
+        .getById(session.workspaceId);
     final memory = last.context
         .of(RunContextGroup.memory)
         .any((i) => i.summary?.startsWith('hooks ativos') ?? false);
@@ -3288,7 +3307,7 @@ class SessionManager extends Notifier<SessionManagerState> {
       session,
       permissionMode: session.permissionMode,
       cwd: cwd,
-      root: cwd,
+      root: ws?.path ?? cwd,
       aiMemory: memory,
     );
   }
