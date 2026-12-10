@@ -187,22 +187,21 @@ class HandoffCard extends ConsumerWidget {
 /// The check after the first turn (R4.5): one `memory_handoff_list` read
 /// in the session's directory, by (session, handoff).
 final handoffAcceptanceProvider = FutureProvider.autoDispose
-    .family<
-      ({HandoffAcceptance state, DateTime? at})?,
-      (String, String, String)
-    >((ref, key) async {
-      final (_, handoffId, cwd) = key;
-      final cli = await ref.watch(aiMemoryCliProvider.future);
-      if (cli == null) return null;
-      try {
-        final list = HandoffList.parse(
-          await cli.call('memory_handoff_list', const {}, cwd: cwd),
-        );
-        return handoffAcceptance(list, handoffId);
-      } on AiMemoryException {
-        return null;
-      }
-    });
+    .family<({HandoffAcceptance state, DateTime? at})?, (String, String, String)>(
+      (ref, key) async {
+        final (_, handoffId, cwd) = key;
+        final cli = await ref.watch(aiMemoryCliProvider.future);
+        if (cli == null) return null;
+        try {
+          final list = HandoffList.parse(
+            await cli.call('memory_handoff_list', const {}, cwd: cwd),
+          );
+          return handoffAcceptance(list, handoffId);
+        } on AiMemoryException {
+          return null;
+        }
+      },
+    );
 
 /// The state of the handoff in the card (R4.5): checked once the first
 /// turn of the new session ended. Null while unknown.
@@ -214,8 +213,9 @@ Widget? handoffStateLabel(
   final h = r.handoff;
   if (h == null) return null;
   final turned = ref.watch(
-    sessionTimelineProvider(sessionId)
-        .select((t) => t.timeline.items.any((i) => i is UserItem)),
+    sessionTimelineProvider(sessionId).select(
+      (t) => t.timeline.items.any((i) => i is UserItem),
+    ),
   );
   final busy = ref.watch(
     sessionManagerProvider.select((m) => m.live[sessionId]?.busy ?? false),

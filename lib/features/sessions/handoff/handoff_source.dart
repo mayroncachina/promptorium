@@ -296,9 +296,7 @@ class _HandoffSourceState extends ConsumerState<HandoffSource> {
     _list = r.list;
     _handoff = r.handoff;
     _error = r.error;
-    _set(
-      r.handoff != null ? HandoffSourceStatus.found : HandoffSourceStatus.cut,
-    );
+    _set(r.handoff != null ? HandoffSourceStatus.found : HandoffSourceStatus.cut);
   }
 
   Future<void> _discardManual(Handoff h) async {
@@ -383,8 +381,7 @@ class _HandoffSourceState extends ConsumerState<HandoffSource> {
       _status = status;
       if (reason != null) _reason = reason;
     });
-    final installed =
-        status != HandoffSourceStatus.unavailable ||
+    final installed = status != HandoffSourceStatus.unavailable ||
         (_reason != null && _reason != 'ai-memory não conectado');
     widget.onChanged(
       HandoffSourceState(
@@ -518,11 +515,7 @@ class _HandoffSourceState extends ConsumerState<HandoffSource> {
       case HandoffSourceStatus.cut:
         children.add(
           line(
-            const Icon(
-              Icons.schedule,
-              size: 14,
-              color: AppColors.textSecondary,
-            ),
+            const Icon(Icons.schedule, size: 14, color: AppColors.textSecondary),
             'Sem passagem:',
             ' a sessão foi cortada. O $to vai ler o que o ai-memory capturou '
                 'dela.',
@@ -638,7 +631,8 @@ class _HandoffSourceState extends ConsumerState<HandoffSource> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12, color: AppColors.text),
             ),
-          if (items.isEmpty) const Text('—', style: TextStyle(fontSize: 12)),
+          if (items.isEmpty)
+            const Text('—', style: TextStyle(fontSize: 12)),
         ],
       ),
     );

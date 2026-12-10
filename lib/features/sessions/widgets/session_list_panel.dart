@@ -197,8 +197,9 @@ class _SessionTile extends ConsumerWidget {
     );
     // SPEC-099 R9: the origin of a continuation says where it went.
     final continued = ref.watch(
-      continuationLinksProvider(session.workspaceId)
-          .select((l) => l.value?.continuedInto(session.id) != null),
+      continuationLinksProvider(session.workspaceId).select(
+        (l) => l.value?.continuedInto(session.id) != null,
+      ),
     );
     final radius = BorderRadius.circular(8);
     final end = session.endedAt ?? DateTime.now();

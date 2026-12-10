@@ -157,16 +157,15 @@ class ContinuationLinks {
 }
 
 /// The continuation links of [workspaceId], live (R9).
-final continuationLinksProvider = StreamProvider.family<ContinuationLinks, int>(
-  (ref, workspaceId) {
-    return ref
-        .watch(sessionsRepoProvider)
-        .watchEventsOfType(workspaceId, AppEventTypes.handoff)
-        .map(
-          (rows) => ContinuationLinks({
-            for (final e in rows.entries)
-              e.key: ?ContinuationRecord.decode(e.value),
-          }),
-        );
-  },
-);
+final continuationLinksProvider =
+    StreamProvider.family<ContinuationLinks, int>((ref, workspaceId) {
+      return ref
+          .watch(sessionsRepoProvider)
+          .watchEventsOfType(workspaceId, AppEventTypes.handoff)
+          .map(
+            (rows) => ContinuationLinks({
+              for (final e in rows.entries)
+                e.key: ?ContinuationRecord.decode(e.value),
+            }),
+          );
+    });

@@ -2591,7 +2591,11 @@ class _CardMenu extends ConsumerWidget {
               final attempts = await showDuelStartDialog(context, spec);
               if (attempts == null) return;
               try {
-                await runner.runDuel(spec.id, attempts, reviewUnblocks: true);
+                await runner.runDuel(
+                  spec.id,
+                  attempts,
+                  reviewUnblocks: true,
+                );
               } catch (e) {
                 messenger?.showAppToast(SnackBar(content: Text('$e')));
               }
