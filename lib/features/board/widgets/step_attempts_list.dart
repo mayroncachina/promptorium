@@ -100,8 +100,15 @@ class StepAttemptsList extends StatelessWidget {
   /// The header with the count, the total tokens and the duration.
   final bool showTotals;
 
+  /// Below this width (the step trace beside the board) each attempt takes
+  /// two lines instead of six columns cut to "…".
+  static const compactWidth = 440.0;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, c) => _build(c.maxWidth < compactWidth));
+
+  Widget _build(bool compact) {
     final attempts = [
       for (final r in rows)
         if (r.reaction != null) r,
@@ -137,20 +144,51 @@ class StepAttemptsList extends StatelessWidget {
       key: key,
       color: background,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      child: Row(
-        children: [
-          SizedBox(width: 22, child: cells[0]),
-          Expanded(
-            flex: 5,
-            child: Align(alignment: Alignment.centerLeft, child: cells[1]),
-          ),
-          Expanded(flex: 4, child: cells[2]),
-          Expanded(flex: 4, child: cells[3]),
-          Expanded(flex: 3, child: cells[4]),
-          Expanded(flex: 4, child: cells[5]),
-          ?extra,
-        ],
-      ),
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(width: 22, child: cells[0]),
+                    Flexible(child: cells[1]),
+                    const SizedBox(width: 8),
+                    Expanded(child: cells[2]),
+                    ?extra,
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Padding(
+                  padding: const EdgeInsets.only(left: 22),
+                  child: Row(
+                    children: [
+                      Flexible(child: cells[3]),
+                      const Text(' · ', style: TextStyle(fontSize: 12)),
+                      cells[4],
+                      const Text(' · ', style: TextStyle(fontSize: 12)),
+                      cells[5],
+                    ],
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                SizedBox(width: 22, child: cells[0]),
+                Expanded(
+                  flex: 5,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: cells[1],
+                  ),
+                ),
+                Expanded(flex: 4, child: cells[2]),
+                Expanded(flex: 4, child: cells[3]),
+                Expanded(flex: 3, child: cells[4]),
+                Expanded(flex: 4, child: cells[5]),
+                ?extra,
+              ],
+            ),
     );
     Text ellipsis(String text, TextStyle style) =>
         Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
@@ -193,15 +231,17 @@ class StepAttemptsList extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              row([
-                const Text('#', style: head),
-                const Text('REAÇÃO', style: head),
-                const Text('FALHOU', style: head),
-                const Text('MODELO', style: head),
-                const Text('TOKENS', style: head),
-                const Text('RESULTADO', style: head),
-              ]),
-              const Divider(height: 1, color: AppColors.border),
+              if (!compact) ...[
+                row([
+                  const Text('#', style: head),
+                  const Text('REAÇÃO', style: head),
+                  const Text('FALHOU', style: head),
+                  const Text('MODELO', style: head),
+                  const Text('TOKENS', style: head),
+                  const Text('RESULTADO', style: head),
+                ]),
+                const Divider(height: 1, color: AppColors.border),
+              ],
               row(key: const ValueKey('step-attempt-0'), [
                 ellipsis('0', mono),
                 ellipsis('execução', cell),

@@ -167,6 +167,17 @@ void main() {
       expect(mergeStatusOf(conflictFiles: []).text, 'Pronto para merge');
     });
 
+    test('SPEC-119 R9 · a step that went on is "Com avisos", merge kept', () {
+      final w = mergeStatusOf(conflictFiles: [], waived: true);
+      expect(w.text, 'Com avisos');
+      expect(primaryActionOf(w, hasPr: false), PrimaryAction.fazerMerge);
+      // Pendencies come first.
+      expect(
+        mergeStatusOf(conflictFiles: [], pending: true, waived: true).state,
+        MergeState.pendencias,
+      );
+    });
+
     test('SPEC-073 · a PR with red CI is never "Pronto para merge"', () {
       final red = mergeStatusOf(conflictFiles: [], ciFailed: 3);
       expect(red.state, MergeState.ciFalhou);

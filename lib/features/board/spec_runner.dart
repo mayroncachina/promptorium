@@ -2254,11 +2254,26 @@ class SpecRunner {
         config.git.markAgentCommits) {
       await _trailerCheck(s, [for (final m in mine) ?rows[m]]);
     }
+    // A `corrigir` turn that ended without the marker still goes to the
+    // gate: the failed check, not the marker, says if it worked.
+    final retried = <String>{
+      if (r.isSuccess && gated)
+        for (final MapEntry(:key, :value) in _trails.entries)
+          if (key.startsWith('$specId/')) ...value.awaiting,
+    }.intersection(mine.toSet());
+    final unmarked = retried.difference(marked);
+    if (unmarked.isNotEmpty) {
+      await _manager.note(
+        sessionId,
+        'Sem ETAPA CONCLUÍDA na correção de ${unmarked.join(', ')}: '
+        'verifica mesmo assim.',
+      );
+    }
     final toVerify = <String>[];
     final passed = <String>[];
     for (final step in mine) {
       if (rows[step]?.status == StepStatus.done) continue;
-      final ok = marked.contains(step);
+      final ok = marked.contains(step) || retried.contains(step);
       final verify = ok && gated && !_skipsGate(step, views);
       if (verify) toVerify.add(step);
       if (ok && !verify) passed.add(step);
@@ -2572,6 +2587,7 @@ class SpecRunner {
         environment: environment,
       );
       final trail = _trailOf(specId, steps.first, attempts);
+      trail.awaiting = const [];
       while (true) {
         // R11: the open attempt ended with this report.
         await _closeAttempts(s, trail);
@@ -2928,6 +2944,9 @@ class SpecRunner {
           'Reenvio ${d.round} de ${d.of}: a falha de $ids volta para esta '
           'sessão.',
         );
+        // The end of this turn runs the gate even without `ETAPA
+        // CONCLUÍDA`: otherwise the ladder would stall there.
+        trail.awaiting = [...steps];
         await _manager.send(s.id, gateRetryMessage(report, steps));
       case GateReaction.redo:
         await _noteAttempt(s, steps, trail, d);
@@ -4072,6 +4091,10 @@ final pendingEscalationProvider = FutureProvider.autoDispose
 /// (SPEC-119 R7: the first run of the step does not count).
 class _GateTrail {
   final List<GateAttempt> attempts = [];
+
+  /// Steps a `corrigir` was sent for, until the gate runs again: the end
+  /// of that turn verifies them even without the step marker.
+  List<String> awaiting = const [];
 
   /// The ladder's `refazer` reset `gate_attempts`; keep the trail once.
   bool carry = false;

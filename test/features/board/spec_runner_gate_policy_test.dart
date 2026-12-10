@@ -127,6 +127,36 @@ void main() {
     },
   );
 
+  test('corrigir answered without the marker: the gate runs anyway and the '
+      'ladder goes on', () async {
+    f = await OrchestratorFixture.create(
+      config:
+          'testes: "false"\n'
+          'verificacao:\n'
+          '  quando-falhar:\n'
+          '    testes: [corrigir 1, parar]\n',
+    );
+    await f.c.read(specRunnerProvider).runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(() async => f.cli.last.writtenJson.length == 2);
+
+    // The agent answers the resend without `ETAPA CONCLUÍDA`.
+    f.cli.last.emit(resultLine('Não consegui corrigir.'));
+    await waitFor(
+      () async => (await allNotes()).any((n) => n.startsWith('R1 aguarda')),
+    );
+    final notes = await allNotes();
+    expect(
+      notes,
+      contains('Sem ETAPA CONCLUÍDA na correção de R1: verifica mesmo assim.'),
+    );
+    expect(notes, contains(startsWith('Corrigir 1 de 1 · ')));
+    expect((await f.states())['R1'], StepStatus.needsInput);
+    final runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+    expect(runs.where((r) => r.reaction != null).single.endedAt, isNotNull);
+  });
+
   test('escalar right away: no resend, a new session one rung up', () async {
     f = await OrchestratorFixture.create(
       config:
