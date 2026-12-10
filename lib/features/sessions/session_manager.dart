@@ -2087,7 +2087,10 @@ class SessionManager extends Notifier<SessionManagerState> {
     // SPEC-121: the record, if already collected (it ran beside the spawn),
     // goes into the run event; else it is saved when ready and points to
     // the event.
-    var ctx = collected ? ready : null;
+    // Read once: the collection may finish during the awaits below, and
+    // the save here and the late link must agree on who saves it.
+    final wasReady = collected;
+    var ctx = wasReady ? ready : null;
     if (ctx != null) {
       ctx = _withStartProof(ctx, process, cwd: cwd, root: root ?? cwd);
       p.context = ctx;
@@ -2117,14 +2120,14 @@ class SessionManager extends Notifier<SessionManagerState> {
     final link = _linkRunContext(
       id,
       p,
-      late: collected ? null : collecting,
+      late: wasReady ? null : collecting,
       cwd: cwd,
       root: root ?? cwd,
       runSeq: runSeq,
     );
     // A record already saved is linked now (a quick write); a late one is
     // saved in the background, before any proof.
-    if (collected) await link;
+    if (wasReady) await link;
     p.contextChain = link;
     if (agentPlan != null && options.resumeId == null) {
       await _note(
@@ -3308,7 +3311,8 @@ class SessionManager extends Notifier<SessionManagerState> {
     final cid = p.contextId;
     if (ctx == null || cid == null) return;
     final next = prove(ctx);
-    if (next.hash == ctx.hash) return;
+    // The proof changes the evidence, which [RunContext.hash] leaves out.
+    if (next.encode() == ctx.encode()) return;
     p.context = next;
     try {
       await ref.read(runContextsRepoProvider).update(cid, next);

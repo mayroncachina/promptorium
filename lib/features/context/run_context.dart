@@ -254,15 +254,40 @@ class RunContext {
   /// Value of an execution setting ([RunExecKeys]).
   String? exec(String key) => item(RunContextGroup.execution, key)?.summary;
 
-  /// The items, without [at]: what [hash] covers.
+  /// The items, without [at]: what the JSON keeps.
   List<Map<String, Object?>> get _canonical => [
     for (final i in items) i.toJson(),
   ];
 
-  /// sha256 of the canonical items: two runs with the same context have the
-  /// same hash, whatever the time.
+  /// What [hash] covers: the items without what is not the context itself
+  /// — the evidence (`prova`: the same file, planned or loaded) and the
+  /// HEAD of the spec (it moves with every commit of the step; the spec's
+  /// content has its own hash).
+  List<Map<String, Object?>> get _identity => [
+    for (final i in items) _identityOf(i),
+  ];
+
+  static Map<String, Object?> _identityOf(RunContextItem i) {
+    final j = i.toJson()..remove('prova');
+    final attrs = j['attrs'];
+    if (attrs is Map) {
+      final kept = {
+        for (final e in attrs.entries)
+          if (e.key != RunContextAttrs.head) e.key: e.value,
+      };
+      if (kept.isEmpty) {
+        j.remove('attrs');
+      } else {
+        j['attrs'] = kept;
+      }
+    }
+    return j;
+  }
+
+  /// sha256 of the identity of the items: two runs with the same context
+  /// have the same hash, whatever the time, the HEAD or the evidence.
   String get hash =>
-      sha256.convert(utf8.encode(jsonEncode(_canonical))).toString();
+      sha256.convert(utf8.encode(jsonEncode(_identity))).toString();
 
   Map<String, Object?> toJson() => {
     'formato': formatVersion,
@@ -400,10 +425,10 @@ class RunContext {
 
   @override
   bool operator ==(Object other) =>
-      other is RunContext && other.hash == hash && other.at == at;
+      other is RunContext && other.encode() == encode();
 
   @override
-  int get hashCode => Object.hash(hash, at);
+  int get hashCode => encode().hashCode;
 }
 
 /// [path] relative to [root] when inside it; `~/…` under [home]; else as is

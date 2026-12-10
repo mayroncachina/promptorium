@@ -385,23 +385,74 @@ void main() {
     final records = {1: _saved(10, _before()), 2: _saved(11, _after())};
 
     test('stepContextEntries: anterior, mudou e igual', () {
-      final entries = stepContextEntries([
-        [runs[0]],
-        [runs[1], runs[2]],
-      ], records);
+      final entries = stepContextEntries(
+        [
+          [runs[0]],
+          [runs[1], runs[2]],
+        ],
+        records,
+        origins: {2: _saved(10, _before())},
+      );
       expect(entries.map((e) => e.id), ['1-0', '2-0', '2-1']);
       expect(entries[0].previous, isNull);
+      // Run 0 of today ran with yesterday's context: equal.
+      expect(entries[1].record?.id, 10);
+      expect(entries[1].changed, isFalse);
+      // Attempt 1 answered with another context: changed.
+      expect(entries[2].changed, isTrue);
+      expect(entries[2].previous?.id, 10);
+    });
+
+    test('achado 3: a execução 0 guarda o próprio registro, não o da '
+        'tentativa 1', () {
+      // The first run fails; AGENTS.md changes; attempt 1 runs in a new
+      // process. Its row is linked to that process, but run 0 keeps the
+      // record it answered.
+      final entries = stepContextEntries(
+        [
+          [runs[1], runs[2]],
+        ],
+        {2: _saved(11, _after())},
+        origins: {2: _saved(10, _before())},
+      );
+      expect(entries.map((e) => e.record?.id), [10, 11]);
       expect(entries[1].changed, isTrue);
-      // Run 0 and attempt 1 of today share the attempt's record.
-      expect(entries[2].changed, isFalse);
-      expect(entries[2].previous?.id, 11);
+    });
+
+    test('achado 2: só o HEAD e a prova mudaram: sem selo', () {
+      RunContext withHead(String head, {required bool loaded}) => RunContext(
+        at: _today,
+        items: [
+          RunContextItem(
+            group: RunContextGroup.spec,
+            key: _spec.key,
+            label: _spec.label,
+            path: _spec.path,
+            sha256: _spec.sha256,
+            attrs: {RunContextAttrs.head: head},
+          ),
+          _exec(RunExecKeys.model, 'opus', loaded: loaded),
+        ],
+      );
+      final a = withHead('4e1d0b2', loaded: false);
+      final b = withHead('9a8c7d6', loaded: true);
+      expect(a.hash, b.hash);
+      final entries = stepContextEntries(
+        [
+          [runs[1], runs[2]],
+        ],
+        {2: _saved(11, b)},
+        origins: {2: _saved(10, a)},
+      );
+      expect(entries[1].changed, isFalse);
     });
 
     Future<void> pump(
       WidgetTester tester,
       List<StepRun> rows,
-      Map<int, SavedRunContext> recs,
-    ) async {
+      Map<int, SavedRunContext> recs, {
+      Map<int, SavedRunContext> origins = const {},
+    }) async {
       await tester.binding.setSurfaceSize(const Size(720, 760));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
@@ -415,6 +466,8 @@ void main() {
           overrides: [
             specStepRunsProvider(1).overrideWith((ref) => Stream.value(rows)),
             stepRunContextsProvider((1, 'R3')).overrideWith((ref) => recs),
+            stepOriginContextsProvider((1, 'R3'))
+                .overrideWith((ref) => origins),
           ],
         ),
       );
@@ -424,7 +477,8 @@ void main() {
     testWidgets('execuções anteriores, selo, Comparar e as 2 marcadas', (
       tester,
     ) async {
-      await pump(tester, runs, records);
+      // Run 0 of today already had the new context; attempt 1 the same.
+      await pump(tester, runs, records, origins: {2: _saved(11, _after())});
       expect(find.text('Hoje 09:14 · execução atual'), findsOneWidget);
       expect(find.text('Ontem 16:20 · execução anterior'), findsOneWidget);
       expect(
@@ -470,10 +524,12 @@ void main() {
     });
 
     testWidgets('sem mudança: sem selo nem quadro', (tester) async {
-      await pump(tester, runs, {
-        1: _saved(10, _before()),
-        2: _saved(11, _before()),
-      });
+      await pump(
+        tester,
+        runs,
+        {1: _saved(10, _before()), 2: _saved(11, _before())},
+        origins: {2: _saved(11, _before())},
+      );
       expect(find.byType(RunContextChangedBadge), findsNothing);
       expect(
         find.byKey(const ValueKey('step-context-what-changed')),

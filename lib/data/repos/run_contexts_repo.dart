@@ -137,4 +137,42 @@ class RunContextsRepo {
     }
     return out;
   }
+
+  /// For each automatic attempt of [step] (`reaction` set), the record of
+  /// the run it answered: the last record of its session started at or
+  /// before the attempt (R11). Run 0 of an execution shows it, apart from
+  /// the record of the process that answered (`context_id`).
+  Future<Map<int, SavedRunContext>> originsByStep(
+    int specId,
+    String step,
+  ) async {
+    final attempts =
+        await (_db.select(_db.stepRuns)..where(
+              (r) =>
+                  r.specId.equals(specId) &
+                  r.step.equals(step) &
+                  r.reaction.isNotNull() &
+                  r.sessionId.isNotNull(),
+            ))
+            .get();
+    final out = <int, SavedRunContext>{};
+    final bySessionCache = <String, List<SavedRunContext>>{};
+    for (final a in attempts) {
+      final records = bySessionCache[a.sessionId!] ??= await bySession(
+        a.sessionId!,
+      );
+      SavedRunContext? origin;
+      for (final c in records) {
+        // The row's time is stored in seconds; the record keeps its
+        // milliseconds.
+        if (c.context.at.difference(a.createdAt) >=
+            const Duration(seconds: 1)) {
+          break;
+        }
+        origin = c;
+      }
+      if (origin != null) out[a.id] = origin;
+    }
+    return out;
+  }
 }
