@@ -68,6 +68,31 @@ void main() {
     expect(runs.last.reaction, isNull);
   });
 
+  test('rerodar is not a resend: gate_attempts stays 0 and the next step '
+      'is not moved to a new session for it', () async {
+    final tmp = Directory.systemTemp.createTempSync('flaky-');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final flag = '${tmp.path}/passou';
+    f = await OrchestratorFixture.create(
+      config:
+          'testes: test -f $flag || { touch $flag; exit 1; }\n'
+          'verificacao:\n'
+          '  quando-falhar:\n'
+          '    testes: [rerodar 1, parar]\n',
+    );
+    await automatic();
+    await f.c.read(specRunnerProvider).runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(() async => (await f.states())['R1'] == StepStatus.done);
+    expect((await f.row('R1')).gateAttempts, 0);
+    await waitFor(() async => (await f.states())['R2'] == StepStatus.running);
+    expect(
+      await allNotes(),
+      isNot(contains(contains('a verificação precisou de reenvio'))),
+    );
+  });
+
   test(
     'corrigir, then the same failure skips to refazer: a new session at '
     'the start of the step; the ladder ends in parar with the summary',

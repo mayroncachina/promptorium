@@ -53,6 +53,7 @@ import 'orchestrator/step_plan.dart';
 import 'gate_policy.dart';
 import 'step_gate.dart';
 import 'test_count.dart';
+import 'widgets/step_attempts_list.dart' show gateAttemptsOf, lastStepExecution;
 import '../activities/automation_pause.dart';
 
 class SpecRunException implements Exception {
@@ -2596,7 +2597,7 @@ class SpecRunner {
         extraCommands: extra,
         environment: environment,
       );
-      final trail = _trailOf(specId, steps.first, attempts);
+      final trail = await _trailOf(specId, steps.first, attempts);
       trail.awaiting = const [];
       while (true) {
         // R11: the open attempt ended with this report.
@@ -2654,7 +2655,7 @@ class SpecRunner {
           specId,
           steps,
           report: report.encode(),
-          attempts: trail.attempts.length,
+          attempts: trail.fixes,
         );
         await _manager.note(
           s.id,
@@ -2691,10 +2692,11 @@ class SpecRunner {
 
   static String _trailKey(int specId, String step) => '$specId/$step';
 
-  /// The trail of [step]. `gate_attempts` back at 0 (a new session, "Corrigir
-  /// e verificar", an escalation, the person's "Voltar ao início") restarts
-  /// it, except after the ladder's own `refazer` ([_GateTrail.carry]).
-  _GateTrail _trailOf(int specId, String step, int stored) {
+  /// The trail of [step]. `gate_attempts` (the `corrigir` resends) back at 0
+  /// (a new session, "Corrigir e verificar", an escalation, the person's
+  /// "Voltar ao início") restarts it, except after the ladder's own
+  /// `refazer` ([_GateTrail.carry]).
+  Future<_GateTrail> _trailOf(int specId, String step, int stored) async {
     final key = _trailKey(specId, step);
     var trail = _trails[key];
     if (trail != null && stored == 0 && trail.attempts.isNotEmpty) {
@@ -2719,15 +2721,20 @@ class SpecRunner {
     }
     if (trail == null) {
       trail = _GateTrail();
-      // App restarted in the middle: the resends already made count.
-      for (var i = 0; i < stored; i++) {
-        trail.attempts.add(
-          const GateAttempt(
-            reaction: GateReaction.fix,
-            key: GateKeys.fallback,
-            fingerprint: '',
-          ),
-        );
+      if (stored > 0) {
+        // App restarted in the middle: the attempts already made count.
+        try {
+          trail.attempts.addAll(
+            restoredGateAttempts(
+              await _ref.read(stepRunsRepoProvider).bySpec(specId),
+              step,
+              stored,
+            ),
+          );
+        } catch (e) {
+          debugPrint('spec $specId: tentativas de $step não lidas — $e');
+          trail.attempts.addAll(restoredGateAttempts(const [], step, stored));
+        }
       }
       _trails[key] = trail;
     }
@@ -2982,7 +2989,7 @@ class SpecRunner {
           specId,
           steps,
           report: report.encode(),
-          attempts: trail.attempts.length,
+          attempts: trail.fixes,
         );
         await _ref.read(specsRepoProvider).countGateResend(specId);
         await _manager.note(
@@ -4144,10 +4151,42 @@ final pendingEscalationProvider = FutureProvider.autoDispose
           ref.read(specRunnerProvider).pendingEscalation(target.$1, target.$2),
     );
 
+/// The automatic attempts of [step] to rebuild after a restart (SPEC-119
+/// R11): those its `step_runs` rows record in the last execution, since the
+/// last `escalar` (the new model starts the ladder again), plus the
+/// `corrigir` resends counted in [stored] (`gate_attempts`) without a row
+/// (a record from before SPEC-119). `rerodar` stays `rerodar`.
+@visibleForTesting
+List<GateAttempt> restoredGateAttempts(
+  Iterable<StepRun> runs,
+  String step,
+  int stored,
+) {
+  final last = lastStepExecution(runs, step);
+  final up = last.lastIndexWhere(
+    (r) => r.reaction == GateReaction.escalate.key,
+  );
+  final attempts = gateAttemptsOf(last.skip(up + 1));
+  final fixes = attempts.where((a) => a.reaction == GateReaction.fix).length;
+  return [
+    ...attempts,
+    for (var i = fixes; i < stored; i++)
+      const GateAttempt(
+        reaction: GateReaction.fix,
+        key: GateKeys.fallback,
+        fingerprint: '',
+      ),
+  ];
+}
+
 /// Automatic attempts of one step's gate and the tokens they spent
 /// (SPEC-119 R7: the first run of the step does not count).
 class _GateTrail {
   final List<GateAttempt> attempts = [];
+
+  /// The `corrigir` resends ([SpecStep.gateAttempts]): `rerodar` does not
+  /// call the agent, `refazer` and `escalar` open a session of their own.
+  int get fixes => attempts.where((a) => a.reaction == GateReaction.fix).length;
 
   /// Steps a `corrigir` was sent for, until the gate runs again: the end
   /// of that turn verifies them even without the step marker.
