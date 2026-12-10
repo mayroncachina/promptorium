@@ -426,7 +426,7 @@ class GateDecision {
 ///
 /// - The deciding check is the first failure of the report.
 /// - Each past attempt on the same key consumes its rung, in order.
-/// - Same fingerprint as the last attempt on a `corrigir` rung of a ladder
+/// - Same fingerprint as the last `corrigir` attempt, on a `corrigir` rung of a ladder
 ///   written in `config.yml`: the rest of it is skipped (R5).
 /// - [manual]: `refazer`, `seguir` and `escalar` are skipped and the ladder
 ///   ends in `parar` (R6a). [canEscalate] false (no next model) also skips
@@ -472,10 +472,16 @@ GateDecision nextReaction({
 
   // R5 only on ladders written in `config.yml`: the default stays exactly
   // as today (R4), resending `tentativas` times whatever the failure.
+  // Compared with the last `corrigir` only: a `rerodar` that fails the
+  // same way must not skip the `corrigir` that follows it.
+  GateAttempt? lastFix;
+  for (final a in mine) {
+    if (a.reaction == GateReaction.fix) lastFix = a;
+  }
   final same =
       policy.isWritten(key) &&
-      mine.isNotEmpty &&
-      mine.last.fingerprint == fingerprint;
+      lastFix != null &&
+      lastFix.fingerprint == fingerprint;
   final skipped = <GateReaction>[];
   while (pos < ladder.length) {
     final rung = ladder[pos];

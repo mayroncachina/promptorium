@@ -222,6 +222,40 @@ void main() {
       expect(d.skipped, [GateReaction.fix]);
     });
 
+    test('rerodar com a mesma falha não pula o corrigir (R5)', () {
+      final report = fail('testes', 'expected 1, got 2');
+      final d = nextReaction(
+        policy: auto,
+        report: report,
+        attempts: 1,
+        history: [done(GateReaction.rerun, 'testes', report)],
+      );
+      expect(d.label, 'corrigir 1 de 2');
+      expect(d.sameFailure, isFalse);
+      expect(d.skipped, isEmpty);
+    });
+
+    test('sem modelo para subir, escalar é pulado', () {
+      final h = <GateAttempt>[];
+      for (final (i, r) in const [
+        GateReaction.rerun,
+        GateReaction.fix,
+        GateReaction.fix,
+        GateReaction.redo,
+      ].indexed) {
+        h.add(done(r, 'testes', fail('testes', 'falha $i')));
+      }
+      final d = nextReaction(
+        policy: auto,
+        report: fail('testes', 'outra'),
+        attempts: 1,
+        history: h,
+        canEscalate: false,
+      );
+      expect(d.reaction, GateReaction.stop);
+      expect(d.skipped, [GateReaction.escalate]);
+    });
+
     test('horários e caminhos temporários não mudam a impressão', () {
       final a = failureFingerprint(
         const GateCheck(

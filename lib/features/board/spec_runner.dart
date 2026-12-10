@@ -2614,6 +2614,7 @@ class SpecRunner {
           config,
           report,
           trail,
+          steps.first,
           react: escalate,
         );
         if (next.decision.reaction != GateReaction.rerun) {
@@ -2712,7 +2713,8 @@ class SpecRunner {
     Spec spec,
     ProjectConfig config,
     GateReport report,
-    _GateTrail trail, {
+    _GateTrail trail,
+    String step, {
     required bool react,
   }) async {
     final session = await _ref.read(sessionsRepoProvider).getById(s.id) ?? s;
@@ -2746,6 +2748,7 @@ class SpecRunner {
       attempts: config.gate.attempts,
       history: history,
       manual: manual,
+      canEscalate: manual || await _canEscalate(session, step, rows),
     );
     if (!decision.reaction.callsAgent) return _GateStep(decision);
     // R8: the 5 h window of the provider about to run. With the desvio by
@@ -2776,6 +2779,30 @@ class SpecRunner {
       ),
       why: why,
     );
+  }
+
+  /// Whether the ladder's `escalar` has a model to go to ([_afterFailure]
+  /// would escalate or wait for "Escalar para Opus"): without one the rung
+  /// is skipped, not taken as a silent stop.
+  Future<bool> _canEscalate(
+    Session session,
+    String step,
+    List<SpecStep> rows,
+  ) async {
+    final orchestrator = _ref.read(orchestratorPrefsProvider);
+    if (orchestrator.maxEscalations == 0) return false;
+    final plan = stepRunPlan(step, rows, orchestrator);
+    if (plan == null) return false;
+    final escalations =
+        rows.where((r) => r.step == step).firstOrNull?.escalations ?? 0;
+    return nextRung(
+          _ruleOf(session, plan.rule),
+          escalations,
+          orchestrator,
+          plan: plan.rule,
+          reserve: await _opinionReserve(plan),
+        ) !=
+        null;
   }
 
   /// Records an automatic attempt of [steps] (R11, R12): in the trail and
