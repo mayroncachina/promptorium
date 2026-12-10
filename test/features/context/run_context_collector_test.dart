@@ -243,6 +243,33 @@ void main() {
     },
   );
 
+  test('achado 10: a chave mascarada não muda com a posição do item', () {
+    final secret = RunContextItem(
+      group: RunContextGroup.mcp,
+      key: 'srv-ghp_${'a' * 36}',
+      label: 'srv',
+    );
+    RunContext with_(List<String> extra) => redactRunContext(
+      RunContext(
+        at: DateTime(2026),
+        items: [
+          for (final n in extra)
+            RunContextItem(group: RunContextGroup.mcp, key: n, label: n),
+          secret,
+        ],
+      ),
+      root: root,
+    );
+    String masked(RunContext c) => c
+        .of(RunContextGroup.mcp)
+        .firstWhere((i) => i.key.startsWith(runContextMask))
+        .key;
+    final a = masked(with_(['b']));
+    final b = masked(with_(['a', 'b']));
+    expect(a, b);
+    expect(a, isNot(contains('ghp_')));
+  });
+
   test('hash ignora o horário; JSON faz ida e volta', () async {
     final a = await collectRunContext(input());
     final b = await collectRunContext(

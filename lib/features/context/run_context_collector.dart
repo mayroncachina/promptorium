@@ -621,7 +621,10 @@ RunContext redactRunContext(
     out.add(
       RunContextItem(
         group: i.group,
-        key: flagged.contains(key) ? '$runContextMask$k' : i.key,
+        // Stable across runs (not the position): a short hash of the key.
+        key: flagged.contains(key)
+            ? '$runContextMask${sha256Hex(utf8.encode(i.key)).substring(0, 8)}'
+            : i.key,
         label: mask(i.label, label)!,
         path: mask(i.path, p),
         size: i.size,
