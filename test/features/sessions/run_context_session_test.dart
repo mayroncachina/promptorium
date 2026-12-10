@@ -184,6 +184,59 @@ void main() {
   );
 
   test(
+    'achado 9 (SPEC-121 R6): os servidores MCP conhecidos entram no '
+    'registro, e os desligados na execução aparecem como desligados',
+    () async {
+      final cli = FakeCli();
+      final c = sessionContainer(
+        sessionOverrides(
+          db: memoryDatabase(),
+          cli: cli,
+          notifier: FakeNotifier(),
+          worktreesBase: '${tmp.path}/wt',
+        ),
+      );
+      addTearDown(c.dispose);
+      final settings = c.read(appSettingsProvider.notifier);
+      await settings.load();
+      await settings.set(
+        AppSettingKeys.knownExtensions,
+        jsonEncode({
+          'plugins': <Object>[],
+          'servers': [
+            {'name': 'github', 'source': 'user'},
+            {'name': 'linear', 'source': 'project'},
+          ],
+        }),
+      );
+      await settings.set(
+        AppSettingKeys.disabledMcpServers,
+        jsonEncode(['github']),
+      );
+      final ws = await c
+          .read(workspacesRepoProvider)
+          .add(path: repo, name: 'r');
+      final id = await c
+          .read(sessionManagerProvider.notifier)
+          .create(
+            NewSessionRequest(
+              workspace: ws,
+              title: 'MCP',
+              prompt: 'Oi',
+              model: 'sonnet',
+            ),
+          );
+      await settle();
+      final saved = await recordsOf(c.read(runContextsRepoProvider), id, 1);
+      final ctx = saved.single.context;
+      final github = ctx.item(RunContextGroup.mcp, 'github')!;
+      expect(github.summary, 'desligado nesta execução');
+      expect(ctx.item(RunContextGroup.mcp, 'linear'), isNotNull);
+      expect(ctx.item(RunContextGroup.mcp, 'linear')!.summary, isNull);
+    },
+  );
+
+  test(
     'achado 6 (SPEC-121 R8): a retomada guarda o que o app mandou nela, '
     'e leva os acréscimos do processo anterior, mesmo depois de reiniciar',
     () async {

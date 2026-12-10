@@ -67,6 +67,7 @@ import '../context/compaction_controller.dart';
 import '../context/context_tracker.dart';
 import '../context/run_context.dart';
 import '../context/run_context_collector.dart';
+import '../mcp/codex_mcp_state.dart' show codexMcpListProvider;
 import 'run_context_capture.dart';
 import 'timeline.dart';
 import 'timeline_provider.dart';
@@ -3261,6 +3262,7 @@ class SessionManager extends Notifier<SessionManagerState> {
         stepBodies: bodies,
         aiMemory: RunAiMemory(hooksActive: aiMemory),
         includeSkills: isClaudeCode(provider),
+        mcpServers: _runMcpServers(provider, cwd),
         mcpRules: mcp,
         additions: [
           ...?extras?.additions,
@@ -3269,6 +3271,42 @@ class SessionManager extends Notifier<SessionManagerState> {
         ],
       );
     }
+  }
+
+  /// The MCP servers a run of [provider] in [cwd] is configured with, as
+  /// the app knows them before it starts (R6): the Claude Code's seen in
+  /// a `system/init` (Configurações), those the app turns off for its runs
+  /// marked `disabled`; the Codex's `codex mcp list`, when the MCP screen
+  /// already read it (no process is started for the record).
+  List<RunMcpServer> _runMcpServers(String provider, String cwd) {
+    if (isClaudeCode(provider)) {
+      final known = decodeKnownExtensions(
+        ref.read(appSettingsProvider)[AppSettingKeys.knownExtensions],
+      );
+      final off = ref.read(runExtensionsProvider).mcpServers;
+      return [
+        for (final s in known.servers)
+          RunMcpServer(name: s.name, disabled: off.contains(s.name)),
+        for (final name in off)
+          if (!known.servers.any((s) => s.name == name))
+            RunMcpServer(name: name, disabled: true),
+      ];
+    }
+    if (provider != 'codex') return const [];
+    for (final key in [codexMcpListProvider(cwd), codexMcpListProvider(null)]) {
+      if (!ref.exists(key)) continue;
+      if (ref.read(key).value case final list?) {
+        return [
+          for (final s in list)
+            RunMcpServer(
+              name: s.name,
+              transport: s.transport.name,
+              disabled: !s.enabled,
+            ),
+        ];
+      }
+    }
+    return const [];
   }
 
   /// The input a new run of [step] of [specId] would collect now (R12,
