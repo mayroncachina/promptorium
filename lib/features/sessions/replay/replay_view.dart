@@ -1,3 +1,5 @@
+import '../../context/widgets/run_context_views.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -479,8 +481,12 @@ class _ReplayViewState extends ConsumerState<ReplayView> {
                       Expanded(child: center),
                       const VerticalDivider(width: 1),
                       SizedBox(
-                        width: narrow ? 240 : 280,
+                        // SPEC-121 R10: the record needs room for its rows.
+                        width: _sideTab == 2
+                            ? (narrow ? 320 : 440)
+                            : (narrow ? 240 : 280),
                         child: ReplaySidePanel(
+                          runContext: SessionRunContextCard(sessionId: _id),
                           state: state,
                           steps: steps,
                           current: cur,

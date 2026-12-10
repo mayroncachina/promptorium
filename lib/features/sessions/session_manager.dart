@@ -3147,6 +3147,32 @@ class SessionManager extends Notifier<SessionManagerState> {
     required bool aiMemory,
   }) async {
     try {
+      return await collectRunContext(
+        await _runContextInput(
+          session,
+          permissionMode:
+              options.permissionMode?.cliValue ?? session.permissionMode,
+          cwd: cwd,
+          root: root,
+          aiMemory: aiMemory,
+        ),
+      );
+    } catch (e) {
+      debugPrint('sessão ${session.id}: registro do contexto falhou — $e');
+      return null;
+    }
+  }
+
+  /// The [RunContextInput] of [session] in [cwd]: what the collector reads
+  /// at a start, and what "antes de rodar" compares (R12, R14).
+  Future<RunContextInput> _runContextInput(
+    Session session, {
+    required String? permissionMode,
+    required String cwd,
+    required String root,
+    required bool aiMemory,
+  }) async {
+    {
       final provider = session.provider;
       String? specPath;
       var bodies = const <String>[];
@@ -3168,37 +3194,57 @@ class SessionManager extends Notifier<SessionManagerState> {
       }
       final extras = _runExtras[session.id];
       final mcp = await _mcpRules();
-      return await collectRunContext(
-        RunContextInput(
-          root: cwd,
-          home: Platform.environment['HOME'],
-          provider: provider,
-          model: session.model,
-          // Only when already read (the probe is not started for this).
-          cliVersion: ref.exists(providerAvailabilityProvider(provider))
-              ? ref.read(providerAvailabilityProvider(provider)).value?.version
-              : null,
-          effort: session.effort,
-          permissionMode:
-              options.permissionMode?.cliValue ?? session.permissionMode,
-          compactLimit: compactLimitOf(
-            ref.read(runPrefsProvider).autocompactOf(provider),
-          ),
-          agent: session.agentName,
-          stepKind: extras?.stepKind,
-          quotaDivert: extras?.quotaDivert,
-          specPath: specPath,
-          stepBodies: bodies,
-          aiMemory: RunAiMemory(hooksActive: aiMemory),
-          includeSkills: isClaudeCode(provider),
-          mcpRules: mcp,
-          additions: extras?.additions ?? const [],
+      return RunContextInput(
+        root: cwd,
+        home: Platform.environment['HOME'],
+        provider: provider,
+        model: session.model,
+        // Only when already read (the probe is not started for this).
+        cliVersion: ref.exists(providerAvailabilityProvider(provider))
+            ? ref.read(providerAvailabilityProvider(provider)).value?.version
+            : null,
+        effort: session.effort,
+        permissionMode: permissionMode,
+        compactLimit: compactLimitOf(
+          ref.read(runPrefsProvider).autocompactOf(provider),
         ),
+        agent: session.agentName,
+        stepKind: extras?.stepKind,
+        quotaDivert: extras?.quotaDivert,
+        specPath: specPath,
+        stepBodies: bodies,
+        aiMemory: RunAiMemory(hooksActive: aiMemory),
+        includeSkills: isClaudeCode(provider),
+        mcpRules: mcp,
+        additions: extras?.additions ?? const [],
       );
-    } catch (e) {
-      debugPrint('sessão ${session.id}: registro do contexto falhou — $e');
-      return null;
     }
+  }
+
+  /// The input a new run of [step] of [specId] would collect now (R12,
+  /// R14): the session of its last record, in its folder, with its model.
+  /// Null when the step has no record or its session is gone.
+  Future<RunContextInput?> runContextInputFor(int specId, String step) async {
+    final records = await ref
+        .read(runContextsRepoProvider)
+        .byStep(specId, step);
+    if (records.isEmpty) return null;
+    final last = records[records.keys.reduce((a, b) => a > b ? a : b)]!;
+    final sid = last.sessionId;
+    if (sid == null) return null;
+    final session = await _repo.getById(sid);
+    if (session == null) return null;
+    final cwd = session.worktreePath;
+    final memory = last.context
+        .of(RunContextGroup.memory)
+        .any((i) => i.summary?.startsWith('hooks ativos') ?? false);
+    return _runContextInput(
+      session,
+      permissionMode: session.permissionMode,
+      cwd: cwd,
+      root: cwd,
+      aiMemory: memory,
+    );
   }
 
   /// What the process already proved at its start: the Codex's
