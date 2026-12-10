@@ -5,10 +5,12 @@ import 'package:promptorium/data/db/app_database.dart';
 import 'package:promptorium/data/repos/approach_critiques_repo.dart';
 import 'package:promptorium/data/repos/instruction_interviews_repo.dart';
 import 'package:promptorium/data/repos/review_comments_repo.dart';
+import 'package:promptorium/data/repos/run_contexts_repo.dart';
 import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart';
 import 'package:promptorium/features/board/orchestrator/step_plan.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/bugs/bug_store.dart';
+import 'package:promptorium/features/context/run_context.dart';
 
 import '../generated_migrations/schema.dart';
 
@@ -799,6 +801,48 @@ void main() {
       StepRunResult.failed,
       StepRunResult.retried,
     ]);
+    await db.close();
+  });
+
+  test('v42 → v43 (SPEC-121 D4, D6): run_contexts is created, step_runs '
+      'gains context_id; a record goes away with its session', () async {
+    final schema = await verifier.schemaAt(42);
+    schema.rawDatabase
+      ..execute("INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')")
+      ..execute(
+        "INSERT INTO specs (id, workspace_id, code, title, path) "
+        "VALUES (1, 1, 'SPEC-001', 'x', 'specs/x.md')",
+      )
+      ..execute(
+        "INSERT INTO step_runs (spec_id, step, model, result, created_at) "
+        "VALUES (1, 'R1', 'opus', 'failed', 0)",
+      )
+      ..execute(
+        "INSERT INTO sessions (id, workspace_id, worktree_path, branch, model) "
+        "VALUES ('s1', 1, '/r', 'main', 'opus')",
+      );
+    final db = AppDatabase(schema.newConnection());
+    final run = await db.select(db.stepRuns).getSingle();
+    expect(run.contextId, isNull);
+    final repo = RunContextsRepo(db);
+    final ctx = RunContext(
+      at: DateTime.utc(2026, 12, 10),
+      items: const [
+        RunContextItem(
+          group: RunContextGroup.execution,
+          key: RunExecKeys.model,
+          label: 'modelo',
+          summary: 'opus',
+        ),
+      ],
+    );
+    final id = await repo.save(ctx, sessionId: 's1', eventSeq: 3);
+    await repo.linkStepRun(run.id, id);
+    expect((await repo.byStepRun(run.id))!.context.hash, ctx.hash);
+    expect((await repo.bySession('s1')).single.eventSeq, 3);
+    await db.customStatement("DELETE FROM sessions WHERE id = 's1'");
+    expect(await repo.byId(id), isNull);
+    expect((await db.select(db.stepRuns).getSingle()).contextId, isNull);
     await db.close();
   });
 }
