@@ -81,6 +81,45 @@ void main() {
       expect(p.warnings.keys, {'testes', 'lint'});
     });
 
+    test('degrau inválido depois do fim é cortado, não derruba a escada', () {
+      final p = parse('''
+  quando-falhar:
+    testes: [rerodar 1, corrigir 2, parar, seguir]
+''');
+      expect(p.errors, isEmpty);
+      expect(p.ladders['testes'], const [
+        GateRung(GateReaction.rerun),
+        GateRung(GateReaction.fix, 2),
+        GateRung(GateReaction.stop),
+      ]);
+      expect(p.warnings['testes'], contains('nunca rodam'));
+    });
+
+    test('linhas inválidas sobrevivem à gravação, com o erro', () {
+      const yaml =
+          'verificacao:\n'
+          '  timeout: 300\n'
+          '  quando-falhar:\n'
+          '    testes: [rerodar 1, parar]\n'
+          '    lint: [corrigir 9, seguir]\n'
+          '    nada: parar\n';
+      final c = ProjectConfig.parse(yaml);
+      expect(c.gate.onFailure.errors.keys, {'lint', 'nada'});
+      final saved = c.toYaml();
+      expect(saved, contains('    lint: [corrigir 9, seguir]'));
+      expect(saved, contains('    nada: parar'));
+      final back = ProjectConfig.parse(saved);
+      expect(back, c);
+      expect(back.gate.onFailure.errors['lint'], contains('1 a 5'));
+      // Fixing the line in the Configuration drops the raw text.
+      final fixed = back.gate.onFailure.withLadder(
+        ['lint'],
+        const [GateRung(GateReaction.fix), GateRung(GateReaction.proceed)],
+      );
+      expect(fixed.errors.keys, {'nada'});
+      expect(fixed.raw.keys, {'nada'});
+    });
+
     test('padrão igual a hoje sem quando-falhar (R4)', () {
       final gate = ProjectConfig.parse('verificacao:\n  tentativas: 3\n').gate;
       expect(gate.ladderFor('testes'), const [

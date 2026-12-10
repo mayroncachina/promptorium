@@ -132,6 +132,7 @@ class GatePolicy {
     this.ladders = const {},
     this.errors = const {},
     this.warnings = const {},
+    this.raw = const {},
   });
 
   /// Valid ladders written in `config.yml`, by key.
@@ -142,6 +143,28 @@ class GatePolicy {
 
   /// Keys that were fixed while reading (ladder without end, R3).
   final Map<String, String> warnings;
+
+  /// The text of each key in [errors], as written: saving the Configuration
+  /// writes it back instead of dropping the line (R17).
+  final Map<String, String> raw;
+
+  /// This policy with [ladder] for [keys] (the Configuration's editor):
+  /// their errors, warnings and raw text go away.
+  GatePolicy withLadder(List<String> keys, List<GateRung> ladder) {
+    Map<String, T> without<T>(Map<String, T> m) => Map.unmodifiable({
+      for (final MapEntry(:key, :value) in m.entries)
+        if (!keys.contains(key)) key: value,
+    });
+    return GatePolicy(
+      ladders: Map.unmodifiable({
+        ...ladders,
+        for (final k in keys) k: List<GateRung>.unmodifiable(ladder),
+      }),
+      errors: without(errors),
+      warnings: without(warnings),
+      raw: without(raw),
+    );
+  }
 
   bool get isEmpty => ladders.isEmpty;
 
@@ -208,10 +231,12 @@ class GatePolicy {
     final ladders = <String, List<GateRung>>{};
     final errors = <String, String>{};
     final warnings = <String, String>{};
+    final raw = <String, String>{};
     for (final MapEntry(:key, :value) in node.entries) {
       final k = '$key'.trim();
       if (!GateKeys.all.contains(k)) {
         errors[k] = 'verificação desconhecida';
+        raw[k] = _rawText(value);
         continue;
       }
       final items = value is List ? value : [value];
@@ -242,39 +267,64 @@ class GatePolicy {
         rungs.add(GateRung(reaction, times));
       }
       if (error == null && rungs.isEmpty) error = 'escada vazia';
+      String? warning;
+      if (error == null) {
+        // R3: everything after the first end is unreachable (cut before the
+        // check, so a rung that never runs does not void the ladder); a
+        // ladder without end gets `parar`.
+        final end = rungs.indexWhere((r) => r.reaction.terminal);
+        if (end == -1) {
+          rungs.add(const GateRung(GateReaction.stop));
+          warning = 'escada sem fim: ganhou `parar`';
+        } else if (end < rungs.length - 1) {
+          rungs.removeRange(end + 1, rungs.length);
+          warning =
+              'degraus depois de `${rungs.last.reaction.key}` '
+              'nunca rodam';
+        }
+      }
       error ??= validate(k, rungs);
       if (error != null) {
         errors[k] = error;
+        raw[k] = _rawText(value);
         continue;
       }
-      // R3: everything after the first end is unreachable; a ladder without
-      // end gets `parar`.
-      final end = rungs.indexWhere((r) => r.reaction.terminal);
-      if (end == -1) {
-        rungs.add(const GateRung(GateReaction.stop));
-        warnings[k] = 'escada sem fim: ganhou `parar`';
-      } else if (end < rungs.length - 1) {
-        rungs.removeRange(end + 1, rungs.length);
-        warnings[k] =
-            'degraus depois de `${rungs.last.reaction.key}` '
-            'nunca rodam';
-      }
+      if (warning != null) warnings[k] = warning;
       ladders[k] = List.unmodifiable(rungs);
     }
     return GatePolicy(
       ladders: Map.unmodifiable(ladders),
       errors: Map.unmodifiable(errors),
       warnings: Map.unmodifiable(warnings),
+      raw: Map.unmodifiable(raw),
     );
   }
 
+  /// [value] of a key back as YAML text (a flow list or a scalar).
+  static String _rawText(Object? value) {
+    String item(Object? v) {
+      final t = '${v ?? ''}';
+      return RegExp(r'''[:#,\[\]{}"'&*!|>%@`]''').hasMatch(t) || t.isEmpty
+          ? jsonEncode(t)
+          : t;
+    }
+
+    return value is List ? '[${value.map(item).join(', ')}]' : item(value);
+  }
+
+  static String _rawKey(String k) =>
+      RegExp(r'^[\w-]+$').hasMatch(k) ? k : jsonEncode(k);
+
   /// `quando-falhar:` lines (indented 2 spaces under `verificacao:`), in
-  /// the order of [GateKeys.all]. Empty when nothing is written.
+  /// the order of [GateKeys.all], then the invalid keys as written ([raw]).
+  /// Empty when nothing is written.
   List<String> toYamlLines() => [
-    if (ladders.isNotEmpty) '  quando-falhar:',
+    if (ladders.isNotEmpty || raw.isNotEmpty) '  quando-falhar:',
     for (final k in GateKeys.all)
       if (ladders[k] case final l?)
         '    $k: [${l.map((r) => r.text).join(', ')}]',
+    for (final MapEntry(:key, :value) in raw.entries)
+      '    ${_rawKey(key)}: $value',
   ];
 
   // ---- Presets (R14, R16, D10) ----
@@ -350,6 +400,7 @@ class GatePolicy {
   bool operator ==(Object other) =>
       other is GatePolicy &&
       mapEquals(other.errors, errors) &&
+      mapEquals(other.raw, raw) &&
       other.ladders.length == ladders.length &&
       ladders.entries.every((e) => listEquals(other.ladders[e.key], e.value));
 
