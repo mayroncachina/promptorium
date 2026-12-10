@@ -135,7 +135,10 @@ typedef RunContextGit = Future<String?> Function(String dir, List<String> args);
 
 Future<String?> _git(String dir, List<String> args) async {
   try {
+    // `--no-optional-locks`: the record's `git status` never takes the
+    // index lock a commit of the same worktree may need at that moment.
     final r = await Process.run('git', [
+      '--no-optional-locks',
       '-C',
       dir,
       ...args,
