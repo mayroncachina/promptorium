@@ -2261,6 +2261,16 @@ class SpecRunner {
         for (final MapEntry(:key, :value) in _trails.entries)
           if (key.startsWith('$specId/')) ...value.awaiting,
     }.intersection(mine.toSet());
+    // The `corrigir` turn ended, well or not: its steps stop waiting for
+    // it. After an error the step waits for the person, and a later turn
+    // without the marker must not resume the ladder on its own.
+    for (final MapEntry(:key, :value) in _trails.entries) {
+      if (!key.startsWith('$specId/') || value.awaiting.isEmpty) continue;
+      value.awaiting = [
+        for (final st in value.awaiting)
+          if (!mine.contains(st)) st,
+      ];
+    }
     final unmarked = retried.difference(marked);
     if (unmarked.isNotEmpty) {
       await _manager.note(
@@ -2758,20 +2768,32 @@ class SpecRunner {
             ? GateAttempt(reaction: a.reaction, key: key, fingerprint: '')
             : a,
     ];
+    final canEscalate = manual || await _canEscalate(session, step, rows);
     final decision = nextReaction(
       policy: config.gate.onFailure,
       report: report,
       attempts: config.gate.attempts,
       history: history,
       manual: manual,
-      canEscalate: manual || await _canEscalate(session, step, rows),
+      canEscalate: canEscalate,
     );
-    if (!decision.reaction.callsAgent) return _GateStep(decision);
+    if (!decision.reaction.callsAgent) {
+      // `escalar` skipped for lack of a rung (not by Manual): the stop
+      // says why, as before the ladder ("Opus é o topo da escada", R4).
+      return _GateStep(
+        decision,
+        topOfLadder:
+            !canEscalate && decision.skipped.contains(GateReaction.escalate),
+      );
+    }
     // R8: the 5 h window of the provider about to run. With the desvio by
-    // quota on (SPEC-109 R5), the turn that hits the limit goes to the
-    // other provider, as today.
+    // quota on (SPEC-109 R5) and a reserve that can take the turn, the turn
+    // that hits the limit goes to the other provider, as today; without
+    // one the step stops at `cota-maxima`.
     int? quota;
-    if (!(auto && _ref.read(quotaDiverterProvider).onQuota)) {
+    if (!(auto &&
+        _ref.read(quotaDiverterProvider).onQuota &&
+        await _quotaReserveReady(step, rows))) {
       final w = _ref.read(quotaSnapshotProvider(session.provider))?.window(300);
       final used = w?.usedPercent;
       if (used != null && !planWindowExpired(w!.resetsAt, DateTime.now())) {
@@ -2795,6 +2817,24 @@ class SpecRunner {
       ),
       why: why,
     );
+  }
+
+  /// The desvio por cota (SPEC-109 R5) has where to send [step]'s turn: the
+  /// reserve of its kind, with quota and available (as [_opinionReserve]).
+  Future<bool> _quotaReserveReady(String step, List<SpecStep> rows) async {
+    final orchestrator = _ref.read(orchestratorPrefsProvider);
+    final plan = stepRunPlan(step, rows, orchestrator);
+    if (plan == null) return false;
+    final reserve = orchestrator.fallback(plan.kind, from: plan.rule.provider);
+    if (reserve == null) return false;
+    final diverter = _ref.read(quotaDiverterProvider);
+    final out = quotaOut(
+      reserve.provider,
+      _ref.read(quotaSnapshotProvider(reserve.provider)),
+      DateTime.now(),
+      hit: diverter.hitOf(reserve.provider),
+    );
+    return out == null && await diverter.blocked(reserve.provider) == null;
   }
 
   /// Whether the ladder's `escalar` has a model to go to ([_afterFailure]
@@ -2991,13 +3031,24 @@ class SpecRunner {
         for (final st in steps) {
           await repo.set(specId, st, StepStatus.needsInput, sessionId: s.id);
         }
-        if (trail.attempts.isNotEmpty || next.why != null) {
-          // R13: what was tried.
-          final summary = gateTrailSummary(
-            trail.attempts,
-            report,
-            sameFailure: d.sameFailure,
-          );
+        // R13: what was tried.
+        final summary = trail.attempts.isEmpty
+            ? ''
+            : gateTrailSummary(
+                trail.attempts,
+                report,
+                sameFailure: d.sameFailure,
+              );
+        if (next.topOfLadder && next.why == null) {
+          // [_afterFailure] says why the step waits (the top of the
+          // ladder, no escalation left), as before SPEC-119 (R4).
+          if (summary.isNotEmpty) {
+            await _manager.note(s.id, 'Tentativas de $ids: $summary.');
+          }
+          await _afterFailure(s, steps, escalate: true);
+          return;
+        }
+        if (summary.isNotEmpty || next.why != null) {
           await _manager.note(
             s.id,
             '$ids aguarda você'
@@ -4138,8 +4189,12 @@ class _GateTrail {
 
 /// A decision of the ladder and, for a stop by the cap or the quota, why.
 class _GateStep {
-  const _GateStep(this.decision, {this.why});
+  const _GateStep(this.decision, {this.why, this.topOfLadder = false});
 
   final GateDecision decision;
   final String? why;
+
+  /// The ladder's `escalar` was skipped because no rung is left (the top,
+  /// no escalation left): the stop explains it ([SpecRunner._afterFailure]).
+  final bool topOfLadder;
 }
