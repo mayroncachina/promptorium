@@ -982,34 +982,54 @@ RunContext projectRunContext(RunContext now, RunContext last) {
     RunExecKeys.stepKind,
     RunExecKeys.quotaDivert,
   };
-  final hasMcp = now.of(RunContextGroup.mcp).isNotEmpty;
-  final hasSkills = now.of(RunContextGroup.skills).isNotEmpty;
   final carried = [
     for (final i in last.items)
       if (i.group == RunContextGroup.additions ||
           (i.group == RunContextGroup.execution && runOnly.contains(i.key)) ||
-          (!hasMcp && i.group == RunContextGroup.mcp) ||
-          (!hasSkills && i.group == RunContextGroup.skills))
+          (now.item(i.group, i.key) == null && onlyKnownByRunning(i)))
         i,
   ];
-  // The proof is not a change (T3 ignores it); align it anyway.
-  final loaded = {
-    for (final i in last.items)
-      if (i.loaded) '${i.group.key}/${i.key}',
-  };
+  // The proof is not a change (T3 ignores it); align it anyway, and keep
+  // what only the agent reports about an item both sides have (the state
+  // of an MCP server, a Codex skill turned off).
+  RunContextItem aligned(RunContextItem i) {
+    final before = last.item(i.group, i.key);
+    if (before == null) return i;
+    final runtime = {
+      for (final k in const [RunContextAttrs.state, RunContextAttrs.enabled])
+        if (i.group != RunContextGroup.instructions && before.attrs[k] != null)
+          k: before.attrs[k]!,
+    };
+    return i.copyWith(
+      evidence: before.loaded ? RunContextEvidence.loaded : i.evidence,
+      attrs: runtime.isEmpty ? null : {...i.attrs, ...runtime},
+    );
+  }
+
   final now2 = RunContext(
     at: now.at,
     items: [
       for (final i in now.items)
         if (i.group != RunContextGroup.additions &&
             !(i.group == RunContextGroup.execution && runOnly.contains(i.key)))
-          loaded.contains('${i.group.key}/${i.key}')
-              ? i.copyWith(evidence: RunContextEvidence.loaded)
-              : i,
+          aligned(i),
     ],
   );
   return now2.merge(carried);
 }
+
+/// An item the collector cannot see before the agent runs: what only the
+/// agent's proof brought (D2) — a plugin or Codex skill, an MCP server the
+/// configuration does not list (it has no transport). Item by item, so a
+/// folder skill or a configured server that went away still shows.
+bool onlyKnownByRunning(RunContextItem i) => switch (i.group) {
+  RunContextGroup.skills => switch (i.attrs[RunContextAttrs.origin]) {
+    'plugin' || 'codex' => true,
+    _ => false,
+  },
+  RunContextGroup.mcp => i.loaded && i.attrs[RunContextAttrs.transport] == null,
+  _ => false,
+};
 
 /// What changed since the last attempt of a step, for the redo dialog.
 final runContextSinceLastProvider = FutureProvider.autoDispose

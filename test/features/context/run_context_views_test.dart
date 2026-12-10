@@ -597,6 +597,59 @@ void main() {
       expect(line, contains('sonnet → opus'));
     });
 
+    test('achado 4: skill de plugin e servidor do init não "saem" quando '
+        'o grupo agora tem outros itens', () {
+      const folderSkill = RunContextItem(
+        group: RunContextGroup.skills,
+        key: 'flutter-dev',
+        label: 'flutter-dev',
+        sha256: '8c03',
+        attrs: {RunContextAttrs.origin: 'projeto'},
+      );
+      const rules = RunContextItem(
+        group: RunContextGroup.mcp,
+        key: 'regras',
+        label: 'regras por ferramenta',
+        sha256: 'r1',
+      );
+      final last = RunContext(
+        at: _yesterday,
+        items: [
+          folderSkill.copyWith(evidence: RunContextEvidence.loaded),
+          const RunContextItem(
+            group: RunContextGroup.skills,
+            key: 'foo:bar',
+            label: 'foo:bar',
+            evidence: RunContextEvidence.loaded,
+            attrs: {RunContextAttrs.origin: 'plugin'},
+          ),
+          rules,
+          const RunContextItem(
+            group: RunContextGroup.mcp,
+            key: 'github',
+            label: 'github',
+            evidence: RunContextEvidence.loaded,
+            attrs: {RunContextAttrs.state: 'connected'},
+          ),
+        ],
+      );
+      final now = RunContext(at: _today, items: const [folderSkill, rules]);
+      expect(
+        diffRunContexts(last, projectRunContext(now, last)).isEmpty,
+        isTrue,
+      );
+
+      // A folder skill that really went away still shows.
+      final gone = RunContext(at: _today, items: const [rules]);
+      final line = diffRunContexts(
+        last,
+        projectRunContext(gone, last),
+      ).summaryLine();
+      expect(line, contains('flutter-dev'));
+      expect(line, isNot(contains('foo:bar')));
+      expect(line, isNot(contains('github')));
+    });
+
     Future<void> pumpLine(WidgetTester tester, RunContextSinceLast? s) async {
       await tester.binding.setSurfaceSize(const Size(640, 200));
       addTearDown(() => tester.binding.setSurfaceSize(null));

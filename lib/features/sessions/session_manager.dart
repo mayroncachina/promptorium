@@ -3199,6 +3199,8 @@ class SessionManager extends Notifier<SessionManagerState> {
       final mcp = await _mcpRules();
       return RunContextInput(
         root: cwd,
+        // R4: the memory the step prompt read (the workspace root's).
+        memoryRoot: root,
         home: Platform.environment['HOME'],
         provider: provider,
         model: session.model,

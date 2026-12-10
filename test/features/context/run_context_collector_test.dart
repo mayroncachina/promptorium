@@ -110,6 +110,52 @@ void main() {
     expect(steps.summary, '1 etapa');
   });
 
+  test('achado 5: workspace numa subpasta do repo: arquivo sujo não tem '
+      'blob', () async {
+    final app = '$root/app';
+    expect(
+      (await collectRunContext(
+        RunContextInput(
+          root: app,
+          home: home,
+          provider: 'claude',
+          model: 'opus',
+        ),
+      )).item(RunContextGroup.instructions, 'AGENTS.md')!.blob,
+      isNotNull,
+    );
+    write('$app/AGENTS.md', 'regras do app, mudadas\n');
+    final c = await collectRunContext(
+      RunContextInput(root: app, home: home, provider: 'claude', model: 'opus'),
+    );
+    expect(c.item(RunContextGroup.instructions, 'AGENTS.md')!.blob, isNull);
+  });
+
+  test(
+    'achado 7: a memória vem de onde o prompt lê, não da worktree',
+    () async {
+      final wt = '${tmp.path}/wt';
+      await git(root, ['worktree', 'add', '-q', wt]);
+      // The app writes new learnings to the root's memória (not committed).
+      write(
+        '$root/.promptorium/memoria.md',
+        '- usa riverpod\n- sem print\n- novo\n',
+      );
+      final c = await collectRunContext(
+        RunContextInput(
+          root: wt,
+          memoryRoot: root,
+          home: home,
+          provider: 'claude',
+          model: 'opus',
+        ),
+      );
+      final m = c.item(RunContextGroup.memory, '.promptorium/memoria.md')!;
+      expect(m.lines, 3);
+      expect(m.blob, isNull);
+    },
+  );
+
   test('memória, ai-memory só com ids, skills e MCP (R4–R6)', () async {
     final c = await collectRunContext(input());
     final mem = c.item(RunContextGroup.memory, '.promptorium/memoria.md')!;
