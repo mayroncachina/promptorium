@@ -94,13 +94,18 @@ O registro guarda **só hashes e metadados**: nome, tamanho, hash e, quando coub
 
 ## Telas
 
-A desenhar no canvas:
+Canvas validado no Claude Design: https://claude.ai/artifact/U6Xchm78Syyw75K7XrqsJG (cópia em `docs/mockups/spec-121/canvas/`).
 
-1. Replay · card "Contexto desta execução", com os grupos e os selos carregado/previsto.
-2. Painel da etapa · lista "Tentativas" (da SPEC-119), com o selo "contexto mudou" e o Comparar.
-3. Comparar duas tentativas: só as diferenças, por grupo.
-4. Ver diff do `AGENTS.md` entre duas execuções.
-5. Diálogo de re-executar a etapa, com a linha "desde a última tentativa mudou…" (R14).
+1. Replay · card "Contexto desta execução", com os grupos, os selos carregado/previsto e o seletor de execução.
+   ![Contexto desta execução](https://raw.githubusercontent.com/mayroncachina/promptorium/f2b05f674ce351606b89f5b9c5f346ec2970d82e/docs/mockups/spec-121/1-contexto-da-execucao.png)
+2. Lista "Tentativas" (da SPEC-119) com o selo "contexto mudou", o Comparar por linha e as execuções anteriores.
+   ![Tentativas com contexto mudou](https://raw.githubusercontent.com/mayroncachina/promptorium/f2b05f674ce351606b89f5b9c5f346ec2970d82e/docs/mockups/spec-121/2-tentativas-contexto.png)
+3. Comparar duas tentativas: só as diferenças, antes → depois, por grupo.
+   ![Comparar](https://raw.githubusercontent.com/mayroncachina/promptorium/f2b05f674ce351606b89f5b9c5f346ec2970d82e/docs/mockups/spec-121/3-comparar.png)
+4. Ver diff do `AGENTS.md` entre dois blobs, e o caso sem blob.
+   ![Ver diff](https://raw.githubusercontent.com/mayroncachina/promptorium/f2b05f674ce351606b89f5b9c5f346ec2970d82e/docs/mockups/spec-121/4-ver-diff.png)
+5. Refazer etapa com a linha "desde a última tentativa mudou…" (R14).
+   ![Refazer](https://raw.githubusercontent.com/mayroncachina/promptorium/f2b05f674ce351606b89f5b9c5f346ec2970d82e/docs/mockups/spec-121/5-refazer-o-que-mudou.png)
 
 ## Tarefas
 
