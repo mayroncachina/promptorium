@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/providers/agent_event.dart';
 import 'package:promptorium/data/providers.dart';
@@ -177,6 +179,137 @@ void main() {
       saved = await recordsOf(repoCtx, id, 2);
       expect(saved, hasLength(2));
       // The extras of the session are kept for its later starts.
+      expect(saved.last.context.exec(RunExecKeys.stepKind), 'implement');
+    },
+  );
+
+  test(
+    'achado 9 (SPEC-121 R6): os servidores MCP conhecidos entram no '
+    'registro, e os desligados na execução aparecem como desligados',
+    () async {
+      final cli = FakeCli();
+      final c = sessionContainer(
+        sessionOverrides(
+          db: memoryDatabase(),
+          cli: cli,
+          notifier: FakeNotifier(),
+          worktreesBase: '${tmp.path}/wt',
+        ),
+      );
+      addTearDown(c.dispose);
+      final settings = c.read(appSettingsProvider.notifier);
+      await settings.load();
+      await settings.set(
+        AppSettingKeys.knownExtensions,
+        jsonEncode({
+          'plugins': <Object>[],
+          'servers': [
+            {'name': 'github', 'source': 'user'},
+            {'name': 'linear', 'source': 'project'},
+          ],
+        }),
+      );
+      await settings.set(
+        AppSettingKeys.disabledMcpServers,
+        jsonEncode(['github']),
+      );
+      final ws = await c
+          .read(workspacesRepoProvider)
+          .add(path: repo, name: 'r');
+      final id = await c
+          .read(sessionManagerProvider.notifier)
+          .create(
+            NewSessionRequest(
+              workspace: ws,
+              title: 'MCP',
+              prompt: 'Oi',
+              model: 'sonnet',
+            ),
+          );
+      await settle();
+      final saved = await recordsOf(c.read(runContextsRepoProvider), id, 1);
+      final ctx = saved.single.context;
+      final github = ctx.item(RunContextGroup.mcp, 'github')!;
+      expect(github.summary, 'desligado nesta execução');
+      expect(ctx.item(RunContextGroup.mcp, 'linear'), isNotNull);
+      expect(ctx.item(RunContextGroup.mcp, 'linear')!.summary, isNull);
+    },
+  );
+
+  test(
+    'achado 6 (SPEC-121 R8): a retomada guarda o que o app mandou nela, '
+    'e leva os acréscimos do processo anterior, mesmo depois de reiniciar',
+    () async {
+      // A file: the restart opens it again (the container closes its own).
+      final file = File('${tmp.path}/app.sqlite');
+      Future<(ProviderContainer, FakeCli)> app() async {
+        final cli = FakeCli();
+        final c = sessionContainer(
+          sessionOverrides(
+            db: AppDatabase(NativeDatabase(file)),
+            cli: cli,
+            notifier: FakeNotifier(),
+            worktreesBase: '${tmp.path}/wt',
+          ),
+        );
+        await c.read(appSettingsProvider.notifier).load();
+        return (c, cli);
+      }
+
+      var (c, cli) = await app();
+      final ws = await c
+          .read(workspacesRepoProvider)
+          .add(path: repo, name: 'r');
+      var m = c.read(sessionManagerProvider.notifier);
+      final id = await m.create(
+        NewSessionRequest(
+          workspace: ws,
+          title: 'Contexto',
+          prompt: 'Oi',
+          model: 'sonnet',
+          runContext: const RunContextExtras(
+            stepKind: 'implement',
+            additions: [RunAddition('modelo do prompt da etapa', 'prompt')],
+          ),
+        ),
+      );
+      await settle();
+      final repoCtx = c.read(runContextsRepoProvider);
+      await recordsOf(repoCtx, id, 1);
+      for (final l in fixtureLines()) {
+        cli.last.emit(l);
+      }
+      await settle();
+      await m.closeIdle(now: DateTime.now().add(const Duration(hours: 1)));
+      await settle();
+
+      // A message to a closed session resumes it: that start records the
+      // message it was sent, besides what its history already had.
+      await m.send(id, 'Corrija a falha de testes');
+      var saved = await recordsOf(repoCtx, id, 2);
+      var adds = saved.last.context.of(RunContextGroup.additions);
+      expect(adds.map((i) => i.label), [
+        'mensagem ao retomar',
+        'modelo do prompt da etapa',
+      ]);
+      expect(saved.last.context.encode(), isNot(contains('Corrija a falha')));
+      expect(saved.last.context.exec(RunExecKeys.stepKind), 'implement');
+      for (final l in fixtureLines()) {
+        cli.last.emit(l);
+      }
+      await settle();
+      await m.closeIdle(now: DateTime.now().add(const Duration(hours: 2)));
+      await settle();
+
+      // The app restarts: the extras are gone from memory, the record is not.
+      c.dispose();
+      (c, cli) = await app();
+      addTearDown(c.dispose);
+      m = c.read(sessionManagerProvider.notifier);
+      await m.resume(id);
+      saved = await recordsOf(c.read(runContextsRepoProvider), id, 3);
+      adds = saved.last.context.of(RunContextGroup.additions);
+      expect(adds.map((i) => i.label), contains('modelo do prompt da etapa'));
       expect(saved.last.context.exec(RunExecKeys.stepKind), 'implement');
     },
   );

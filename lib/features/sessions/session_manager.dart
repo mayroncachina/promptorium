@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert' show jsonEncode, jsonDecode;
-import 'dart:io' show File, Platform;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -44,7 +45,10 @@ import '../../data/repos/sessions_repo.dart';
 import '../../ui/shell/navigation.dart';
 import '../agents/agent_repository.dart';
 import '../agents/codex_agent.dart';
+import '../board/orchestrator/orchestrator_rules.dart'
+    show orchestratorPrefsProvider;
 import '../board/orchestrator/quota_divert.dart' show QuotaHit;
+import '../board/orchestrator/step_plan.dart' show stepRunPlan;
 import '../board/spec_runner.dart';
 import '../mcp/mcp_rules.dart';
 import '../prompt/conversation_manager.dart' show conversationManagerProvider;
@@ -63,6 +67,7 @@ import '../context/compaction_controller.dart';
 import '../context/context_tracker.dart';
 import '../context/run_context.dart';
 import '../context/run_context_collector.dart';
+import '../mcp/codex_mcp_state.dart' show codexMcpListProvider;
 import 'run_context_capture.dart';
 import 'timeline.dart';
 import 'timeline_provider.dart';
@@ -577,6 +582,10 @@ class SessionManager extends Notifier<SessionManagerState> {
   /// the same session while the app is open.
   final Map<String, RunContextExtras> _runExtras = {};
 
+  /// SPEC-121 R8: the message a closed session is resumed with ([send]),
+  /// recorded (hash only) by the start it causes.
+  final Map<String, String> _startMessages = {};
+
   /// Set by [shutdown]: exits are not recorded (the next launch marks the
   /// sessions as interrupted) and no new process starts.
   bool _shuttingDown = false;
@@ -796,7 +805,12 @@ class SessionManager extends Notifier<SessionManagerState> {
     }
     var p = await _liveProc(id);
     if (p == null) {
-      await resume(id);
+      _startMessages[id] = msg;
+      try {
+        await resume(id);
+      } finally {
+        _startMessages.remove(id);
+      }
       p = _procs[id];
       if (p == null) return;
     }
@@ -2087,7 +2101,10 @@ class SessionManager extends Notifier<SessionManagerState> {
     // SPEC-121: the record, if already collected (it ran beside the spawn),
     // goes into the run event; else it is saved when ready and points to
     // the event.
-    var ctx = collected ? ready : null;
+    // Read once: the collection may finish during the awaits below, and
+    // the save here and the late link must agree on who saves it.
+    final wasReady = collected;
+    var ctx = wasReady ? ready : null;
     if (ctx != null) {
       ctx = _withStartProof(ctx, process, cwd: cwd, root: root ?? cwd);
       p.context = ctx;
@@ -2117,14 +2134,14 @@ class SessionManager extends Notifier<SessionManagerState> {
     final link = _linkRunContext(
       id,
       p,
-      late: collected ? null : collecting,
+      late: wasReady ? null : collecting,
       cwd: cwd,
       root: root ?? cwd,
       runSeq: runSeq,
     );
     // A record already saved is linked now (a quick write); a late one is
     // saved in the background, before any proof.
-    if (collected) await link;
+    if (wasReady) await link;
     p.contextChain = link;
     if (agentPlan != null && options.resumeId == null) {
       await _note(
@@ -3147,16 +3164,43 @@ class SessionManager extends Notifier<SessionManagerState> {
     required bool aiMemory,
   }) async {
     try {
-      return await collectRunContext(
-        await _runContextInput(
-          session,
-          permissionMode:
-              options.permissionMode?.cliValue ?? session.permissionMode,
-          cwd: cwd,
-          root: root,
-          aiMemory: aiMemory,
-        ),
+      // R8: the first start takes what the caller put in the prompt (once:
+      // the map is emptied); a later start (resume, fork) carries what the
+      // conversation already had — from the last record, which survives a
+      // restart — plus the message it is resumed with.
+      final first = _runExtras.remove(session.id);
+      final message = _startMessages.remove(session.id);
+      var carried = const <RunContextItem>[];
+      RunContextExtras? extras = first;
+      if (first == null) {
+        // A fork reads its parent's; a resume (or a start again) its own.
+        final from = options.resumeId ?? session.id;
+        final before = await ref.read(runContextsRepoProvider).bySession(from);
+        if (before.lastOrNull?.context case final last?) {
+          carried = last.of(RunContextGroup.additions);
+          extras = RunContextExtras(
+            stepKind: last.exec(RunExecKeys.stepKind),
+            quotaDivert: last.exec(RunExecKeys.quotaDivert),
+          );
+        }
+      }
+      final input = await _runContextInput(
+        session,
+        permissionMode:
+            options.permissionMode?.cliValue ?? session.permissionMode,
+        cwd: cwd,
+        root: root,
+        aiMemory: aiMemory,
+        extras: extras,
+        startMessage: message,
       );
+      final ctx = await collectRunContext(input);
+      return carried.isEmpty
+          ? ctx
+          : ctx.merge([
+              for (final i in carried)
+                if (ctx.item(i.group, i.key) == null) i,
+            ]);
     } catch (e) {
       debugPrint('sessão ${session.id}: registro do contexto falhou — $e');
       return null;
@@ -3171,6 +3215,8 @@ class SessionManager extends Notifier<SessionManagerState> {
     required String cwd,
     required String root,
     required bool aiMemory,
+    RunContextExtras? extras,
+    String? startMessage,
   }) async {
     {
       final provider = session.provider;
@@ -3192,10 +3238,11 @@ class SessionManager extends Notifier<SessionManagerState> {
           ];
         }
       }
-      final extras = _runExtras[session.id];
       final mcp = await _mcpRules();
       return RunContextInput(
         root: cwd,
+        // R4: the memory the step prompt read (the workspace root's).
+        memoryRoot: root,
         home: Platform.environment['HOME'],
         provider: provider,
         model: session.model,
@@ -3215,15 +3262,58 @@ class SessionManager extends Notifier<SessionManagerState> {
         stepBodies: bodies,
         aiMemory: RunAiMemory(hooksActive: aiMemory),
         includeSkills: isClaudeCode(provider),
+        mcpServers: _runMcpServers(provider, cwd),
         mcpRules: mcp,
-        additions: extras?.additions ?? const [],
+        additions: [
+          ...?extras?.additions,
+          if (startMessage != null && startMessage.trim().isNotEmpty)
+            RunAddition('mensagem ao retomar', startMessage),
+        ],
       );
     }
   }
 
+  /// The MCP servers a run of [provider] in [cwd] is configured with, as
+  /// the app knows them before it starts (R6): the Claude Code's seen in
+  /// a `system/init` (Configurações), those the app turns off for its runs
+  /// marked `disabled`; the Codex's `codex mcp list`, when the MCP screen
+  /// already read it (no process is started for the record).
+  List<RunMcpServer> _runMcpServers(String provider, String cwd) {
+    if (isClaudeCode(provider)) {
+      final known = decodeKnownExtensions(
+        ref.read(appSettingsProvider)[AppSettingKeys.knownExtensions],
+      );
+      final off = ref.read(runExtensionsProvider).mcpServers;
+      return [
+        for (final s in known.servers)
+          RunMcpServer(name: s.name, disabled: off.contains(s.name)),
+        for (final name in off)
+          if (!known.servers.any((s) => s.name == name))
+            RunMcpServer(name: name, disabled: true),
+      ];
+    }
+    if (provider != 'codex') return const [];
+    for (final key in [codexMcpListProvider(cwd), codexMcpListProvider(null)]) {
+      if (!ref.exists(key)) continue;
+      if (ref.read(key).value case final list?) {
+        return [
+          for (final s in list)
+            RunMcpServer(
+              name: s.name,
+              transport: s.transport.name,
+              disabled: !s.enabled,
+            ),
+        ];
+      }
+    }
+    return const [];
+  }
+
   /// The input a new run of [step] of [specId] would collect now (R12,
-  /// R14): the session of its last record, in its folder, with its model.
-  /// Null when the step has no record or its session is gone.
+  /// R14): in the folder of its last record, with the model, effort and
+  /// provider the next run picks (the Orchestrator's plan of the step; in
+  /// Manual, the last session's). Null when the step has no record, its
+  /// session is gone or its worktree was removed.
   Future<RunContextInput?> runContextInputFor(int specId, String step) async {
     final records = await ref
         .read(runContextsRepoProvider)
@@ -3232,9 +3322,22 @@ class SessionManager extends Notifier<SessionManagerState> {
     final last = records[records.keys.reduce((a, b) => a > b ? a : b)]!;
     final sid = last.sessionId;
     if (sid == null) return null;
-    final session = await _repo.getById(sid);
+    var session = await _repo.getById(sid);
     if (session == null) return null;
     final cwd = session.worktreePath;
+    if (!Directory(cwd).existsSync()) return null;
+    final rows = await ref.read(specStepsRepoProvider).bySpec(specId);
+    final plan = stepRunPlan(step, rows, ref.read(orchestratorPrefsProvider));
+    if (plan != null) {
+      session = session.copyWith(
+        model: plan.rule.model,
+        effort: Value(plan.rule.effort),
+        provider: plan.rule.provider,
+      );
+    }
+    final ws = await ref
+        .read(workspacesRepoProvider)
+        .getById(session.workspaceId);
     final memory = last.context
         .of(RunContextGroup.memory)
         .any((i) => i.summary?.startsWith('hooks ativos') ?? false);
@@ -3242,7 +3345,7 @@ class SessionManager extends Notifier<SessionManagerState> {
       session,
       permissionMode: session.permissionMode,
       cwd: cwd,
-      root: cwd,
+      root: ws?.path ?? cwd,
       aiMemory: memory,
     );
   }
@@ -3308,7 +3411,8 @@ class SessionManager extends Notifier<SessionManagerState> {
     final cid = p.contextId;
     if (ctx == null || cid == null) return;
     final next = prove(ctx);
-    if (next.hash == ctx.hash) return;
+    // The proof changes the evidence, which [RunContext.hash] leaves out.
+    if (next.encode() == ctx.encode()) return;
     p.context = next;
     try {
       await ref.read(runContextsRepoProvider).update(cid, next);

@@ -27,6 +27,15 @@ final stepRunContextsProvider = FutureProvider.autoDispose
       return ref.read(runContextsRepoProvider).byStep(key.$1, key.$2);
     });
 
+/// The record each attempt answered (the run before it), keyed by the
+/// attempt's `step_runs.id`: run 0 of an execution keeps its own record,
+/// even after the attempt's row is linked to the process that answered.
+final stepOriginContextsProvider = FutureProvider.autoDispose
+    .family<Map<int, SavedRunContext>, (int, String)>((ref, key) async {
+      await ref.watch(specStepRunsProvider(key.$1).future);
+      return ref.read(runContextsRepoProvider).originsByStep(key.$1, key.$2);
+    });
+
 /// One row of the list: an execution's run 0 or one of its attempts.
 @immutable
 class StepContextEntry {
@@ -52,17 +61,22 @@ class StepContextEntry {
 
   String get id => '${row.id}-$number';
 
-  /// The record differs from the previous one's.
+  /// The record differs from the previous one's in what Comparar shows
+  /// (the same rule as [diffRunContexts]: not the HEAD, not the evidence).
   bool get changed =>
-      record != null && previous != null && record!.hash != previous!.hash;
+      record != null &&
+      previous != null &&
+      !diffRunContexts(previous!.context, record!.context).isEmpty;
 }
 
 /// The entries of [executions] (oldest first), with each record and the
-/// previous one (R11).
+/// previous one (R11). Run 0 of an execution with attempts takes the record
+/// its first attempt answered ([origins]); the attempt takes its own.
 List<StepContextEntry> stepContextEntries(
   List<List<StepRun>> executions,
-  Map<int, SavedRunContext> records,
-) {
+  Map<int, SavedRunContext> records, {
+  Map<int, SavedRunContext> origins = const {},
+}) {
   final out = <StepContextEntry>[];
   SavedRunContext? previous;
   for (var e = 0; e < executions.length; e++) {
@@ -76,7 +90,9 @@ List<StepContextEntry> stepContextEntries(
       for (var i = 0; i < attempts.length; i++) (attempts[i], i + 1),
     ];
     for (final (row, number) in runs) {
-      final record = records[row.id];
+      final record = number == 0 && attempts.isNotEmpty
+          ? origins[row.id]
+          : records[row.id];
       out.add(
         StepContextEntry(
           row: row,
@@ -129,7 +145,12 @@ class _StepContextAttemptsState extends ConsumerState<StepContextAttempts> {
     if (executions.isEmpty || (!anyAttempt && records.isEmpty)) {
       return const SizedBox.shrink();
     }
-    final entries = stepContextEntries(executions, records);
+    final origins =
+        ref
+            .watch(stepOriginContextsProvider((widget.specId, widget.step)))
+            .value ??
+        const <int, SavedRunContext>{};
+    final entries = stepContextEntries(executions, records, origins: origins);
     final byId = {for (final e in entries) e.id: e};
     _marked.removeWhere((id) => byId[id]?.record == null);
     final attempts = entries.where((e) => e.number > 0).length;

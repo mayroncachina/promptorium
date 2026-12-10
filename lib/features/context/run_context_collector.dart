@@ -82,7 +82,9 @@ class RunContextInput {
     this.mcpRules,
     this.additions = const [],
     this.at,
-  }) : cwd = cwd ?? root;
+    String? memoryRoot,
+  }) : cwd = cwd ?? root,
+       memoryRoot = memoryRoot ?? cwd ?? root;
 
   /// Root of the checkout the agent works in: the workspace, or its
   /// worktree. Git, the project skills and the record's paths are relative
@@ -128,10 +130,37 @@ class RunContextInput {
 
   /// Start time (default: now).
   final DateTime? at;
+
+  /// Folder whose `.promptorium/memoria.md` goes into the prompt (R4): the
+  /// workspace root, where the step prompt reads it — not the worktree's
+  /// copy, which may be behind (default: [cwd]).
+  final String memoryRoot;
 }
 
 /// Runs `git` in a folder; returns stdout or null on failure.
 typedef RunContextGit = Future<String?> Function(String dir, List<String> args);
+
+/// Same folder, whatever the trailing slash.
+bool _same(String a, String b) {
+  String n(String p) =>
+      p.length > 1 && p.endsWith('/') ? p.substring(0, p.length - 1) : p;
+  return n(a) == n(b);
+}
+
+/// The blob of [rel] in the checkout [dir] when it is committed and clean
+/// there (null = not tracked, changed, or no git).
+Future<String?> _blobOf(RunContextGit git, String dir, String rel) async {
+  final out = await Future.wait([
+    git(dir, ['ls-files', '-s', '-z', '--', rel]),
+    git(dir, ['status', '--porcelain=v1', '-z', '--', rel]),
+  ]);
+  if ((out[1] ?? '').trim().isNotEmpty) return null;
+  final rec = (out[0] ?? '').split('\x00').first;
+  final tab = rec.indexOf('\t');
+  if (tab < 0) return null;
+  final parts = rec.substring(0, tab).split(' ');
+  return parts.length >= 2 ? parts[1] : null;
+}
 
 Future<String?> _git(String dir, List<String> args) async {
   try {
@@ -228,7 +257,10 @@ Future<RunContext> collectRunContext(
   final results = await Future.wait([
     Future.wait(instrFutures),
     if (specAbs != null) _read(specAbs, specRel!) else Future.value(null),
-    _read('${input.cwd}/${ProjectMemory.filePath}', ProjectMemory.filePath),
+    _read(
+      '${input.memoryRoot}/${ProjectMemory.filePath}',
+      ProjectMemory.filePath,
+    ),
     if (input.includeSkills)
       SkillRepository(
         home: input.home,
@@ -241,13 +273,17 @@ Future<RunContext> collectRunContext(
   final spec = results[1] as _File?;
   final memory = results[2] as _File?;
   final skills = results[3] as List<SkillEntry>;
+  // The memory read from another checkout (the workspace root of a
+  // worktree run) is looked up in git there.
+  final memoryHere =
+      _same(input.memoryRoot, input.cwd) || _same(input.memoryRoot, root);
 
   // ---- git, in one batch for every file ----
   final tracked = [
     for (final f in instr) f.rel,
     if (spec != null && !spec.rel.startsWith('/') && !spec.rel.startsWith('~'))
       spec.rel,
-    if (memory != null) memory.rel,
+    if (memory != null && memoryHere) memory.rel,
   ];
   final gitDir = root;
   final gitOut = await Future.wait([
@@ -265,6 +301,14 @@ Future<RunContext> collectRunContext(
             ...tracked,
           ]),
     git(gitDir, ['rev-parse', 'HEAD']),
+    // `status` prints paths from the top of the repository; `ls-files`
+    // from [gitDir]. The prefix joins them when [root] is a subfolder.
+    tracked.isEmpty
+        ? Future.value(null)
+        : git(gitDir, ['rev-parse', '--show-prefix']),
+    memory == null || memoryHere
+        ? Future.value(null)
+        : _blobOf(git, input.memoryRoot, memory.rel),
   ]);
   final blobs = <String, String>{};
   for (final rec in (gitOut[0] ?? '').split('\x00')) {
@@ -274,10 +318,18 @@ Future<RunContext> collectRunContext(
     final parts = rec.substring(0, tab).split(' ');
     if (parts.length >= 2) blobs[rec.substring(tab + 1)] = parts[1];
   }
+  final prefix = (gitOut[3] ?? '').trim();
   final dirty = <String>{};
   for (final rec in (gitOut[1] ?? '').split('\x00')) {
-    if (rec.length > 3) dirty.add(rec.substring(3));
+    if (rec.length <= 3) continue;
+    final path = rec.substring(3);
+    dirty.add(
+      prefix.isNotEmpty && path.startsWith(prefix)
+          ? path.substring(prefix.length)
+          : path,
+    );
   }
+  final memoryBlob = gitOut[4];
   final head = gitOut[2]?.trim();
   String? cleanBlob(String rel) {
     if (dirty.contains(rel)) return null;
@@ -379,7 +431,7 @@ Future<RunContext> collectRunContext(
         size: memory.bytes.length,
         lines: _lines(memory.bytes),
         sha256: sha256Hex(memory.bytes),
-        blob: cleanBlob(memory.rel),
+        blob: memoryHere ? cleanBlob(memory.rel) : memoryBlob,
         summary: '${_lines(memory.bytes)} linhas',
       ),
     );
@@ -569,7 +621,10 @@ RunContext redactRunContext(
     out.add(
       RunContextItem(
         group: i.group,
-        key: flagged.contains(key) ? '$runContextMask$k' : i.key,
+        // Stable across runs (not the position): a short hash of the key.
+        key: flagged.contains(key)
+            ? '$runContextMask${sha256Hex(utf8.encode(i.key)).substring(0, 8)}'
+            : i.key,
         label: mask(i.label, label)!,
         path: mask(i.path, p),
         size: i.size,
