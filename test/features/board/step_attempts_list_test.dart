@@ -164,6 +164,42 @@ void main() {
     expect(find.text('x${canvas[1].id}'), findsOneWidget);
   });
 
+  testWidgets('StepAttemptsList: escalar keeps the model that failed and '
+      'shows where it went', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(700, 500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: StepAttemptsList(
+            rows: [
+              _row(
+                StepRunResult.escalated,
+                reaction: 'escalar',
+                check: 'testes',
+                fingerprint: 'f1',
+                tokens: 90000,
+                model: 'sonnet',
+              ),
+              _row(StepRunResult.passed, model: 'opus', minute: 9),
+            ],
+          ),
+        ),
+      ),
+    );
+    final zero = find.byKey(const ValueKey('step-attempt-0'));
+    expect(
+      find.descendant(of: zero, matching: find.text('sonnet')),
+      findsOneWidget,
+    );
+    final first = find.byKey(const ValueKey('step-attempt-1'));
+    expect(
+      find.descendant(of: first, matching: find.text('sonnet → opus')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('StepAttemptsList: nada sem tentativas', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

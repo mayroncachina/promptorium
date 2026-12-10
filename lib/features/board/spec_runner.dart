@@ -53,6 +53,7 @@ import 'orchestrator/step_plan.dart';
 import 'gate_policy.dart';
 import 'step_gate.dart';
 import 'test_count.dart';
+import 'widgets/step_attempts_list.dart' show gateAttemptsOf, lastStepExecution;
 import '../activities/automation_pause.dart';
 
 class SpecRunException implements Exception {
@@ -2261,6 +2262,16 @@ class SpecRunner {
         for (final MapEntry(:key, :value) in _trails.entries)
           if (key.startsWith('$specId/')) ...value.awaiting,
     }.intersection(mine.toSet());
+    // The `corrigir` turn ended, well or not: its steps stop waiting for
+    // it. After an error the step waits for the person, and a later turn
+    // without the marker must not resume the ladder on its own.
+    for (final MapEntry(:key, :value) in _trails.entries) {
+      if (!key.startsWith('$specId/') || value.awaiting.isEmpty) continue;
+      value.awaiting = [
+        for (final st in value.awaiting)
+          if (!mine.contains(st)) st,
+      ];
+    }
     final unmarked = retried.difference(marked);
     if (unmarked.isNotEmpty) {
       await _manager.note(
@@ -2586,7 +2597,7 @@ class SpecRunner {
         extraCommands: extra,
         environment: environment,
       );
-      final trail = _trailOf(specId, steps.first, attempts);
+      final trail = await _trailOf(specId, steps.first, attempts);
       trail.awaiting = const [];
       while (true) {
         // R11: the open attempt ended with this report.
@@ -2644,7 +2655,7 @@ class SpecRunner {
           specId,
           steps,
           report: report.encode(),
-          attempts: trail.attempts.length,
+          attempts: trail.fixes,
         );
         await _manager.note(
           s.id,
@@ -2681,10 +2692,11 @@ class SpecRunner {
 
   static String _trailKey(int specId, String step) => '$specId/$step';
 
-  /// The trail of [step]. `gate_attempts` back at 0 (a new session, "Corrigir
-  /// e verificar", an escalation, the person's "Voltar ao início") restarts
-  /// it, except after the ladder's own `refazer` ([_GateTrail.carry]).
-  _GateTrail _trailOf(int specId, String step, int stored) {
+  /// The trail of [step]. `gate_attempts` (the `corrigir` resends) back at 0
+  /// (a new session, "Corrigir e verificar", an escalation, the person's
+  /// "Voltar ao início") restarts it, except after the ladder's own
+  /// `refazer` ([_GateTrail.carry]).
+  Future<_GateTrail> _trailOf(int specId, String step, int stored) async {
     final key = _trailKey(specId, step);
     var trail = _trails[key];
     if (trail != null && stored == 0 && trail.attempts.isNotEmpty) {
@@ -2702,21 +2714,27 @@ class SpecRunner {
           ..countWhole = old.escalated
           ..openRows.addAll(old.escalated ? old.openRows : const [])
           ..openSpent = old.escalated ? old.openSpent : 0
-          ..openLabel = old.escalated ? old.openLabel : '';
+          ..openLabel = old.escalated ? old.openLabel : ''
+          ..openReaction = old.escalated ? old.openReaction : null;
         _trails[key] = trail;
       }
     }
     if (trail == null) {
       trail = _GateTrail();
-      // App restarted in the middle: the resends already made count.
-      for (var i = 0; i < stored; i++) {
-        trail.attempts.add(
-          const GateAttempt(
-            reaction: GateReaction.fix,
-            key: GateKeys.fallback,
-            fingerprint: '',
-          ),
-        );
+      if (stored > 0) {
+        // App restarted in the middle: the attempts already made count.
+        try {
+          trail.attempts.addAll(
+            restoredGateAttempts(
+              await _ref.read(stepRunsRepoProvider).bySpec(specId),
+              step,
+              stored,
+            ),
+          );
+        } catch (e) {
+          debugPrint('spec $specId: tentativas de $step não lidas — $e');
+          trail.attempts.addAll(restoredGateAttempts(const [], step, stored));
+        }
       }
       _trails[key] = trail;
     }
@@ -2758,20 +2776,32 @@ class SpecRunner {
             ? GateAttempt(reaction: a.reaction, key: key, fingerprint: '')
             : a,
     ];
+    final canEscalate = manual || await _canEscalate(session, step, rows);
     final decision = nextReaction(
       policy: config.gate.onFailure,
       report: report,
       attempts: config.gate.attempts,
       history: history,
       manual: manual,
-      canEscalate: manual || await _canEscalate(session, step, rows),
+      canEscalate: canEscalate,
     );
-    if (!decision.reaction.callsAgent) return _GateStep(decision);
+    if (!decision.reaction.callsAgent) {
+      // `escalar` skipped for lack of a rung (not by Manual): the stop
+      // says why, as before the ladder ("Opus é o topo da escada", R4).
+      return _GateStep(
+        decision,
+        topOfLadder:
+            !canEscalate && decision.skipped.contains(GateReaction.escalate),
+      );
+    }
     // R8: the 5 h window of the provider about to run. With the desvio by
-    // quota on (SPEC-109 R5), the turn that hits the limit goes to the
-    // other provider, as today.
+    // quota on (SPEC-109 R5) and a reserve that can take the turn, the turn
+    // that hits the limit goes to the other provider, as today; without
+    // one the step stops at `cota-maxima`.
     int? quota;
-    if (!(auto && _ref.read(quotaDiverterProvider).onQuota)) {
+    if (!(auto &&
+        _ref.read(quotaDiverterProvider).onQuota &&
+        await _quotaReserveReady(step, rows))) {
       final w = _ref.read(quotaSnapshotProvider(session.provider))?.window(300);
       final used = w?.usedPercent;
       if (used != null && !planWindowExpired(w!.resetsAt, DateTime.now())) {
@@ -2795,6 +2825,24 @@ class SpecRunner {
       ),
       why: why,
     );
+  }
+
+  /// The desvio por cota (SPEC-109 R5) has where to send [step]'s turn: the
+  /// reserve of its kind, with quota and available (as [_opinionReserve]).
+  Future<bool> _quotaReserveReady(String step, List<SpecStep> rows) async {
+    final orchestrator = _ref.read(orchestratorPrefsProvider);
+    final plan = stepRunPlan(step, rows, orchestrator);
+    if (plan == null) return false;
+    final reserve = orchestrator.fallback(plan.kind, from: plan.rule.provider);
+    if (reserve == null) return false;
+    final diverter = _ref.read(quotaDiverterProvider);
+    final out = quotaOut(
+      reserve.provider,
+      _ref.read(quotaSnapshotProvider(reserve.provider)),
+      DateTime.now(),
+      hit: diverter.hitOf(reserve.provider),
+    );
+    return out == null && await diverter.blocked(reserve.provider) == null;
   }
 
   /// Whether the ladder's `escalar` has a model to go to ([_afterFailure]
@@ -2853,6 +2901,7 @@ class SpecRunner {
       final orchestrator = _ref.read(orchestratorPrefsProvider);
       trail.openSpent = trail.spent;
       trail.openLabel = decision.label;
+      trail.openReaction = decision.reaction;
       for (final step in steps) {
         final id = await _ref
             .read(stepRunsRepoProvider)
@@ -2886,6 +2935,10 @@ class SpecRunner {
       final rows = [...trail.openRows];
       trail.openRows.clear();
       final rerun = trail.attempts.lastOrNull?.reaction == GateReaction.rerun;
+      // An `escalar` row keeps the model that failed (the History counts
+      // the escalation there, R12); the new model is the next row's.
+      final keepModel = rerun || trail.openReaction == GateReaction.escalate;
+      trail.openReaction = null;
       final spent = rerun ? 0 : trail.spent - trail.openSpent;
       final tokens = spent < 0 ? 0 : spent;
       // R11: "Corrigir 1 de 2 · 38 mil tokens" (`rerodar` said its 0 when
@@ -2904,8 +2957,8 @@ class SpecRunner {
             .finishAttempt(
               id,
               tokens: tokens ~/ rows.length,
-              model: rerun ? null : session.model,
-              provider: rerun ? null : session.provider,
+              model: keepModel ? null : session.model,
+              provider: keepModel ? null : session.provider,
             );
       }
     } catch (e) {
@@ -2936,7 +2989,7 @@ class SpecRunner {
           specId,
           steps,
           report: report.encode(),
-          attempts: trail.attempts.length,
+          attempts: trail.fixes,
         );
         await _ref.read(specsRepoProvider).countGateResend(specId);
         await _manager.note(
@@ -2991,13 +3044,24 @@ class SpecRunner {
         for (final st in steps) {
           await repo.set(specId, st, StepStatus.needsInput, sessionId: s.id);
         }
-        if (trail.attempts.isNotEmpty || next.why != null) {
-          // R13: what was tried.
-          final summary = gateTrailSummary(
-            trail.attempts,
-            report,
-            sameFailure: d.sameFailure,
-          );
+        // R13: what was tried.
+        final summary = trail.attempts.isEmpty
+            ? ''
+            : gateTrailSummary(
+                trail.attempts,
+                report,
+                sameFailure: d.sameFailure,
+              );
+        if (next.topOfLadder && next.why == null) {
+          // [_afterFailure] says why the step waits (the top of the
+          // ladder, no escalation left), as before SPEC-119 (R4).
+          if (summary.isNotEmpty) {
+            await _manager.note(s.id, 'Tentativas de $ids: $summary.');
+          }
+          await _afterFailure(s, steps, escalate: true);
+          return;
+        }
+        if (summary.isNotEmpty || next.why != null) {
           await _manager.note(
             s.id,
             '$ids aguarda você'
@@ -4087,10 +4151,42 @@ final pendingEscalationProvider = FutureProvider.autoDispose
           ref.read(specRunnerProvider).pendingEscalation(target.$1, target.$2),
     );
 
+/// The automatic attempts of [step] to rebuild after a restart (SPEC-119
+/// R11): those its `step_runs` rows record in the last execution, since the
+/// last `escalar` (the new model starts the ladder again), plus the
+/// `corrigir` resends counted in [stored] (`gate_attempts`) without a row
+/// (a record from before SPEC-119). `rerodar` stays `rerodar`.
+@visibleForTesting
+List<GateAttempt> restoredGateAttempts(
+  Iterable<StepRun> runs,
+  String step,
+  int stored,
+) {
+  final last = lastStepExecution(runs, step);
+  final up = last.lastIndexWhere(
+    (r) => r.reaction == GateReaction.escalate.key,
+  );
+  final attempts = gateAttemptsOf(last.skip(up + 1));
+  final fixes = attempts.where((a) => a.reaction == GateReaction.fix).length;
+  return [
+    ...attempts,
+    for (var i = fixes; i < stored; i++)
+      const GateAttempt(
+        reaction: GateReaction.fix,
+        key: GateKeys.fallback,
+        fingerprint: '',
+      ),
+  ];
+}
+
 /// Automatic attempts of one step's gate and the tokens they spent
 /// (SPEC-119 R7: the first run of the step does not count).
 class _GateTrail {
   final List<GateAttempt> attempts = [];
+
+  /// The `corrigir` resends ([SpecStep.gateAttempts]): `rerodar` does not
+  /// call the agent, `refazer` and `escalar` open a session of their own.
+  int get fixes => attempts.where((a) => a.reaction == GateReaction.fix).length;
 
   /// Steps a `corrigir` was sent for, until the gate runs again: the end
   /// of that turn verifies them even without the step marker.
@@ -4113,6 +4209,9 @@ class _GateTrail {
 
   /// "corrigir 1 de 2" of the open attempt, for its line (R11).
   String openLabel = '';
+
+  /// Reaction of the open attempt.
+  GateReaction? openReaction;
 
   String? _session;
   int _base = 0;
@@ -4138,8 +4237,12 @@ class _GateTrail {
 
 /// A decision of the ladder and, for a stop by the cap or the quota, why.
 class _GateStep {
-  const _GateStep(this.decision, {this.why});
+  const _GateStep(this.decision, {this.why, this.topOfLadder = false});
 
   final GateDecision decision;
   final String? why;
+
+  /// The ladder's `escalar` was skipped because no rung is left (the top,
+  /// no escalation left): the stop explains it ([SpecRunner._afterFailure]).
+  final bool topOfLadder;
 }

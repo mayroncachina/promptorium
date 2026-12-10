@@ -5,6 +5,7 @@ import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart';
 import 'package:promptorium/features/board/spec_runner.dart';
 import 'package:promptorium/features/board/step_gate.dart';
+import 'package:promptorium/features/sessions/session_manager.dart';
 
 import 'orchestrator/orchestrator_fixture.dart';
 
@@ -65,6 +66,31 @@ void main() {
     expect(attempt.endedAt, isNotNull);
     expect(runs.last.result, StepRunResult.passed);
     expect(runs.last.reaction, isNull);
+  });
+
+  test('rerodar is not a resend: gate_attempts stays 0 and the next step '
+      'is not moved to a new session for it', () async {
+    final tmp = Directory.systemTemp.createTempSync('flaky-');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final flag = '${tmp.path}/passou';
+    f = await OrchestratorFixture.create(
+      config:
+          'testes: test -f $flag || { touch $flag; exit 1; }\n'
+          'verificacao:\n'
+          '  quando-falhar:\n'
+          '    testes: [rerodar 1, parar]\n',
+    );
+    await automatic();
+    await f.c.read(specRunnerProvider).runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(() async => (await f.states())['R1'] == StepStatus.done);
+    expect((await f.row('R1')).gateAttempts, 0);
+    await waitFor(() async => (await f.states())['R2'] == StepStatus.running);
+    expect(
+      await allNotes(),
+      isNot(contains(contains('a verificação precisou de reenvio'))),
+    );
   });
 
   test(
@@ -157,6 +183,42 @@ void main() {
     expect(runs.where((r) => r.reaction != null).single.endedAt, isNotNull);
   });
 
+  test('a corrigir turn that ends in error stops waiting: a later turn '
+      'without the marker does not resume the ladder', () async {
+    f = await OrchestratorFixture.create(
+      config:
+          'testes: "false"\n'
+          'verificacao:\n'
+          '  quando-falhar:\n'
+          '    testes: [corrigir 2, parar]\n',
+    );
+    await f.c.read(specRunnerProvider).runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(() async => f.cli.last.writtenJson.length == 2);
+
+    // The resend hits an API error: the step waits for the person.
+    f.cli.last.emit(failedLine('API Error: overloaded'));
+    await waitFor(
+      () async => (await f.states())['R1'] == StepStatus.needsInput,
+    );
+    await settle();
+
+    // The person asks something else; the answer has no marker.
+    final id = (await f.sessions()).first.id;
+    await f.c.read(sessionManagerProvider.notifier).send(id, 'Explique.');
+    await waitFor(() async => f.cli.last.writtenJson.length == 3);
+    f.cli.last.emit(resultLine('Era um erro da API.'));
+    await settle();
+    await settle();
+    expect((await f.states())['R1'], StepStatus.needsInput);
+    expect(f.cli.last.writtenJson, hasLength(3));
+    expect(
+      await allNotes(),
+      isNot(contains(startsWith('Sem ETAPA CONCLUÍDA na correção'))),
+    );
+  });
+
   test('escalar right away: no resend, a new session one rung up', () async {
     f = await OrchestratorFixture.create(
       config:
@@ -175,6 +237,37 @@ void main() {
     expect(f.cli.processes.first.writtenJson, hasLength(1));
     expect(f.modelOf(1), ('sonnet', 'medium'));
     expect((await f.row('R1')).escalations, 1);
+  });
+
+  test('escalar: the attempt row keeps the model that failed, for the '
+      'History (R12)', () async {
+    f = await OrchestratorFixture.create(
+      config:
+          'testes: "false"\n'
+          'verificacao:\n'
+          '  quando-falhar:\n'
+          '    testes: [escalar, parar]\n',
+    );
+    await f.prefs.setMaxEscalations(1);
+    await f.prefs.setAskBeforeOpus(false);
+    await automatic();
+    await f.c.read(specRunnerProvider).runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(() async => f.cli.processes.length == 2);
+    await waitFor(() async => (await f.states())['R1'] == StepStatus.running);
+    // The escalated session fails too: its gate closes the escalar row.
+    await finishR1();
+    await waitFor(
+      () async => (await f.states())['R1'] == StepStatus.needsInput,
+    );
+    await settle();
+    final runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+    final up = runs.singleWhere((r) => r.reaction == 'escalar');
+    expect(up.result, StepRunResult.escalated);
+    expect(up.model, 'haiku');
+    expect(up.endedAt, isNotNull);
+    expect(runs.last.model, 'sonnet');
   });
 
   test('teto da etapa: no new attempt after the cap', () async {
@@ -234,6 +327,62 @@ void main() {
       contains(
         startsWith('R1 aguarda você: janela de 5 h em 91% (limite 90%)'),
       ),
+    );
+  });
+
+  test('cota with the desvio por cota on but no reserve: the step stops at '
+      'cota-maxima (R8)', () async {
+    f = await OrchestratorFixture.create(
+      config:
+          'testes: "false"\n'
+          'verificacao:\n'
+          '  quando-falhar:\n'
+          '    testes: [corrigir 2, parar]\n',
+    );
+    await automatic();
+    await f.prefs.setDivertOnQuota(true);
+    await f.prefs.setFallback(StepKind.mecanica, null);
+    await f.c.read(specRunnerProvider).runNext(f.spec.id);
+    await settle();
+    f.cli.last.emit(
+      rateLimitLine(
+        DateTime.now().add(const Duration(hours: 2)),
+        status: 'allowed',
+        used: 0.95,
+      ),
+    );
+    await settle();
+    await finishR1();
+    await waitFor(
+      () async => (await f.states())['R1'] == StepStatus.needsInput,
+    );
+    expect(f.cli.last.writtenJson, hasLength(1));
+    expect(
+      await allNotes(),
+      contains(
+        startsWith('R1 aguarda você: janela de 5 h em 95% (limite 90%)'),
+      ),
+    );
+  });
+
+  test('tentativas 0 at the top of the ladder: the stop says why, as '
+      'before (R4)', () async {
+    f = await OrchestratorFixture.create(
+      config: 'testes: "false"\nverificacao:\n  tentativas: 0\n',
+    );
+    await f.prefs.setMaxEscalations(1);
+    await f.plan({'R1': (StepKind.altoRisco, 'opus', 'high')});
+    await f.c.read(specRunnerProvider).runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(
+      () async => (await f.states())['R1'] == StepStatus.needsInput,
+    );
+    await settle();
+    expect(f.cli.last.writtenJson, hasLength(1));
+    expect(
+      await allNotes(),
+      contains('R1 aguarda você: Opus é o topo da escada.'),
     );
   });
 

@@ -18,6 +18,7 @@ import 'package:promptorium/features/specs/spec_service.dart';
 
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
+import '../board/orchestrator/orchestrator_fixture.dart' show rateLimitLine;
 import '../board/spec_runner_test.dart' as steps_test show resultLine;
 import '../sessions/session_test_utils.dart';
 import 'review_service_test.dart' show FakeCommands;
@@ -703,6 +704,75 @@ index 1111111..2222222 100644
         await gitIn(e.repo, ['branch', '--merged', 'main']),
         isNot(contains(s.branch)),
       );
+    });
+
+    test('SPEC-119 R8: the conflito ladder stops before calling the agent '
+        'with the 5 h window at the limit', () async {
+      final e = await setUpEnv(
+        config:
+            'review:\n'
+            '  resolver-conflitos: automatico\n'
+            'verificacao:\n'
+            '  quando-falhar:\n'
+            '    conflito: [corrigir 3, refazer 2, parar]\n',
+      );
+      await e.c.read(conflictForecastProvider(e.sessionId).future);
+      await until(() async => e.resolution != null);
+      e.cli.last.emit(
+        rateLimitLine(
+          DateTime.now().add(const Duration(hours: 2)),
+          status: 'allowed',
+          used: 0.97,
+        ),
+      );
+      await settle();
+      final sent = e.cli.last.writtenJson.length;
+      await _git(e.wt, ['merge', 'main']);
+      await gitIn(e.wt, ['commit', '-qam', 'merge']);
+      await e.agentAnswers('## Como resolvi\na.txt: pronto');
+      final r = await e.settled();
+      await settle();
+      expect(r.state, ResolutionState.reprovada);
+      expect(e.cli.last.writtenJson.length, sent);
+      expect(r.autoAttempts, isEmpty);
+      expect(e.notifier.shown.last.$2, contains('janela de 5 h em 97%'));
+    });
+
+    test('SPEC-119 R7: the conflito ladder stops on the cap of tokens; the '
+        'base round-trips', () async {
+      final e = await setUpEnv(
+        config:
+            'review:\n'
+            '  resolver-conflitos: automatico\n'
+            'verificacao:\n'
+            '  quando-falhar:\n'
+            // The same failure skips the fixes left: refazer is next.
+            '    conflito: [corrigir 3, refazer 1, parar]\n'
+            '  teto-tokens-etapa: 1\n',
+      );
+      await e.c.read(conflictForecastProvider(e.sessionId).future);
+      await until(() async => e.resolution != null);
+      final sent = e.cli.last.writtenJson.length;
+      await _git(e.wt, ['merge', 'main']);
+      await gitIn(e.wt, ['commit', '-qam', 'merge']);
+      // First failure: nothing spent yet, the fix goes.
+      await e.agentAnswers('## Como resolvi\na.txt: pronto');
+      await until(
+        () async => e.resolution!.state == ResolutionState.resolvendo,
+      );
+      expect(e.cli.last.writtenJson.length, sent + 1);
+      expect(e.resolution!.autoTokensBase, isNotNull);
+      expect(
+        ConflictResolution.decode(e.resolution!.encode())!.autoTokensBase,
+        e.resolution!.autoTokensBase,
+      );
+      // The fix spent tokens: the next failure stops on the cap.
+      await e.agentAnswers('## Como resolvi\na.txt: pronto de novo');
+      final r = await e.settled();
+      await settle();
+      expect(r.state, ResolutionState.reprovada);
+      expect(e.cli.last.writtenJson.length, sent + 1);
+      expect(e.notifier.shown.last.$2, contains('teto de 1 tokens'));
     });
 
     test('manual mode (default) never starts by itself', () async {

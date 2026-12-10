@@ -258,6 +258,16 @@ class StepAttemptsList extends StatelessWidget {
                       GateReaction.fromKey(a.reaction!) ?? GateReaction.fix;
                   final outcome = attemptOutcome(attempts, i, end);
                   final rerun = reaction == GateReaction.rerun;
+                  // `escalar` keeps the model that failed; the one it went
+                  // to runs the next row.
+                  final to = reaction == GateReaction.escalate
+                      ? (i + 1 < attempts.length
+                            ? attempts[i + 1].model
+                            : end?.model)
+                      : null;
+                  final model = to != null && to != a.model
+                      ? '${a.model} → $to'
+                      : a.model;
                   return row(
                     key: ValueKey('step-attempt-${i + 1}'),
                     background: outcome == 'passou'
@@ -274,7 +284,7 @@ class StepAttemptsList extends StatelessWidget {
                         cell,
                       ),
                       ellipsis(
-                        rerun ? 'sem agente' : a.model,
+                        rerun ? 'sem agente' : model,
                         rerun
                             ? cell.copyWith(color: AppColors.textSecondary)
                             : mono,

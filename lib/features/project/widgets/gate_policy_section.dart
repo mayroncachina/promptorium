@@ -253,26 +253,9 @@ class _GatePolicySectionState extends State<GatePolicySection> {
     widget.onChanged(v.copyWith(onFailure: GatePolicy.ofPreset(p)));
   }
 
-  void _setLadder(List<String> keys, List<GateRung> ladder) {
-    final p = v.onFailure;
-    final ladders = {...p.ladders};
-    final errors = {...p.errors};
-    final warnings = {...p.warnings};
-    for (final k in keys) {
-      ladders[k] = List.unmodifiable(ladder);
-      errors.remove(k);
-      warnings.remove(k);
-    }
-    widget.onChanged(
-      v.copyWith(
-        onFailure: GatePolicy(
-          ladders: Map.unmodifiable(ladders),
-          errors: Map.unmodifiable(errors),
-          warnings: Map.unmodifiable(warnings),
-        ),
-      ),
-    );
-  }
+  void _setLadder(List<String> keys, List<GateRung> ladder) => widget.onChanged(
+    v.copyWith(onFailure: v.onFailure.withLadder(keys, ladder)),
+  );
 
   Future<void> _edit(_Row row) async {
     final key = row.keys.first;

@@ -49,7 +49,7 @@ Cada projeto passa a dizer **o que o app faz quando uma verificação da etapa f
 ### Teto e cota
 
 - R7 · **Teto por etapa.** As tentativas automáticas de uma etapa (corrigir, refazer, escalar) somam os tokens das sessões e turnos que gastaram. Antes de cada tentativa nova, se a soma passou de `teto-tokens-etapa` (padrão 400 mil), a etapa para com "aguardando você: teto de 400 mil tokens da etapa (412 mil gastos)". A primeira execução da etapa não conta para o teto; só as tentativas.
-- R8 · **Cota.** Antes de cada tentativa que chama o agente, o app lê a cota do provedor que vai rodar (o mesmo leitor da SPEC-109 R6). Acima de `cota-maxima` (padrão 90% da janela de 5 h), a etapa para com o motivo e o horário de renovação. Se o desvio por cota da SPEC-109 R5 estiver ligado e houver reserva, a tentativa vai para o outro provedor, como hoje. Sem leitura de cota, só o teto vale.
+- R8 · **Cota.** Antes de cada tentativa que chama o agente, o app lê a cota do provedor que vai rodar (o mesmo leitor da SPEC-109 R6). A partir de `cota-maxima` (padrão 90% da janela de 5 h; com a janela em 90% a etapa já para), a etapa para com o motivo e o horário de renovação. Se o desvio por cota da SPEC-109 R5 estiver ligado e houver reserva pronta (com cota e disponível), a tentativa vai para o outro provedor, como hoje; sem reserva, a etapa para pela cota. Sem leitura de cota, só o teto vale.
 
 ### Seguir com aviso
 

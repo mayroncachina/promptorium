@@ -6,9 +6,11 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/claude/usage_tracker.dart' show planWindowExpired;
 import '../../core/git/git_service.dart';
 import '../../core/git/worktree_setup.dart';
 import '../../core/process/shell_runner.dart';
+import '../../core/providers/quota_source.dart' show quotaSnapshotProvider;
 import '../../data/providers.dart';
 import '../board/gate_policy.dart';
 import '../board/step_gate.dart';
@@ -75,6 +77,7 @@ class ConflictResolution {
     this.gates = 0,
     this.autoFixUsed = false,
     this.autoAttempts = const [],
+    this.autoTokensBase,
     this.restackMark,
     this.approvedCount,
     this.approvedAt,
@@ -139,6 +142,11 @@ class ConflictResolution {
         ]
       : autoAttempts;
 
+  /// Tokens of the session when the first automatic attempt started: what
+  /// it spent since counts against `teto-tokens-etapa` (SPEC-119 R7). A
+  /// `refazer` carries it to the new resolution.
+  final int? autoTokensBase;
+
   /// Restack mark cleared when the resolution started (restored on undo).
   final String? restackMark;
 
@@ -174,6 +182,7 @@ class ConflictResolution {
     int? gates,
     bool? autoFixUsed,
     List<GateAttempt>? autoAttempts,
+    int? Function()? autoTokensBase,
     TestCount? Function()? approvedCount,
     DateTime? Function()? approvedAt,
   }) => ConflictResolution(
@@ -192,6 +201,9 @@ class ConflictResolution {
     gates: gates ?? this.gates,
     autoFixUsed: autoFixUsed ?? this.autoFixUsed,
     autoAttempts: autoAttempts ?? this.autoAttempts,
+    autoTokensBase: autoTokensBase == null
+        ? this.autoTokensBase
+        : autoTokensBase(),
     restackMark: restackMark,
     approvedCount: approvedCount == null ? this.approvedCount : approvedCount(),
     approvedAt: approvedAt == null ? this.approvedAt : approvedAt(),
@@ -218,6 +230,7 @@ class ConflictResolution {
         for (final a in autoAttempts)
           {'reacao': a.reaction.key, 'impressao': a.fingerprint},
       ],
+    'tokens-base': ?autoTokensBase,
     'marca-restack': ?restackMark,
     if (approvedCount != null) 'contagem-aprovada': approvedCount!.toJson(),
     if (approvedAt != null) 'aprovada-em': approvedAt!.toIso8601String(),
@@ -259,6 +272,7 @@ class ConflictResolution {
                   fingerprint: '${a['impressao'] ?? ''}',
                 ),
         ],
+        autoTokensBase: (j['tokens-base'] as num?)?.toInt(),
         restackMark: str('marca-restack'),
         approvedCount: TestCount.fromJson(j['contagem-aprovada']),
         approvedAt: DateTime.tryParse(str('aprovada-em') ?? ''),
@@ -841,7 +855,7 @@ class ConflictResolver {
       );
       // SPEC-119 R6: the `conflito` ladder decides (default: one fix,
       // then stop, as before).
-      final next = state == ResolutionState.reprovada && r.automatic
+      var next = state == ResolutionState.reprovada && r.automatic
           ? nextReaction(
               policy: config.gate.onFailure,
               report: report,
@@ -850,6 +864,18 @@ class ConflictResolver {
               conflict: true,
             )
           : null;
+      // R7, R8: the cap and the quota before each attempt that calls the
+      // agent.
+      final budget = next == null
+          ? null
+          : _budgetStop(next, r, c.session, config);
+      if (budget != null) {
+        next = GateDecision(
+          reaction: GateReaction.stop,
+          key: next!.key,
+          fingerprint: next.fingerprint,
+        );
+      }
       final autoFix = next?.reaction == GateReaction.fix;
       final autoRedo = next?.reaction == GateReaction.redo;
       if (r.automatic) {
@@ -870,6 +896,10 @@ class ConflictResolver {
               _ when autoRedo =>
                 '$who: o gate reprovou a resolução (${report.summary}). '
                     'O agente vai resolver de novo, do zero.',
+              _ when budget != null =>
+                '$who: o gate reprovou a resolução (${report.summary}) e '
+                    'a resolução automática parou: $budget. As próximas '
+                    'correções são com você.',
               _ =>
                 '$who: o gate reprovou a resolução de novo '
                     '(${report.summary}). As próximas correções são com você.',
@@ -911,6 +941,9 @@ class ConflictResolver {
         autoAttempts: decision == null
             ? null
             : [...r.ladderHistory, _attemptOf(decision)],
+        autoTokensBase: decision == null || r.autoTokensBase != null
+            ? null
+            : () => c.session.tokensIn + c.session.tokensOut,
       ),
     );
     try {
@@ -933,6 +966,31 @@ class ConflictResolver {
     }
   }
 
+  /// Why the `conflito` ladder may not call the agent now (SPEC-119 R7,
+  /// R8): the tokens since its first attempt and the 5 h window of the
+  /// session's provider. Null = go.
+  String? _budgetStop(
+    GateDecision next,
+    ConflictResolution r,
+    Session session,
+    ProjectConfig config,
+  ) {
+    if (!next.reaction.callsAgent) return null;
+    final tokens = session.tokensIn + session.tokensOut;
+    final w = _ref.read(quotaSnapshotProvider(session.provider))?.window(300);
+    final used = w?.usedPercent;
+    return gateBudgetStop(
+      next: next.reaction,
+      spentTokens: r.autoTokensBase == null ? 0 : tokens - r.autoTokensBase!,
+      stepTokenCap: config.gate.stepTokenCap,
+      quotaMax: config.gate.quotaMax,
+      quotaPercent:
+          used != null && !planWindowExpired(w!.resetsAt, DateTime.now())
+          ? used.round()
+          : null,
+    );
+  }
+
   static GateAttempt _attemptOf(GateDecision d) => GateAttempt(
     reaction: d.reaction,
     key: GateKeys.conflict,
@@ -944,7 +1002,13 @@ class ConflictResolver {
   /// already tried. When it cannot (a dirty worktree, a live session), the
   /// resolution stays refused and the person is told.
   Future<void> _redo(String sessionId, GateDecision decision) async {
-    final tried = [...?get(sessionId)?.ladderHistory, _attemptOf(decision)];
+    final before = get(sessionId);
+    final tried = [...?before?.ladderHistory, _attemptOf(decision)];
+    var base = before?.autoTokensBase;
+    if (base == null) {
+      final s = await _ref.read(sessionsRepoProvider).getById(sessionId);
+      if (s != null) base = s.tokensIn + s.tokensOut;
+    }
     try {
       await undo(sessionId);
       await _ref
@@ -952,7 +1016,10 @@ class ConflictResolver {
           .resolveConflict(sessionId, origin: ResolutionOrigin.automatic);
       final r = get(sessionId);
       if (r != null) {
-        await _save(sessionId, r.copyWith(autoAttempts: tried));
+        await _save(
+          sessionId,
+          r.copyWith(autoAttempts: tried, autoTokensBase: () => base),
+        );
       }
     } catch (e) {
       debugPrint('resolução de $sessionId não refeita — $e');
