@@ -577,6 +577,10 @@ class SessionManager extends Notifier<SessionManagerState> {
   /// the same session while the app is open.
   final Map<String, RunContextExtras> _runExtras = {};
 
+  /// SPEC-121 R8: the message a closed session is resumed with ([send]),
+  /// recorded (hash only) by the start it causes.
+  final Map<String, String> _startMessages = {};
+
   /// Set by [shutdown]: exits are not recorded (the next launch marks the
   /// sessions as interrupted) and no new process starts.
   bool _shuttingDown = false;
@@ -796,7 +800,12 @@ class SessionManager extends Notifier<SessionManagerState> {
     }
     var p = await _liveProc(id);
     if (p == null) {
-      await resume(id);
+      _startMessages[id] = msg;
+      try {
+        await resume(id);
+      } finally {
+        _startMessages.remove(id);
+      }
       p = _procs[id];
       if (p == null) return;
     }
@@ -3150,16 +3159,43 @@ class SessionManager extends Notifier<SessionManagerState> {
     required bool aiMemory,
   }) async {
     try {
-      return await collectRunContext(
-        await _runContextInput(
-          session,
-          permissionMode:
-              options.permissionMode?.cliValue ?? session.permissionMode,
-          cwd: cwd,
-          root: root,
-          aiMemory: aiMemory,
-        ),
+      // R8: the first start takes what the caller put in the prompt (once:
+      // the map is emptied); a later start (resume, fork) carries what the
+      // conversation already had — from the last record, which survives a
+      // restart — plus the message it is resumed with.
+      final first = _runExtras.remove(session.id);
+      final message = _startMessages.remove(session.id);
+      var carried = const <RunContextItem>[];
+      RunContextExtras? extras = first;
+      if (first == null) {
+        // A fork reads its parent's; a resume (or a start again) its own.
+        final from = options.resumeId ?? session.id;
+        final before = await ref.read(runContextsRepoProvider).bySession(from);
+        if (before.lastOrNull?.context case final last?) {
+          carried = last.of(RunContextGroup.additions);
+          extras = RunContextExtras(
+            stepKind: last.exec(RunExecKeys.stepKind),
+            quotaDivert: last.exec(RunExecKeys.quotaDivert),
+          );
+        }
+      }
+      final input = await _runContextInput(
+        session,
+        permissionMode:
+            options.permissionMode?.cliValue ?? session.permissionMode,
+        cwd: cwd,
+        root: root,
+        aiMemory: aiMemory,
+        extras: extras,
+        startMessage: message,
       );
+      final ctx = await collectRunContext(input);
+      return carried.isEmpty
+          ? ctx
+          : ctx.merge([
+              for (final i in carried)
+                if (ctx.item(i.group, i.key) == null) i,
+            ]);
     } catch (e) {
       debugPrint('sessão ${session.id}: registro do contexto falhou — $e');
       return null;
@@ -3174,6 +3210,8 @@ class SessionManager extends Notifier<SessionManagerState> {
     required String cwd,
     required String root,
     required bool aiMemory,
+    RunContextExtras? extras,
+    String? startMessage,
   }) async {
     {
       final provider = session.provider;
@@ -3195,7 +3233,6 @@ class SessionManager extends Notifier<SessionManagerState> {
           ];
         }
       }
-      final extras = _runExtras[session.id];
       final mcp = await _mcpRules();
       return RunContextInput(
         root: cwd,
@@ -3221,7 +3258,11 @@ class SessionManager extends Notifier<SessionManagerState> {
         aiMemory: RunAiMemory(hooksActive: aiMemory),
         includeSkills: isClaudeCode(provider),
         mcpRules: mcp,
-        additions: extras?.additions ?? const [],
+        additions: [
+          ...?extras?.additions,
+          if (startMessage != null && startMessage.trim().isNotEmpty)
+            RunAddition('mensagem ao retomar', startMessage),
+        ],
       );
     }
   }
