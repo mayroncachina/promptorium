@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../features/project/project_config.dart';
+import '../claude/claude_args.dart';
 import '../claude/managed_hooks.dart';
 import 'action_classifier.dart';
 import 'permission_level.dart';
@@ -17,16 +18,13 @@ import 'permission_rules_store.dart';
 import 'shell_parse.dart';
 
 /// Whether the session [sessionId] runs in the "Por níveis" access mode
-/// (R6): the single place the screens ask it.
-///
-/// The mode itself (the `AgentAccess` value of T3) does not exist yet, so
-/// no session is in it and the approval card keeps the provider's "Sempre
-/// permitir". When T3 lands, answer from the session's access here (the
-/// live session or its row); tests override it with `true`. Kept
-/// synchronous and away from the database so the card costs nothing in
-/// the other modes.
+/// (R6): the single place the screens ask it. The session row keeps the
+/// mode as `niveis` (T3); a session not loaded yet counts as not in it.
 final usesPermissionLevelsProvider = Provider.family<bool, String>(
-  (ref, sessionId) => false,
+  (ref, sessionId) =>
+      ref.watch(sessionPermissionsProvider(sessionId)).value?.session
+          .permissionMode ==
+      ClaudePermissionMode.levels.cliValue,
 );
 
 /// The user's home (for `~`, `~/.ssh`…).

@@ -52,6 +52,7 @@ class AgentStartOptions {
     required this.workingDirectory,
     required this.mode,
     this.yolo = false,
+    this.levels = false,
     this.sessionId,
     this.resumeId,
     this.forkSession = false,
@@ -65,7 +66,8 @@ class AgentStartOptions {
     this.extras,
   });
 
-  /// Options for an access intent ([AgentAccess.yolo] = edit + [yolo]).
+  /// Options for an access intent ([AgentAccess.yolo] = edit + [yolo],
+  /// [AgentAccess.levels] = edit + [levels]).
   factory AgentStartOptions.forAccess(
     AgentAccess access, {
     required String workingDirectory,
@@ -83,10 +85,13 @@ class AgentStartOptions {
     mode: switch (access) {
       AgentAccess.ask => PromptMode.ask,
       AgentAccess.plan => PromptMode.plan,
-      AgentAccess.edit || AgentAccess.yolo => PromptMode.edit,
+      AgentAccess.edit ||
+      AgentAccess.yolo ||
+      AgentAccess.levels => PromptMode.edit,
       AgentAccess.refine => PromptMode.refine,
     },
     yolo: access == AgentAccess.yolo,
+    levels: access == AgentAccess.levels,
     resumeId: resumeId,
     forkSession: forkSession,
     model: model,
@@ -103,6 +108,10 @@ class AgentStartOptions {
 
   /// No approvals, no sandbox (worktree only, R7).
   final bool yolo;
+
+  /// Por níveis (SPEC-118 R6): the app decides each request by its level
+  /// (worktree only). Ignored with [yolo].
+  final bool levels;
 
   /// New conversation id (UUID).
   final String? sessionId;
@@ -137,6 +146,8 @@ class AgentStartOptions {
   /// Access intent translated by each adapter (R7).
   AgentAccess get access => yolo
       ? AgentAccess.yolo
+      : levels
+      ? AgentAccess.levels
       : switch (mode) {
           PromptMode.ask => AgentAccess.ask,
           PromptMode.plan => AgentAccess.plan,

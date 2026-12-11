@@ -296,7 +296,10 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
   /// The levels of [a] when its session runs "Por níveis"; null otherwise
   /// (the card stays as in the other modes).
   _LevelsView? _levels(PendingApproval a) {
-    if (!ref.watch(usesPermissionLevelsProvider(a.sessionId))) return null;
+    if (a.levels == null &&
+        !ref.watch(usesPermissionLevelsProvider(a.sessionId))) {
+      return null;
+    }
     final perms = ref.watch(sessionPermissionsProvider(a.sessionId)).value;
     if (perms == null) return null;
     final r = a.request;

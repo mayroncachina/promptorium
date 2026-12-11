@@ -38,7 +38,12 @@ enum ProviderCapability {
   /// Sees the skills of `.claude/skills` and `~/.claude/skills` (SPEC-104
   /// R6): natively in the Claude Code, by `skills/extraRoots/set` in the
   /// Codex. False = plano B, "Disponibilizar no Codex" (R10).
-  skillsExtraRoots('Skills do .claude/skills');
+  skillsExtraRoots('Skills do .claude/skills'),
+
+  /// The mode "Por níveis" (SPEC-118 R6, R9): each action AUTO, ASK or
+  /// HUMAN ONLY by its category. Claude Code by the hook plus the app,
+  /// Codex by `untrusted` plus the app, ACP by `session/request_permission`.
+  permissionLevels('Níveis de permissão');
 
   const ProviderCapability(this.label);
 
@@ -160,6 +165,11 @@ class ProviderCapabilities {
         'nativo',
       ),
       ProviderCapability.skillsExtraRoots: CapabilityValue.supported('nativo'),
+      // SPEC-118 R6, R7: `default` + the hook; what is not AUTO reaches the
+      // app as `can_use_tool` (T1, docs/pesquisa/spec-118-sondagem.md).
+      ProviderCapability.permissionLevels: CapabilityValue.supported(
+        'modo default + hook Níveis de permissão',
+      ),
     },
     efforts: ['default', 'low', 'medium', 'high', 'xhigh', 'max'],
   );
@@ -229,6 +239,11 @@ class ProviderCapabilities {
       ProviderCapability.skillsExtraRoots: CapabilityValue.supported(
         'skills/extraRoots/set',
       ),
+      // SPEC-118 R6, T1: under `untrusted` every command asks; the app
+      // decides each one by its level (no hook in the Codex).
+      ProviderCapability.permissionLevels: CapabilityValue.supported(
+        'aprovação untrusted; o app decide cada pedido',
+      ),
     },
   );
 
@@ -237,7 +252,14 @@ class ProviderCapabilities {
       ProviderCapabilities(
         providerId: id,
         displayName: displayName,
-        values: const {ProviderCapability.images: CapabilityValue.supported()},
+        values: const {
+          ProviderCapability.images: CapabilityValue.supported(),
+          // SPEC-118 R6: only what the agent asks by
+          // `session/request_permission`; no hook.
+          ProviderCapability.permissionLevels: CapabilityValue.partial(
+            'só o que o agente pede pelo session/request_permission',
+          ),
+        },
         efforts: const ['default'],
       );
 }

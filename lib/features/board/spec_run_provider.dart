@@ -97,14 +97,16 @@ String codexRunEffort(
 }
 
 /// Access modes of a Codex spec run (R4, decision 3): Editar and, with a
-/// worktree, YOLO. Perguntar and Planejar do not run steps. Without the OS
-/// sandbox, only YOLO runs (decision 15).
+/// worktree, YOLO and Por níveis (SPEC-118 R6). Perguntar and Planejar do
+/// not run steps. Without the OS sandbox, only the full-access ones run
+/// (decision 15).
 List<ClaudePermissionMode> codexRunModes({
   bool worktree = true,
   bool sandbox = true,
 }) => [
   if (sandbox) ClaudePermissionMode.acceptEdits,
   if (worktree) ClaudePermissionMode.skipPermissions,
+  if (worktree) ClaudePermissionMode.levels,
 ];
 
 /// Mode of a Codex spec session (R4): [requested] when it is one of
@@ -213,6 +215,8 @@ String codexRunModeLabel(ClaudePermissionMode mode) => switch (mode) {
   ClaudePermissionMode.acceptEdits => 'Editar · escreve com confirmação',
   ClaudePermissionMode.skipPermissions =>
     'YOLO · só em worktree, sem aprovações',
+  ClaudePermissionMode.levels =>
+    'Por níveis · AUTO roda, ASK pergunta, HUMAN ONLY nunca',
   ClaudePermissionMode.plan => 'Planejar · não executa etapas',
   _ => 'Perguntar · não executa etapas',
 };

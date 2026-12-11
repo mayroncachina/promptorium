@@ -450,6 +450,9 @@ class AcpRun implements ManagedAgentRun {
         'tool_name': '${call['title'] ?? call['kind'] ?? 'ferramenta'}',
         'input': call['rawInput'] is Map ? call['rawInput'] : const {},
         'tool_use_id': call['toolCallId'],
+        // SPEC-118 R6: what the levels classify (`execute`, `edit`, …).
+        'acp_kind': ?call['kind'],
+        if (call['locations'] is List) 'acp_locations': call['locations'],
         if (options.any((o) => o['kind'] == 'allow_always'))
           'permission_suggestions': [
             {'type': 'acp', 'kind': 'allow_always'},
