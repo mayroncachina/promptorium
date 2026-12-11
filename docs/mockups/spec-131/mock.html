@@ -1,0 +1,56 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>SPEC-131 · Atualização no Windows</title>
+<style>
+body{margin:0;background:#0A0B0E;font-family:'IBM Plex Sans','Segoe UI',sans-serif;color:#E7E9EE}
+*{box-sizing:border-box}.mono{font-family:'JetBrains Mono',Consolas,monospace}
+.wrap{display:flex;gap:40px;padding:40px 60px}
+.col{display:flex;flex-direction:column;gap:14px}
+.cap{font:500 12px 'JetBrains Mono',monospace;color:#A0A8B6}.cap b{color:#F2A541;font-weight:500}.cap b.r{color:#F27A6E}.cap b.t{color:#4FD1B5}
+.dlg{width:620px;height:430px;display:flex;border:1px solid #252B35;border-radius:12px;background:#14171D;overflow:hidden}
+.id{width:230px;border-right:1px solid #252B35;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.logo{width:96px;height:96px;border:2px solid #F2A541;border-radius:16px;background:#0E5E55;display:flex;align-items:center;justify-content:center;font-size:44px}
+.name{font-size:20px;font-weight:600}.ver{margin-top:40px;font-size:12px;color:#A0A8B6}
+.main{flex:1;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.hd{display:flex;justify-content:space-between;font-size:14px;font-weight:600}.hd span{color:#A0A8B6;font-weight:400}
+.card{border:1px solid #252B35;border-radius:8px;background:#1A1E26;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.card.amb{border-color:#5C4520;background:#241E12}.card.red{border-color:#5A2E2A;background:#2A1715}
+.ttl{font-size:14px;font-weight:600}.sub{font-size:12px;color:#A0A8B6;line-height:1.5}
+.row{display:flex;gap:8px;align-items:center}
+.btn{padding:6px 12px;border-radius:6px;font-size:13px;font-weight:600;background:#F2A541;color:#1A1206}
+.btn2{padding:6px 12px;border-radius:6px;font-size:13px;border:1px solid #3A4250;color:#E7E9EE}
+.bar{height:4px;border-radius:2px;background:#252B35}.bar i{display:block;height:4px;width:62%;border-radius:2px;background:#F2A541}
+.pkg{font:12px 'JetBrains Mono',monospace;color:#A0A8B6}.pkg b{color:#4FD1B5;font-weight:400}
+.nov{font-size:13px;font-weight:600}.li{font-size:13px;color:#A0A8B6;padding-left:12px}
+.note{width:620px;font-size:12px;color:#A0A8B6;line-height:1.6;border-left:2px solid #3A4250;padding-left:10px}
+</style></head><body>
+<div class="wrap">
+ <div class="col">
+  <div class="cap"><b>1 · disponível</b> · o card escolhe o .zip do Windows, nunca o .tar.gz do Linux</div>
+  <div class="dlg"><div class="id"><div class="logo">⚗️</div><div class="name">Promptorium</div><div class="sub">o laboratório de onde operam seus agentes</div><div class="ver mono">v0.33.0 · Windows</div></div>
+  <div class="main"><div class="hd">Sobre <span>✕</span></div>
+   <div class="card amb"><div class="ttl">Versão 0.34.0 disponível</div><div class="sub">Publicada em 18/12/2026 · Baixa, instala e reinicia o app.</div>
+    <div class="pkg">pacote: <b>promptorium-0.34.0-windows-x64.zip</b> · 31 MB</div>
+    <div class="row"><span class="btn">Atualizar agora</span><span class="btn2">Abrir página da release</span></div></div>
+   <div class="nov">Novidades da 0.34.0</div><div class="li">• [notas da versão]</div></div></div>
+  <div class="note">R1–R3 · o pacote vem de <span class="mono">pickAsset</span> por plataforma. Sem .zip do Windows na release, o card mostra só "Abrir página da release" (estado 3).</div>
+ </div>
+ <div class="col">
+  <div class="cap"><b class="t">2 · instalando</b> · o app não pode sobrescrever o próprio .exe aberto</div>
+  <div class="dlg"><div class="id"><div class="logo">⚗️</div><div class="name">Promptorium</div><div class="ver mono">v0.33.0 · Windows</div></div>
+  <div class="main"><div class="hd">Sobre <span>✕</span></div>
+   <div class="card amb"><div class="ttl">Reiniciando na 0.34.0…</div><div class="sub">O app fecha, um ajudante troca a pasta e abre a versão nova.</div><div class="bar"><i></i></div>
+    <div class="pkg">D:\Programas\Promptorium → <b>.prev</b> · <b>.next</b> → D:\Programas\Promptorium</div></div>
+   <div class="nov">Novidades da 0.34.0</div><div class="li">• [notas da versão]</div></div></div>
+  <div class="note">R4–R5 · o .zip é extraído em <span class="mono">&lt;pasta&gt;.next</span>; um script PowerShell espera o processo terminar, troca as pastas e reabre. Sem a palavra "senha": no Windows não há pkexec.</div>
+ </div>
+</div>
+<div class="wrap" style="padding-top:0">
+ <div class="col">
+  <div class="cap"><b class="r">3 · sem pacote ou pasta protegida</b> · explica e oferece o caminho manual</div>
+  <div class="dlg"><div class="id"><div class="logo">⚗️</div><div class="name">Promptorium</div><div class="ver mono">v0.33.0 · Windows</div></div>
+  <div class="main"><div class="hd">Sobre <span>✕</span></div>
+   <div class="card red"><div class="ttl">Não dá para atualizar sozinho</div><div class="sub">O app está em C:\Program Files\Promptorium, onde ele não pode gravar. Baixe o .zip da 0.34.0 e extraia por cima, ou mova o app para uma pasta sua.</div>
+    <div class="row"><span class="btn">Abrir página da release</span><span class="btn2">Abrir a pasta do app</span></div></div></div></div>
+  <div class="note">R6 · mesma checagem de pasta gravável do Linux (<span class="mono">_writable</span>); só muda o texto.</div>
+ </div>
+</div>
+</body></html>
