@@ -35,7 +35,7 @@ No Windows, o app chama comandos que só existem no Linux e não acha CLIs insta
 
 ### Shell
 
-- R4 · **Comandos do usuário.** Gates, testes, scripts de preparo do worktree e o dev server rodam num shell da plataforma: `bash -c` no Linux; no Windows, Git Bash se existir (`<git>\bin\bash.exe`), senão `cmd.exe /d /s /c`. O shell escolhido aparece no log da etapa (`shell_runner.dart`, `review_service.dart`, `dev_server.dart`).
+- R4 · **Comandos do usuário.** Gates, testes, scripts de preparo do worktree e o dev server rodam num shell da plataforma: `bash -c` no Linux; no Windows, Git Bash se existir (`<git>\bin\bash.exe`, achado pela pasta do `git.exe`), senão `cmd.exe /d /s /c`. **Nunca o `bash` do PATH**: com o WSL instalado, `bash` resolve para `C:\Windows\System32\bash.exe` e o comando roda dentro do Linux do WSL, com outros caminhos e outro git. O shell escolhido aparece no log da etapa (`shell_runner.dart`, `review_service.dart`, `dev_server.dart`).
 - R5 · **Variáveis de ambiente.** As variáveis passadas a scripts (porta do dev server, `GIT_INDEX_FILE`) vão pelo parâmetro `environment` do `Process`, nunca por `env VAR=... cmd` (`git_service.dart:307`).
 
 ### Encerrar
@@ -45,8 +45,10 @@ No Windows, o app chama comandos que só existem no Linux e não acha CLIs insta
 
 ### Arquivos e hooks
 
+- R7a · **Pasta gravável sem `test -w`.** A checagem da pasta em "Criar projeto novo" roda `test -w` (`environment_check.dart:511`), que não existe no Windows: o painel sempre diz "Sem permissão de escrita" e bloqueia a criação. Passa a criar e apagar um arquivo de teste (como o `_writable` do atualizador), nos dois sistemas.
 - R8 · **Sem `chmod` e `du` no Windows.** `chmod` só roda fora do Windows (`app_mcp_config.dart`, `worktree_files.dart`; o `agent_trailer.dart` já faz isso). O tamanho de pastas na higiene do repo é somado em Dart no Windows (`hygiene_scan.dart`).
 - R9 · **Python dos hooks.** Os hooks procuram `python3`, `python` e `py -3`, nesta ordem, e só aceitam um que responda `--version` com Python 3 (descarta o atalho da Store). A mensagem "sem python3" passa a "Python 3 não encontrado" (`managed_hooks.dart`, `codex_hooks.dart` e telas).
+- R9a · **Hook que não roda não pode liberar em silêncio.** Hoje, no Windows, o hook chama o atalho da Store, que sai com código 9009 ("Python was not found"); para o Claude Code, um código diferente de 2 não bloqueia, então **um commit com segredo passa** pelo Vigia de segredos (12 testes mostram `Expected: <0>, Actual: <9009>`). Sem Python válido, o app não registra os hooks e mostra o aviso de "hooks desligados" (o mesmo de quando falta `python3` no Linux), em vez de registrar um hook que falha.
 - R10 · **Hooks de commit.** Os scripts `#!/bin/sh` do repasse (`agent_trailer.dart`) rodam pelo `sh` do Git for Windows, que o git já usa para hooks. A spec só confere isso no Windows e documenta.
 
 ## Decisões
@@ -91,4 +93,7 @@ Sem canvas. Muda só o texto do aviso de Python (R9) e, se P2 for aceita, uma li
 - [ ] No timeout, a árvore de processos é encerrada e nenhum filho fica vivo.
 - [ ] Nenhum `ProcessException` de `chmod`, `which`, `setsid`, `kill`, `env`, `du` ou `sh` no `flutter test` do Windows.
 - [ ] Com Python instalado como `python` ou `py`, os hooks ficam ligados.
+- [ ] Sem Python válido, os hooks não são registrados e o app avisa; nenhum hook quebrado libera um commit com segredo.
+- [ ] Com o WSL instalado, os gates rodam no Git Bash (ou `cmd`), nunca no WSL.
+- [ ] "Criar projeto novo" aceita uma pasta gravável no Windows.
 - [ ] No Linux, o comportamento não muda.

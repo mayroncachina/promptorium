@@ -1,0 +1,89 @@
+---
+id: SPEC-135
+status: rascunho
+versao: 0.33.0
+tipo: correcao
+issue: 522
+depende-de: [SPEC-127]
+---
+
+# Git e arquivos no Windows
+
+[Issue #522](https://github.com/mayroncachina/promptorium/issues/522)
+
+## Objetivo
+
+Três limites do sistema de arquivos do Windows quebram o ciclo de vida dos worktrees e a leitura dos arquivos do projeto: caminhos com mais de 260 caracteres, pastas que não podem ser apagadas enquanto um processo está dentro delas, e fins de linha CRLF. Esta spec trata os três, com o mesmo código nos dois sistemas.
+
+**Causa e evidência** (reproduzidas num Windows 11 em 11/12/2026):
+
+- **Caminho longo.** Os worktrees ficam em `~\.promptorium\worktrees\<repo>\<slug>`, o que já gasta parte dos 260 caracteres. Num repo com um arquivo fundo, `git worktree add` sai com `fatal: cannot create directory ... Filename too long` (código 128). Com `-c core.longpaths=true`, funciona. O app não passa essa opção em nenhum lugar.
+- **Pasta em uso.** Com um processo parado dentro do worktree (terminal, dev server, observador de pastas), `git worktree remove --force` sai com `Permission denied` (código 255). O git já apagou os arquivos e tirou o worktree do registro, mas a pasta vazia fica. O app trata o código como falha e continua achando que o worktree existe (`git_service.dart:442`).
+- **CRLF.** O Git for Windows vem com `core.autocrlf=true`, então specs, `CLAUDE.md` e `config.yml` chegam com `\r\n`. O código tem 187 `split('\n')`. Algumas leituras já tratam `\r` (o frontmatter em `spec_file.dart`), outras não: num teste, a montagem do corpo da issue não achou `## Requisitos`.
+
+### Exemplo
+
+> No Windows, a pessoa executa uma spec num projeto Next.js com `node_modules` fundo e, no fim, faz o merge.
+>
+> Hoje: a criação do worktree falha com "Filename too long". Se passar, no merge o terminal do worktree ainda está aberto, a remoção dá erro e o worktree aparece de novo no Quadro, vazio.
+>
+> Depois: o worktree é criado com `core.longpaths`. Na remoção, o app encerra o que roda ali, tenta de novo e, se o git já tirou o worktree do registro, apaga a pasta vazia e segue.
+
+## Requisitos
+
+### Caminho longo
+
+- R1 · **`core.longpaths`.** No Windows, toda chamada ao git feita pelo app passa `-c core.longpaths=true` (no `_git` de `git_service.dart` e nas chamadas diretas). No Linux, a opção não é passada (é ignorada lá, mas não precisa).
+- R2 · **Aviso antes.** O Ambiente avisa quando a pasta dos worktrees já é longa (SPEC-132 R6). Com o Windows sem "caminhos longos" ligado no registro (`LongPathsEnabled`), o app avisa que outros programas (npm, Flutter) podem falhar mesmo com o git funcionando.
+
+### Remover worktree
+
+- R3 · **Ordem.** Antes de `git worktree remove`, o app encerra o que ele mesmo abriu ali: dev server (já faz, `beforeRemoveWorktree`), terminal do worktree, sessões e o observador de pastas (`DirWatcher`), que no Windows prende a pasta.
+- R4 · **Nova tentativa.** Se a remoção falhar com "Permission denied" ou "being used by another process", o app espera e tenta de novo (3 vezes, até ~2 s no total).
+- R5 · **Resultado pelo estado, não pelo código.** Depois da remoção, o app confere `git worktree list`. Se o worktree saiu do registro, a remoção conta como feita, e uma pasta vazia que sobrou é apagada (ou fica para a limpeza da Higiene). Se ainda está no registro, o erro aparece com o motivo e "Tentar de novo".
+
+### Fins de linha
+
+- R6 · **Ler sem `\r`.** Os arquivos do projeto lidos pelo app (specs, `CLAUDE.md`, `AGENTS.md`, `config.yml`, skills, agentes, notas) passam por uma função `readTextNormalized` que troca `\r\n` por `\n` para análise. As posições usadas para editar continuam valendo no texto original.
+- R7 · **Escrever do jeito que estava.** Ao editar um arquivo (status da spec, `depende-de`, issue), o app mantém o fim de linha que o arquivo já usa. Arquivo novo usa `\n`.
+- R8 · **Saída de processos.** Saídas de CLIs são divididas com `LineSplitter` (que aceita `\r\n`), não `split('\n')`.
+
+## Decisões
+
+- D1 · **`-c core.longpaths=true` por chamada**, sem mudar a configuração global do git da pessoa.
+- D2 · **Conferir o registro do git** em vez de confiar no código de saída: é o que diz se o worktree ainda existe.
+- D3 · **Não forçar `\n` no checkout** (sem `.gitattributes` imposto ao projeto da pessoa): o app se adapta ao arquivo.
+
+## Perguntas em aberto
+
+- P1 · Oferecer ligar `LongPathsEnabled` (precisa de administrador)? (recomendação: só explicar no aviso, com o link da Microsoft)
+- P2 · Pasta vazia que sobrou: apagar na hora ou deixar para a Higiene? (recomendação: tentar na hora, e a Higiene pega o que sobrar)
+
+## Fora do escopo
+
+- Encerrar processos que o app não abriu (um terminal da própria pessoa dentro do worktree): o app só explica qual pasta está em uso.
+- O `core.autocrlf` dos repositórios temporários dos testes (SPEC-130).
+
+## Design
+
+- **Git:** `lib/core/git/git_service.dart` (`_git` com `core.longpaths` no Windows; `removeWorktree` com R3–R5).
+- **Arquivos:** `lib/core/fs/text_file.dart` (`readTextNormalized`, `writeKeepingEol`), usado por `spec_file.dart`, `issue_body.dart`, `agent_file.dart`, skills e `project_config.dart`.
+- **Processos:** troca de `split('\n')` por `LineSplitter` nas saídas de CLIs.
+
+## Telas
+
+Sem canvas. O erro de remoção ganha o motivo e "Tentar de novo" no cartão que já existe.
+
+## Tarefas
+
+- T1 · **`core.longpaths`** (R1, R2). Verificar: no Windows, `git worktree add` de um repo com caminho de 300 caracteres funciona pelo app.
+- T2 · **Remoção** (R3–R5). Verificar: teste com processo falso preso na pasta; no Windows, merge com o terminal do worktree aberto.
+- T3 · **CRLF** (R6–R8). Verificar: testes de spec, issue e config com arquivos CRLF, nos dois sistemas; editar o status mantém CRLF.
+
+## Critérios de aceite
+
+- [ ] No Windows, worktrees com caminhos acima de 260 caracteres são criados.
+- [ ] Remover um worktree com o terminal do app aberto nele funciona sem sobrar worktree fantasma.
+- [ ] Specs, `CLAUDE.md` e `config.yml` com CRLF são lidos como os com LF.
+- [ ] Editar uma spec CRLF pelo app não troca os fins de linha do arquivo.
+- [ ] No Linux, nada muda.

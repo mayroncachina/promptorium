@@ -33,7 +33,7 @@ No Windows, os pontos em que o app conversa com o sistema não funcionam: abrir 
 - R4 · **Colar imagem.** No Windows, a imagem da área de transferência é lida pelo PowerShell (`Get-Clipboard -Format Image`) ou por API nativa, salva como PNG temporário (`clipboard_image.dart`).
 - R5 · **Notificações.** No Windows, as notificações do app usam notificações do sistema (toast) por um pacote com suporte a Windows ou por PowerShell, com o mesmo texto e o mesmo clique (abrir a sessão) do Linux (`desktop_notifications.dart`, `app_notifier.dart`, `agent_alerts.dart`).
 - R6 · **Bandeja.** O ícone da bandeja e o radar (SPEC-020, SPEC-041) ligam também no Windows, com ícone `.ico` (`main.dart`, `tray_service.dart`).
-- R7 · **Identificador e pasta `windows/`.** A pasta `windows/` passa a ser versionada, com nome da empresa, produto, ícone e versão do Promptorium no `Runner.rc`. O banco vai para `%APPDATA%\promptorium` (ou o identificador escolhido), e o CI (`build-windows`) deixa de rodar o `flutter create`.
+- R7 · **Identificador e pasta `windows/`.** Hoje a janela e a barra de tarefas mostram o ícone do Flutter e o `.exe` diz `CompanyName "com.example"`. A pasta `windows/` passa a ser versionada, com nome da empresa, produto, ícone e versão do Promptorium no `Runner.rc`. O banco vai para `%APPDATA%\promptorium` (ou o identificador escolhido), e o CI (`build-windows`) deixa de rodar o `flutter create`.
 
 ## Decisões
 

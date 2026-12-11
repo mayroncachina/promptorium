@@ -31,6 +31,7 @@ No Windows, o app não sabe onde fica a pasta do usuário e monta caminhos que s
 - R2 · **Trocar os usos.** Os 33 pontos que leem `HOME` passam a usar `userHome()`. A lista está em Design.
 - R3 · **Montar caminhos com `package:path`.** Caminhos de arquivos locais (worktrees, run, cache, `.claude`, `.codex`, `.promptorium`) são montados com `p.join`. Caminhos que vão para o git, URLs ou chaves do banco continuam com `/`.
 - R4 · **Comparar caminhos normalizados.** Toda comparação de prefixo ou igualdade entre caminhos locais usa `p.isWithin`, `p.equals` ou `p.normalize` (e, no Windows, sem diferenciar maiúsculas). Vale para `tildePath`, para "Caminho fora do worktree" e para a associação de arquivos a worktrees.
+- R4a · **Editor de código.** A guarda de `worktree_files.dart:258` e `:268`, que compara com `'$realRoot/'`, passa a usar `p.isWithin` com os caminhos resolvidos. Hoje, no Windows, todo arquivo dá "Caminho fora do worktree" e o editor não abre nem salva (o teste recebe `NotOpened`).
 - R5 · **Caminho da saída do git.** Caminhos que o git devolve (`rev-parse --show-toplevel`, `worktree list`) são convertidos com `p.normalize` antes de comparar com caminhos do app.
 - R6 · **Cache e dados.** No Windows, os caches que hoje usam `$XDG_CACHE_HOME` ou `~/.cache` (`prototype_thumbnails.dart`, `preview_browser.dart`) passam para `%LOCALAPPDATA%\promptorium`.
 - R7 · **`~` na tela.** `tildePath` mostra `~\...` no Windows, com a barra do sistema.
@@ -71,6 +72,7 @@ Sem canvas: nenhuma tela muda. O PR leva prints do app no Windows mostrando o wo
 ## Critérios de aceite
 
 - [ ] Com o app aberto pelo Explorer (sem `HOME`), o worktree é criado em `%USERPROFILE%\.promptorium\worktrees`.
+- [ ] O editor de código abre e salva arquivos do worktree no Windows.
 - [ ] Nenhuma pasta `.promptorium` aparece na raiz de `C:\` ou `D:\`.
 - [ ] O app acha os transcripts em `%USERPROFILE%\.claude`.
 - [ ] `~\...` aparece nas telas que encurtam caminhos.
