@@ -174,6 +174,9 @@ void main() {
     ) as Map<String, dynamic>;
     expect(config['niveis_allow'], isTrue);
     expect(config['permissoes'], isNotNull);
+    // The Vigia de segredos rides along (decided 11/12): AUTO commits and
+    // pushes without asking, so the hook checks what they send.
+    expect(config['segredos'], isNotNull);
     final settings = jsonDecode(
       File(settingsFile!).readAsStringSync(),
     ) as Map<String, dynamic>;
@@ -191,5 +194,44 @@ void main() {
       ),
       hasLength(1),
     );
+
+    // The Vigia stopped a commit: its log line becomes a note too.
+    File(hooks.logOf(key)).writeAsStringSync(
+      '${jsonEncode({
+        'evento': 'segredo',
+        'acao': 'commit',
+        'achados': [
+          {'regra': 'aws', 'arquivo': '.env'},
+        ],
+      })}\n',
+      mode: FileMode.append,
+    );
+    run.emit(resultLine());
+    await settle();
+    final title = secretBlockTitle('commit', 1);
+    expect(
+      (await events(r.conversationId)).where((j) => j.contains(title)),
+      hasLength(1),
+    );
   });
+
+  test(
+    'Claude: with the Vigia de segredos off, the levels hook goes alone',
+    () async {
+      if (!await pythonAvailable()) return;
+      final hooks = ManagedHooks(runBase: '${tmp.path}/run');
+      await boot(hooks: hooks);
+      await c.read(appSettingsProvider.notifier).set(levelsDefaultKey, '1');
+      await c
+          .read(appSettingsProvider.notifier)
+          .set(ManagedHook.secrets.settingKey, '0');
+      final r = await c.read(vibeServiceProvider).start(ws, 'Botão azul');
+      final key = conversationHookKey(r.conversationId);
+      final config = jsonDecode(
+        File('${hooks.dirOf(key)}/hooks-config.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      expect(config['niveis_allow'], isTrue);
+      expect(config.containsKey('segredos'), isFalse);
+    },
+  );
 }

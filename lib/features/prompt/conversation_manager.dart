@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/claude/claude_event.dart';
 import '../../core/claude/managed_hooks.dart';
+import '../../core/secrets/secret_guard.dart';
 import '../../core/claude/run_extensions.dart';
 import '../../core/claude/run_prefs.dart';
 import '../../core/claude/usage_tracker.dart';
@@ -752,6 +753,7 @@ class ConversationManager extends Notifier<ConversationManagerState> {
                                 classifier!,
                                 cwd: cwd,
                                 root: ws.path,
+                                workspaceId: conv.workspaceId,
                               )
                             : null) ??
                         await runSettingsFile(ref)
@@ -1033,6 +1035,7 @@ class ConversationManager extends Notifier<ConversationManagerState> {
     Future<ActionClassifier> Function() classifier, {
     required String cwd,
     required String root,
+    required int workspaceId,
   }) async {
     final hooks = ref.read(managedHooksProvider);
     if (hooks == null) return null;
@@ -1041,9 +1044,25 @@ class ConversationManager extends Notifier<ConversationManagerState> {
     try {
       if (!await pythonAvailable()) return null;
       final config = ProjectConfig.loadSync(root);
+      // SPEC-085 R1 (decided 11/12): AUTO lets the agent commit and push
+      // without asking, so the Vigia de segredos checks them in the hook,
+      // as in the sessions, and not only at the VIBE's gate.
+      final enabled = {ManagedHook.block};
+      Map<String, Object?>? secrets;
+      if (settings.get(ManagedHook.secrets.settingKey) != '0') {
+        try {
+          secrets = await ref
+              .read(secretGuardProvider)
+              .hookJson(workspaceId: workspaceId, root: cwd);
+          enabled.add(ManagedHook.secrets);
+        } catch (e) {
+          debugPrint('conversa $key: regras do vigia não preparadas — $e');
+        }
+      }
       final plan = hooks.plan(
         key,
-        enabled: {ManagedHook.block},
+        enabled: enabled,
+        secrets: secrets,
         rules: blockRules(
           projectGlobs: config.blockedCommands,
           root: root,
