@@ -835,11 +835,580 @@ def mask_command(cmd, sc):
     return cmd if len(cmd) <= 300 else cmd[:300] + "…"
 
 
+# --- Níveis de permissão (SPEC-118) -----------------------------------------
+# Same classification as lib/core/permissions/action_classifier.dart, over
+# the data it exports (`permissoes` of hooks-config.json);
+# test/core/permissions/permission_parity_test.dart compares both. Only a
+# function for now: the hook does not answer from it yet (SPEC-118 T3; the
+# order there must stay HUMAN ONLY → Vigia de segredos → allow, D9).
+
+PERM_RANK = {"auto": 0, "ask": 1, "human-only": 2}
+PERM_HEREDOC = re.compile(
+    r"""(?<!<)<<(?!<)-?[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([A-Za-z0-9_]+))""")
+PERM_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+PERM_REDIRECT = re.compile(r"^[0-9&]*(>>|>\||>|<<<|<<-?|<)(.*)$")
+PERM_GIT_FLAGS = ("--no-pager", "-P", "--paginate", "-p", "--no-optional-locks",
+                  "--bare")
+
+
+def perm_strip_heredocs(cmd):
+    out, pending = [], []
+    for line in cmd.split("\n"):
+        if pending:
+            if line.strip() == pending[0]:
+                pending.pop(0)
+            continue
+        out.append(line)
+        for m in PERM_HEREDOC.finditer(line):
+            g = m.group(1)
+            if g is None:
+                g = m.group(2)
+            if g is None:
+                g = m.group(3)
+            pending.append(g)
+    return "\n".join(out)
+
+
+def perm_matching(s, k):
+    depth, q, i = 0, None, k
+    while i < len(s):
+        c = s[i]
+        if q is not None:
+            if c == "\\" and q == '"':
+                i += 2
+                continue
+            if c == q:
+                q = None
+        elif c == "\\":
+            i += 2
+            continue
+        elif c in "'\"":
+            q = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return len(s)
+
+
+def perm_split(s):
+    out = []
+    st = {"buf": "", "subs": [], "piped": False}
+
+    def flush(next_piped):
+        t = st["buf"].strip()
+        if t:
+            out.append((t, st["piped"]))
+        out.extend(st["subs"])
+        st["buf"], st["subs"], st["piped"] = "", [], next_piped
+
+    q, i, n = None, 0, len(s)
+    while i < n:
+        c = s[i]
+        if q == "'":
+            st["buf"] += c
+            if c == "'":
+                q = None
+            i += 1
+            continue
+        if c == "\\" and i + 1 < n:
+            st["buf"] += s[i:i + 2]
+            i += 2
+            continue
+        if c == "$" and s.startswith("$((", i):
+            j = perm_matching(s, i + 1)
+            st["buf"] += s[i:j + 1]
+            i = j + 1
+            continue
+        if c == "$" and i + 1 < n and s[i + 1] == "(":
+            j = perm_matching(s, i + 1)
+            st["subs"].extend(perm_split(s[i + 2:j]))
+            st["buf"] += "$(…)"
+            i = j + 1
+            continue
+        if c == "`":
+            j = s.find("`", i + 1)
+            if j < 0:
+                j = n
+            st["subs"].extend(perm_split(s[i + 1:j]))
+            st["buf"] += "`…`"
+            i = j + 1
+            continue
+        if q == '"':
+            st["buf"] += c
+            if c == '"':
+                q = None
+            i += 1
+            continue
+        if c in "'\"":
+            q = c
+            st["buf"] += c
+            i += 1
+            continue
+        if s.startswith("&&", i) or s.startswith("||", i):
+            flush(False)
+            i += 2
+            continue
+        if c in ";\n()":
+            flush(False)
+            i += 1
+            continue
+        if c == "|":
+            flush(True)
+            i += 1
+            continue
+        if c == "&":
+            if st["buf"].endswith(">") or s.startswith(">", i + 1):
+                st["buf"] += c
+                i += 1
+                continue
+            flush(False)
+            i += 1
+            continue
+        st["buf"] += c
+        i += 1
+    flush(False)
+    return out
+
+
+def perm_split_shell(cmd):
+    return perm_split(perm_strip_heredocs(cmd))
+
+
+def perm_words(s):
+    words, cur, has, q, i, n = [], "", False, None, 0, len(s)
+    while i < n:
+        c = s[i]
+        if q == "'":
+            if c == "'":
+                q = None
+            else:
+                cur += c
+            i += 1
+            continue
+        if q == '"':
+            if c == "\\" and i + 1 < n and s[i + 1] in '"\\$`':
+                cur += s[i + 1]
+                i += 2
+                continue
+            if c == '"':
+                q = None
+            else:
+                cur += c
+            i += 1
+            continue
+        if c == "\\" and i + 1 < n:
+            cur += s[i + 1]
+            has = True
+            i += 2
+            continue
+        if c in "'\"":
+            q = c
+            has = True
+            i += 1
+            continue
+        if c in " \t\r\n":
+            if has:
+                words.append(cur)
+            cur, has = "", False
+            i += 1
+            continue
+        cur += c
+        has = True
+        i += 1
+    if has:
+        words.append(cur)
+    return words
+
+
+def perm_normalize(words):
+    w = list(words)
+    while len(w) > 1:
+        if PERM_ASSIGN.match(w[0]) or w[0] in ("env", "time", "nohup"):
+            w = w[1:]
+            continue
+        if w[0] == "timeout" and len(w) > 2:
+            w = w[2:]
+            continue
+        break
+    if w:
+        base = w[0][w[0].rfind("/") + 1:]
+        if base:
+            w[0] = base
+    git_dir = None
+    if w and w[0] == "git":
+        i = 1
+        while i < len(w):
+            a = w[i]
+            if a == "-C" and i + 1 < len(w):
+                git_dir = w[i + 1]
+                i += 2
+            elif a == "-c" and i + 1 < len(w):
+                i += 2
+            elif a in PERM_GIT_FLAGS or a.startswith("--git-dir=") or \
+                    a.startswith("--work-tree=") or a.startswith("--namespace="):
+                i += 1
+            else:
+                break
+        w = ["git"] + w[i:]
+    return w, git_dir
+
+
+def perm_script(w):
+    if not w or w[0] not in ("sh", "bash", "zsh", "dash"):
+        return None
+    i = 1
+    while i < len(w) and w[i].startswith("-"):
+        if not w[i].startswith("--") and "c" in w[i]:
+            return w[i + 1] if i + 1 < len(w) else None
+        i += 1
+    return None
+
+
+def perm_resolve(p, cwd, home):
+    s = p
+    if s == "~" or s.startswith("~/"):
+        s = home + s[1:]
+    elif s == "$HOME" or s.startswith("$HOME/"):
+        s = home + s[5:]
+    elif s == "${HOME}" or s.startswith("${HOME}/"):
+        s = home + s[7:]
+    if not s.startswith("/"):
+        s = cwd + "/" + s
+    segs = []
+    for part in s.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if segs:
+                segs.pop()
+            continue
+        segs.append(part)
+    return "/" + "/".join(segs)
+
+
+def perm_inside(path, d):
+    return d == "/" or path == d or path.startswith(d + "/")
+
+
+def perm_redirects(w):
+    args, writes, reads = [], [], []
+    i = 1
+    while i < len(w):
+        t = w[i]
+        m = PERM_REDIRECT.match(t)
+        if m:
+            op, rest = m.group(1), m.group(2)
+            if rest == "" and i + 1 < len(w):
+                rest = w[i + 1]
+                i += 1
+            if op.startswith(">") and rest and not rest.startswith("&"):
+                writes.append(rest)
+            elif op == "<" and rest:
+                reads.append(rest)
+            i += 1
+            continue
+        args.append(t)
+        i += 1
+    return args, writes, reads
+
+
+def perm_join(w):
+    return " ".join(x.replace("\n", " ") for x in w)
+
+
+class PermClassifier:
+    def __init__(self, pc):
+        self.pc = pc
+        self.home = pc["home"]
+        self.dir = pc["pasta"]
+
+    def command(self, cmd):
+        parts = []
+        self.segments(perm_split_shell(cmd), {"cwd": self.dir}, parts)
+        if not parts:
+            t = cmd.strip()
+            parts.append(self.levels(t, t, "sem-categoria", "nenhum padrão casou"))
+        return self.decision(parts)
+
+    def decision(self, parts):
+        level = "auto"
+        for p in parts:
+            if PERM_RANK[p["nivel"]] > PERM_RANK[level]:
+                level = p["nivel"]
+        msg = None
+        if level == "human-only":
+            dec = next(p for p in parts if p["nivel"] == level)
+            msg = "Promptorium: %s é feito pela pessoa. Pare aqui e avise." % dec["acao"]
+        return {"partes": parts, "nivel": level, "mensagem": msg}
+
+    def segments(self, segs, st, out):
+        for text, piped in segs:
+            w, git_dir = perm_normalize(perm_words(text))
+            if not w:
+                continue
+            script = perm_script(w)
+            if script is not None:
+                self.segments(perm_split_shell(script), st, out)
+                continue
+            norm = perm_join(w)
+            cat, rule = self.categorize(text, piped, w, norm, git_dir, st["cwd"])
+            out.append(self.levels(text, norm, cat, rule))
+            if w[0] == "cd":
+                if len(w) == 1:
+                    st["cwd"] = self.home
+                elif w[1] != "-":
+                    st["cwd"] = perm_resolve(w[1], st["cwd"], self.home)
+
+    def categorize(self, text, piped, w, norm, git_dir, cwd):
+        pc = self.pc
+        for r in pc.get("bloquear", []):
+            if re.search(r["re"], text) or re.search(r["re"], norm):
+                return "so-a-pessoa", r["nome"]
+        args, writes, reads = perm_redirects(w)
+        flagless = [a for a in args if not a.startswith("-")]
+        paths = [w[0]] + flagless + writes + reads
+        for r in pc["regras"]:
+            k = r["tipo"]
+            hit = None
+            if k == "re":
+                hit = r["nome"] if re.search(r["re"], norm) else None
+            elif k == "rm-raiz":
+                hit = self.rm_root(flagless, cwd) if w[0] == "rm" else None
+            elif k == "push-principal":
+                hit = self.push_main(w)
+            elif k == "segredo-home":
+                hit = self.home_secret(paths, cwd)
+            elif k == "pipe-exec":
+                hit = r["nome"] if self.pipe_exec(piped, w) else None
+            elif k == "segredo-projeto":
+                hit = self.project_secret(paths, cwd)
+            elif k == "fora":
+                hit = r["nome"] if self.outside(w, flagless, writes, git_dir, norm,
+                                                cwd) else None
+            elif k == "comando-projeto":
+                hit = self.project_command(norm)
+            elif k == "redirecao":
+                hit = r["nome"] if any(not t.startswith("/dev/") for t in writes) \
+                    else None
+            if hit is not None:
+                return r["categoria"], hit
+        return "sem-categoria", "nenhum padrão casou"
+
+    def rm_root(self, args, cwd):
+        for a in args:
+            p = a.rstrip("*")
+            if not p:
+                continue
+            rp = perm_resolve(p, cwd, self.home)
+            if rp == "/":
+                return "rm -rf na raiz"
+            if rp == self.home or self.home.startswith(rp + "/"):
+                return "rm -rf na home"
+        return None
+
+    def push_main(self, w):
+        if len(w) < 2 or w[0] != "git" or w[1] != "push":
+            return None
+        main = self.pc["principal"]
+        branch = self.pc.get("branch")
+        hit = "push para " + main
+        positional, i = [], 2
+        while i < len(w):
+            a = w[i]
+            if a in ("--all", "--mirror"):
+                return hit
+            if a in ("-o", "--push-option", "--repo", "--receive-pack", "--exec"):
+                i += 2
+                continue
+            if not a.startswith("-"):
+                positional.append(a)
+            i += 1
+        refspecs = positional[1:]
+        if not refspecs:
+            dsts = [branch]
+        else:
+            dsts = []
+            for r in refspecs:
+                s = r.lstrip("+")
+                d = s[s.rfind(":") + 1:] if ":" in s else s
+                if d.startswith("refs/heads/"):
+                    d = d[11:]
+                dsts.append(branch if d in ("", "HEAD") else d)
+        return hit if main in dsts else None
+
+    def home_secret(self, paths, cwd):
+        for t in paths:
+            rp = perm_resolve(t, cwd, self.home)
+            for pre in self.pc["segredos_home"]:
+                full = self.home + "/" + pre
+                if rp == full or rp.startswith(full + "/"):
+                    return "ler ~/" + pre
+        return None
+
+    def pipe_exec(self, piped, w):
+        if not piped or w[0] not in self.pc["interpretadores"]:
+            return False
+        for a in w[1:]:
+            if a == "--":
+                break
+            if not a.startswith("-"):
+                return False
+        return True
+
+    def project_secret(self, paths, cwd):
+        for t in paths:
+            rp = perm_resolve(t, cwd, self.home)
+            base = rp[rp.rfind("/") + 1:]
+            for s in self.pc["segredos_projeto"]:
+                if re.search(s["re"], base):
+                    return s["nome"]
+        return None
+
+    def outside(self, w, args, writes, git_dir, norm, cwd):
+        def out(t):
+            rp = perm_resolve(t, cwd, self.home)
+            return not rp.startswith("/dev/") and not perm_inside(rp, self.dir)
+        if any(out(t) for t in writes):
+            return True
+        if w[0] in self.pc["escreve_todos"] and any(out(a) for a in args):
+            return True
+        if w[0] in self.pc["escreve_ultimo"] and args and out(args[-1]):
+            return True
+        return git_dir is not None and out(git_dir) and \
+            not re.search(self.pc["git_leitura"], norm)
+
+    def project_command(self, norm):
+        for c in self.pc["comandos_projeto"]:
+            if norm == c["prefixo"] or norm.startswith(c["prefixo"] + " "):
+                return c["nome"]
+        return None
+
+    def levels(self, text, norm, cat, rule):
+        pc = self.pc
+        level = pc["niveis"][cat]
+        name = action = rule
+        source = "fabrica"
+        if cat == "so-a-pessoa" and any(r["nome"] == rule for r in pc.get("bloquear", [])):
+            source = "sessao"
+        if level == "ask":
+            for r in pc["regras_app"]:
+                if re.search(r["re"], norm):
+                    level, name, action, source = "auto", r["nome"], r["nome"], "app"
+                    break
+        ignored = []
+        for r in pc["regras_projeto"]:
+            hit = re.search(r["re"], norm) or \
+                (r["origem"] == "bloquear" and re.search(r["re"], text))
+            if not hit:
+                continue
+            lv = r["nivel"]
+            if lv is None:
+                ignored.append(r["padrao"])
+            elif PERM_RANK[lv] > PERM_RANK[level]:
+                level, name, action, source = lv, r["nome"], r["acao"], r["origem"]
+            elif PERM_RANK[level] > PERM_RANK[lv]:
+                ignored.append(r["padrao"])
+        return {"texto": text, "categoria": cat, "regra": name, "nivel": level,
+                "origem": source, "acao": action, "ignoradas": ignored}
+
+    def tool(self, tool, ti):
+        g = self.pc["ferramentas"]
+        if not isinstance(ti, dict):
+            ti = {"command": ti}
+        if tool in g["shell"]:
+            return self.command(perm_shell_command(ti))
+        if tool in g["pergunta"]:
+            return self.one(tool, "pergunta", "pergunta à pessoa")
+        if tool.startswith(self.pc["mcp_app"]):
+            return self.one(tool, "mcp-do-app", "MCP do Promptorium")
+        if tool.startswith("mcp__"):
+            return self.one(tool, "mcp-terceiros", "MCP " + tool.split("__")[1])
+        if tool in g["interna"]:
+            return self.one(tool, "leitura", "ferramenta do agente")
+        if tool in g["leitura"]:
+            path = perm_str(ti.get("file_path") or ti.get("notebook_path")) or \
+                perm_str(ti.get("path"))
+            return self.decision([self.file_part(tool, path, False)])
+        if tool in g["edicao"]:
+            files = ti.get("files")
+            if isinstance(files, list) and files:
+                paths = ["%s" % f for f in files]
+            else:
+                paths = [perm_str(ti.get("file_path") or ti.get("notebook_path")) or
+                         perm_str(ti.get("path"))]
+            return self.decision([self.file_part(tool, p, True) for p in paths])
+        if tool in g["patch"]:
+            parts = [self.file_part(tool, path, True, kind == "Delete File")
+                     for kind, path in PATCH_FILE.findall(patch_text(ti))]
+            return self.decision(parts or [self.file_part(tool, None, True)])
+        if ti.get("command") is not None or ti.get("cmd") is not None:
+            return self.command(perm_shell_command(ti))
+        return self.one(tool, "sem-categoria", "ferramenta sem categoria")
+
+    def one(self, text, cat, rule):
+        return self.decision([self.levels(text, text, cat, rule)])
+
+    def file_part(self, tool, path, write, delete=False):
+        text = tool if path is None else tool + " " + path
+        if path is None:
+            cat, rule = ("editar-na-pasta", "editar arquivo") if write \
+                else ("leitura", "ler arquivo")
+        else:
+            rp = perm_resolve(path, self.dir, self.home)
+            hs = self.home_secret([path], self.dir)
+            ps = self.project_secret([path], self.dir)
+            if hs is not None:
+                cat, rule = "so-a-pessoa", hs
+            elif write and not perm_inside(rp, self.dir):
+                cat, rule = "fora-da-pasta", "fora da pasta da sessão"
+            elif ps is not None:
+                cat, rule = "segredos-do-projeto", ps
+            elif delete:
+                cat, rule = "apagar-na-pasta", "apagar arquivo"
+            elif write:
+                cat, rule = "editar-na-pasta", "editar arquivo"
+            else:
+                cat, rule = "leitura", "ler arquivo"
+        return self.levels(text, text, cat, rule)
+
+
+def perm_str(v):
+    return v if isinstance(v, str) and v else None
+
+
+def perm_shell_command(ti):
+    c = shell_command(ti)
+    return c if isinstance(c, str) else ("" if c is None else str(c))
+
+
+def perm_classify_command(pc, cmd):
+    """The level of a shell command line (SPEC-118 R3)."""
+    return PermClassifier(pc).command(cmd)
+
+
+def perm_classify_tool(pc, tool, ti):
+    """The level of a tool call as the hook receives it."""
+    return PermClassifier(pc).tool(tool, ti)
+
+
 if len(sys.argv) > 2 and sys.argv[1] == "--scan":
     # Tests (secret_parity_test.dart): the findings of a diff on stdin.
     _sc = json.load(open(sys.argv[2], encoding="utf-8"))
     _diff = sys.stdin.buffer.read().decode("utf-8", "replace")
     sys.stdout.write(json.dumps(scan_diff(_diff, _sc), ensure_ascii=False))
+elif len(sys.argv) > 2 and sys.argv[1] == "--classify":
+    # Tests (permission_parity_test.dart): the levels of a list of requests
+    # ({"comando": …} or {"ferramenta": …, "entrada": …}) on stdin.
+    _pc = json.load(open(sys.argv[2], encoding="utf-8"))
+    _reqs = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+    sys.stdout.write(json.dumps([
+        perm_classify_command(_pc, r["comando"]) if "comando" in r
+        else perm_classify_tool(_pc, r["ferramenta"], r.get("entrada") or {})
+        for r in _reqs], ensure_ascii=False))
 else:
     try:
         main()
@@ -861,6 +1430,7 @@ class ManagedHookPlan {
     required this.rules,
     this.formatCommand,
     this.secrets,
+    this.permissions,
   });
 
   final String sessionId;
@@ -873,6 +1443,10 @@ class ManagedHookPlan {
   final List<BlockRule> rules;
   final String? formatCommand;
   final Map<String, Object?>? secrets;
+
+  /// The classifier's data (`ActionClassifier.hookJson`, SPEC-118 R4);
+  /// null = not exported. The script only reads it from T3 on.
+  final Map<String, Object?>? permissions;
 
   bool get isEmpty => enabled.isEmpty;
   String get log => '$dir/hooks.log';
@@ -889,6 +1463,7 @@ class ManagedHookPlan {
     ],
     'formatar': enabled.contains(ManagedHook.format) ? formatCommand : null,
     if (enabled.contains(ManagedHook.secrets)) 'segredos': secretsPath,
+    'permissoes': ?permissions,
   };
 }
 
@@ -956,6 +1531,7 @@ class ManagedHooks {
     required List<BlockRule> rules,
     String? formatCommand,
     Map<String, Object?>? secrets,
+    Map<String, Object?>? permissions,
   }) => ManagedHookPlan(
     sessionId: sessionId,
     dir: dirOf(sessionId),
@@ -968,6 +1544,7 @@ class ManagedHooks {
     rules: rules,
     formatCommand: formatCommand,
     secrets: secrets,
+    permissions: permissions,
   );
 
   /// Writes the plan's folder: the script, its config and the Vigia's
