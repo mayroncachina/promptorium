@@ -2997,6 +2997,9 @@ class SpecRunner {
               tokens: tokens ~/ rows.length,
               model: keepModel ? null : session.model,
               provider: keepModel ? null : session.provider,
+              // E2E B7: the session of the row is the one of its record
+              // (a `refazer` answered in a new session).
+              sessionId: keepModel ? null : session.id,
             );
         // SPEC-121: the run that answered is the session that ran it.
         if (!keepModel) await _linkContext(id, session.id);

@@ -141,7 +141,9 @@ class RunContextsRepo {
   /// For each automatic attempt of [step] (`reaction` set), the record of
   /// the run it answered: the last record of its session started at or
   /// before the attempt (R11). Run 0 of an execution shows it, apart from
-  /// the record of the process that answered (`context_id`).
+  /// the record of the process that answered (`context_id`). A row that
+  /// already points to the new session that answered it (a `refazer`) has
+  /// none there: then the last record of the spec's sessions before it.
   Future<Map<int, SavedRunContext>> originsByStep(
     int specId,
     String step,
@@ -157,22 +159,40 @@ class RunContextsRepo {
             .get();
     final out = <int, SavedRunContext>{};
     final bySessionCache = <String, List<SavedRunContext>>{};
-    for (final a in attempts) {
-      final records = bySessionCache[a.sessionId!] ??= await bySession(
-        a.sessionId!,
-      );
+    List<SavedRunContext>? ofSpec;
+    SavedRunContext? lastBefore(Iterable<SavedRunContext> records, DateTime t) {
       SavedRunContext? origin;
       for (final c in records) {
         // The row's time is stored in seconds; the record keeps its
         // milliseconds.
-        if (c.context.at.difference(a.createdAt) >=
-            const Duration(seconds: 1)) {
-          break;
-        }
+        if (c.context.at.difference(t) >= const Duration(seconds: 1)) break;
         origin = c;
+      }
+      return origin;
+    }
+
+    for (final a in attempts) {
+      final records = bySessionCache[a.sessionId!] ??= await bySession(
+        a.sessionId!,
+      );
+      var origin = lastBefore(records, a.createdAt);
+      if (origin == null) {
+        ofSpec ??= await _bySpecSessions(specId);
+        origin = lastBefore(ofSpec, a.createdAt);
       }
       if (origin != null) out[a.id] = origin;
     }
     return out;
+  }
+
+  /// The records of every session of [specId], oldest first.
+  Future<List<SavedRunContext>> _bySpecSessions(int specId) async {
+    final q =
+        _db.select(_t).join([
+            innerJoin(_db.sessions, _db.sessions.id.equalsExp(_t.sessionId)),
+          ])
+          ..where(_db.sessions.specId.equals(specId))
+          ..orderBy([OrderingTerm.asc(_t.createdAt), OrderingTerm.asc(_t.id)]);
+    return [for (final r in await q.get()) ?_of(r.readTable(_t))];
   }
 }

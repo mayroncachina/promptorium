@@ -130,6 +130,10 @@ class StepContextAttempts extends ConsumerStatefulWidget {
 class _StepContextAttemptsState extends ConsumerState<StepContextAttempts> {
   final _marked = <String>[];
 
+  /// Of the last build: the executions and their entries, oldest first.
+  var _executions = const <List<StepRun>>[];
+  var _entries = const <StepContextEntry>[];
+
   @override
   Widget build(BuildContext context) {
     final runs =
@@ -151,6 +155,8 @@ class _StepContextAttemptsState extends ConsumerState<StepContextAttempts> {
             .value ??
         const <int, SavedRunContext>{};
     final entries = stepContextEntries(executions, records, origins: origins);
+    _executions = executions;
+    _entries = entries;
     final byId = {for (final e in entries) e.id: e};
     _marked.removeWhere((id) => byId[id]?.record == null);
     final attempts = entries.where((e) => e.number > 0).length;
@@ -275,12 +281,7 @@ class _StepContextAttemptsState extends ConsumerState<StepContextAttempts> {
         const SizedBox(width: 6),
         OutlinedButton(
           key: ValueKey('step-context-compare-${e.id}'),
-          onPressed: () => _compareRecords(
-            e.previous!,
-            e.record!,
-            beforeTitle: 'Tentativa anterior',
-            afterTitle: _title(e),
-          ),
+          onPressed: () => _compareEntries(_previousOf(e), e),
           style: OutlinedButton.styleFrom(
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -298,34 +299,57 @@ class _StepContextAttemptsState extends ConsumerState<StepContextAttempts> {
   void _compare(StepContextEntry a, StepContextEntry b) {
     final older = a.row.createdAt.isAfter(b.row.createdAt) ? b : a;
     final newer = identical(older, a) ? b : a;
-    _compareRecords(
-      older.record!,
-      newer.record!,
-      beforeTitle: _title(older),
-      afterTitle: _title(newer),
-    );
+    _compareEntries(older, newer);
   }
 
-  void _compareRecords(
-    SavedRunContext before,
-    SavedRunContext after, {
-    required String beforeTitle,
-    required String afterTitle,
-  }) {
+  /// The entry whose record [e] is compared with (its [previous]).
+  StepContextEntry? _previousOf(StepContextEntry e) {
+    final i = _entries.indexWhere((x) => x.id == e.id);
+    for (var j = i - 1; j >= 0; j--) {
+      if (identical(_entries[j].record, e.previous)) return _entries[j];
+    }
+    return null;
+  }
+
+  /// "passou", "reprovou", "igual"…: how the run of [e] ended (the same
+  /// words as the Tentativas list).
+  String _outcomeOf(StepContextEntry e) {
+    final rows = _executions[e.execution];
+    final attempts = [
+      for (final r in rows)
+        if (r.reaction != null) r,
+    ];
+    final end = rows.lastOrNull?.reaction == null ? rows.last : null;
+    if (e.number > 0) return attemptOutcome(attempts, e.number - 1, end);
+    if (attempts.isNotEmpty) return 'reprovou';
+    return switch (end?.result) {
+      StepRunResult.passed => 'passou',
+      StepRunResult.waived => 'seguiu',
+      null => 'rodando',
+      _ => 'reprovou',
+    };
+  }
+
+  /// Comparar with the model (the record's) and the outcome of each side
+  /// in its header (mockup spec-121/3-comparar); [before] null = the
+  /// record of [after]'s previous entry, unnamed.
+  void _compareEntries(StepContextEntry? before, StepContextEntry after) {
+    final b = before?.record ?? after.previous!;
+    final a = after.record!;
+    RunContextSide side(StepContextEntry? e, SavedRunContext r) =>
+        RunContextSide(
+          context: r.context,
+          title: e == null ? 'Tentativa anterior' : _title(e),
+          hash: r.hash,
+          outcome: e == null ? null : _outcomeOf(e),
+        );
     showRunContextCompare(
       context,
       title: 'Comparar contexto · ${widget.step}',
       git: runContextGit(ref),
-      before: RunContextSide(
-        context: before.context,
-        title: beforeTitle,
-        hash: before.hash,
-      ),
-      after: RunContextSide(
-        context: after.context,
-        title: afterTitle,
-        hash: after.hash,
-      ),
+      openFile: runContextOpenFile(ref),
+      before: side(before, b),
+      after: side(after, a),
     );
   }
 }

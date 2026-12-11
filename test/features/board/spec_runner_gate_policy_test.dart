@@ -155,6 +155,12 @@ void main() {
         GateReport.decode((await f.row('R1')).gateReport)!.stop,
         const GateStop(GateStopKind.ladder),
       );
+      // E2E B7: the refazer row is of the new session that answered it,
+      // the one of its context record.
+      final redo = attempts.last;
+      expect(redo.sessionId, isNot(attempts.first.sessionId));
+      final record = await f.c.read(runContextsRepoProvider).byStepRun(redo.id);
+      if (record != null) expect(record.sessionId, redo.sessionId);
     },
   );
 

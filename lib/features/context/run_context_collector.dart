@@ -225,6 +225,179 @@ Future<_File?> _read(String abs, String rel) async {
   }
 }
 
+/// R14 (E2E B4): what a run with [input] would collect once its checkout
+/// is back at [commit]. "Refazer etapa" resets the worktree to the start
+/// of the step (`reset --hard` + `clean -fd`, then the uncommitted changes
+/// of that moment), so the files the record reads (instructions, spec,
+/// project skills) count as [commit] has them; the ignored ones stay as
+/// they are (the reset keeps them) and so does the rest of [input] (model,
+/// memory of the workspace root, MCP). Read from a scratch folder with a
+/// scratch index: neither the worktree, its index nor the list of
+/// worktrees is touched. When git cannot export, the checkout as it is.
+Future<RunContext> collectRunContextAt(
+  RunContextInput input,
+  String commit,
+) async {
+  final root = input.root;
+  final top = (await _git(root, ['rev-parse', '--show-toplevel']))?.trim();
+  final gitDir = (await _git(root, [
+    'rev-parse',
+    '--absolute-git-dir',
+  ]))?.trim();
+  final prefix =
+      (await _git(root, ['rev-parse', '--show-prefix']))?.trim() ?? '';
+  if (top == null || top.isEmpty || gitDir == null || gitDir.isEmpty) {
+    return collectRunContext(input);
+  }
+  final tmp = await Directory.systemTemp.createTemp('promptorium-redo-ctx-');
+  try {
+    final export = '${tmp.path}/tree';
+    final index = '${tmp.path}/index';
+    await Directory(export).create();
+    Future<String?> scratch(String dir, List<String> args) async {
+      try {
+        final r = await Process.run(
+          'git',
+          [
+            '--no-optional-locks',
+            '--git-dir=$gitDir',
+            '--work-tree=$export',
+            ...args,
+          ],
+          workingDirectory: dir,
+          environment: {'GIT_INDEX_FILE': index},
+          stdoutEncoding: utf8,
+        );
+        if (r.exitCode != 0) return null;
+        final out = r.stdout as String;
+        if (args.first != 'status') return out;
+        // The scratch index is [commit]'s, HEAD is the branch's: what
+        // differs between them is staged here, and says nothing of the
+        // files, which are [commit]'s. Only the changes on disk count.
+        return [
+          for (final rec in out.split('\x00'))
+            if (rec.length > 3 && rec[1] != ' ') rec,
+        ].join('\x00');
+      } on ProcessException {
+        return null;
+      }
+    }
+
+    String? specRel;
+    if (input.specPath case final p? when !p.startsWith('/')) {
+      final abs = '${input.cwd}/$p';
+      final rel = relativeToRoot(abs, top);
+      if (!rel.startsWith('/') && !rel.startsWith('~')) specRel = rel;
+    }
+    bool wanted(String path) {
+      final name = path.split('/').last;
+      return name == agentsMdName ||
+          name == claudeMdName ||
+          path == specRel ||
+          path.startsWith('$prefix.claude/') ||
+          path.startsWith('$prefix.agents/');
+    }
+
+    if (await scratch(export, ['read-tree', commit]) == null) {
+      return await collectRunContext(input);
+    }
+    final listed = await _git(top, [
+      'ls-tree',
+      '-r',
+      '-z',
+      '--name-only',
+      '--full-tree',
+      commit,
+    ]);
+    if (listed == null) return await collectRunContext(input);
+    final paths = [
+      for (final p in listed.split('\x00'))
+        if (p.isNotEmpty && wanted(p)) p,
+    ];
+    if (paths.isNotEmpty &&
+        await scratch(export, [
+              'checkout-index',
+              '-f',
+              '--prefix=$export/',
+              '--',
+              ...paths,
+            ]) ==
+            null) {
+      return await collectRunContext(input);
+    }
+    // What the reset keeps: the ignored files the record reads.
+    final ignored = await _git(top, [
+      'ls-files',
+      '-z',
+      '-o',
+      '-i',
+      '--exclude-standard',
+      '--',
+      ':(glob)**/$agentsMdName',
+      ':(glob)**/$claudeMdName',
+      '$prefix.claude',
+      '$prefix.agents',
+    ]);
+    for (final p in (ignored ?? '').split('\x00')) {
+      if (p.isEmpty) continue;
+      final from = File('$top/$p');
+      if (!from.existsSync()) continue;
+      final to = File('$export/$p');
+      await to.parent.create(recursive: true);
+      await from.copy(to.path);
+    }
+
+    String map(String path) {
+      if (_same(path, top)) return export;
+      if (path.startsWith('$top/')) {
+        return '$export/${path.substring(top.length + 1)}';
+      }
+      return path;
+    }
+
+    // The memory of another checkout (the workspace root) is not reset.
+    final memoryHere =
+        _same(input.memoryRoot, input.cwd) || _same(input.memoryRoot, root);
+    final at = RunContextInput(
+      root: map(root),
+      cwd: map(input.cwd),
+      memoryRoot: memoryHere ? map(input.memoryRoot) : input.memoryRoot,
+      home: input.home,
+      provider: input.provider,
+      model: input.model,
+      cliVersion: input.cliVersion,
+      effort: input.effort,
+      permissionMode: input.permissionMode,
+      compactLimit: input.compactLimit,
+      agent: input.agent,
+      stepKind: input.stepKind,
+      quotaDivert: input.quotaDivert,
+      specPath: input.specPath?.startsWith('/') ?? false
+          ? map(input.specPath!)
+          : input.specPath,
+      stepBodies: input.stepBodies,
+      aiMemory: input.aiMemory,
+      includeSkills: input.includeSkills,
+      mcpServers: input.mcpServers,
+      mcpRules: input.mcpRules,
+      additions: input.additions,
+      at: input.at,
+    );
+    return await collectRunContext(
+      at,
+      git: (dir, args) => dir == export || dir.startsWith('$export/')
+          ? scratch(dir, args)
+          : _git(dir, args),
+    );
+  } finally {
+    try {
+      await tmp.delete(recursive: true);
+    } on FileSystemException {
+      // A temp folder left behind is harmless.
+    }
+  }
+}
+
 /// Collects the record of a run (SPEC-121 R1–R9). Files are read in
 /// parallel and git is asked once for every path (`ls-files -s` and
 /// `status`), so a medium project stays well under 200 ms (R1). Never

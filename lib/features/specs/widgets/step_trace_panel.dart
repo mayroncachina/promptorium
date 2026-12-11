@@ -11,6 +11,7 @@ import '../../board/widgets/gate_report_view.dart';
 import '../../context/widgets/step_context_attempts.dart';
 import '../../board/widgets/spec_steps_panel.dart'
     show rewindStepAction, selectedStepProvider, stepStatusColor;
+import '../../board/widgets/step_attempts_list.dart' show StoppedStepSummary;
 import '../../board/widgets/step_status_motion.dart';
 import '../../review/review_screen.dart' show stepCommitsProvider;
 import '../../review/review_service.dart'
@@ -175,6 +176,18 @@ class StepTracePanel extends ConsumerWidget {
           const Text(
             'Ainda não verificada.',
             style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+          ),
+        // SPEC-119 R13: why the ladder stopped; its attempts are the table
+        // below, with the context of each (SPEC-121 R11).
+        if (step.gateFailed && step.status == StepStatus.needsInput)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: StoppedStepSummary(
+              specId: spec.id,
+              step: step.id,
+              report: step.gate!,
+              showList: false,
+            ),
           ),
         // SPEC-119 R11 + SPEC-121 R11: the attempts of every execution,
         // with the context of each.

@@ -50,10 +50,7 @@ import '../../data/repos/sessions_repo.dart';
 import '../../ui/shell/navigation.dart';
 import '../agents/agent_repository.dart';
 import '../agents/codex_agent.dart';
-import '../board/orchestrator/orchestrator_rules.dart'
-    show orchestratorPrefsProvider;
 import '../board/orchestrator/quota_divert.dart' show QuotaHit;
-import '../board/orchestrator/step_plan.dart' show stepRunPlan;
 import '../board/spec_runner.dart';
 import '../mcp/mcp_rules.dart';
 import '../prompt/conversation_manager.dart' show conversationManagerProvider;
@@ -73,6 +70,8 @@ import '../context/context_tracker.dart';
 import '../context/run_context.dart';
 import '../context/run_context_collector.dart';
 import '../mcp/codex_mcp_state.dart' show codexMcpListProvider;
+import '../mcp/mcp_cli.dart' show McpListEntry;
+import '../mcp/mcp_state.dart' show mcpListProvider;
 import 'run_context_capture.dart';
 import 'timeline.dart';
 import 'timeline_provider.dart';
@@ -3494,9 +3493,27 @@ class SessionManager extends Notifier<SessionManagerState> {
         ref.read(appSettingsProvider)[AppSettingKeys.knownExtensions],
       );
       final off = ref.read(runExtensionsProvider).mcpServers;
+      // The transport, from the `claude mcp list` the app already ran (the
+      // MCP screen, the warm-up after the splash); none is started here.
+      final listed = <String, McpListEntry>{};
+      for (final key in {ref.read(activeWorkspaceProvider)?.path, cwd, null}) {
+        final provider = mcpListProvider(key);
+        if (!ref.exists(provider)) continue;
+        for (final e in ref.read(provider).value ?? const <McpListEntry>[]) {
+          listed.putIfAbsent(e.name, () => e);
+        }
+      }
+      String? transport(String name) => switch (listed[name]) {
+        null => null,
+        final e => e.isHttp ? 'http' : 'stdio',
+      };
       return [
         for (final s in known.servers)
-          RunMcpServer(name: s.name, disabled: off.contains(s.name)),
+          RunMcpServer(
+            name: s.name,
+            transport: transport(s.name),
+            disabled: off.contains(s.name),
+          ),
         for (final name in off)
           if (!known.servers.any((s) => s.name == name))
             RunMcpServer(name: name, disabled: true),
@@ -3519,11 +3536,12 @@ class SessionManager extends Notifier<SessionManagerState> {
     return const [];
   }
 
-  /// The input a new run of [step] of [specId] would collect now (R12,
-  /// R14): in the folder of its last record, with the model, effort and
-  /// provider the next run picks (the Orchestrator's plan of the step; in
-  /// Manual, the last session's). Null when the step has no record, its
-  /// session is gone or its worktree was removed.
+  /// The input "Refazer etapa" of [step] of [specId] would collect (R14):
+  /// in the folder of its last record, with the provider, model and effort
+  /// of the last attempt (the step's session, the one the redo keeps, an
+  /// escalated one included: "refazer = modelo da última tentativa"), not
+  /// the Orchestrator's plan. Null when the step has no record, its session
+  /// is gone or its worktree was removed.
   Future<RunContextInput?> runContextInputFor(int specId, String step) async {
     final records = await ref
         .read(runContextsRepoProvider)
@@ -3532,19 +3550,22 @@ class SessionManager extends Notifier<SessionManagerState> {
     final last = records[records.keys.reduce((a, b) => a > b ? a : b)]!;
     final sid = last.sessionId;
     if (sid == null) return null;
-    var session = await _repo.getById(sid);
-    if (session == null) return null;
-    final cwd = session.worktreePath;
+    final recorded = await _repo.getById(sid);
+    if (recorded == null) return null;
+    final cwd = recorded.worktreePath;
     if (!Directory(cwd).existsSync()) return null;
-    final rows = await ref.read(specStepsRepoProvider).bySpec(specId);
-    final plan = stepRunPlan(step, rows, ref.read(orchestratorPrefsProvider));
-    if (plan != null) {
-      session = session.copyWith(
-        model: plan.rule.model,
-        effort: Value(plan.rule.effort),
-        provider: plan.rule.provider,
-      );
-    }
+    // The same session `SpecRunner.redo` takes its model from.
+    final row = await ref.read(specStepsRepoProvider).byStep(specId, step);
+    final kept = row?.sessionId == null || row!.sessionId == sid
+        ? null
+        : await _repo.getById(row.sessionId!);
+    final session = kept == null
+        ? recorded
+        : recorded.copyWith(
+            model: kept.model,
+            effort: Value(kept.effort),
+            provider: kept.provider,
+          );
     final ws = await ref
         .read(workspacesRepoProvider)
         .getById(session.workspaceId);

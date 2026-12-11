@@ -2119,7 +2119,13 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
     final content = LayoutBuilder(
       builder: (context, c) {
         final listW = c.maxWidth < 1150 ? 220.0 : 260.0;
-        final sideW = c.maxWidth < 1150 ? 280.0 : 320.0;
+        final baseSideW = c.maxWidth < 1150 ? 280.0 : 320.0;
+        // SPEC-121 R11 (E2E B1): the trace of a step brings the table of
+        // its attempts with the context of each (mockup
+        // spec-121/2-tentativas-contexto): the column widens for it.
+        final sideW = tracedStep != null && !proto
+            ? (c.maxWidth * 0.45).clamp(baseSideW, 640.0)
+            : baseSideW;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -2363,7 +2369,10 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
                         children: [
                           Expanded(
                             flex: tracedStep == null ? 1 : 2,
-                            child: SpecStepsPanel(specId: spec.id),
+                            child: SpecStepsPanel(
+                              specId: spec.id,
+                              tracedStep: tracedStep?.id,
+                            ),
                           ),
                           if (tracedStep != null) ...[
                             const Divider(height: 24, color: AppColors.border),
