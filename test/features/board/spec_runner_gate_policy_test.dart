@@ -150,6 +150,11 @@ void main() {
       expect(attempts.map((r) => r.fingerprint).toSet(), hasLength(1));
       expect(attempts.every((r) => r.endedAt != null), isTrue);
       expect(runs.last.result, StepRunResult.failed);
+      // R13: the reason stays in the report (a restart keeps it).
+      expect(
+        GateReport.decode((await f.row('R1')).gateReport)!.stop,
+        const GateStop(GateStopKind.ladder),
+      );
     },
   );
 
@@ -296,6 +301,12 @@ void main() {
       await allNotes(),
       contains(startsWith('R1 aguarda você: teto de 1 tokens da etapa')),
     );
+    // R13: the cap, not "a escada chegou em parar", is kept as the reason.
+    final stop = GateReport.decode((await f.row('R1')).gateReport)!.stop!;
+    expect(stop.kind, GateStopKind.cap);
+    expect(stop.cap, 1);
+    expect(stop.spent, greaterThan(1));
+    expect(stop.title, 'Teto da etapa:');
   });
 
   test('cota: the 5 h window at 91% stops before calling the agent', () async {
@@ -328,6 +339,9 @@ void main() {
         startsWith('R1 aguarda você: janela de 5 h em 91% (limite 90%)'),
       ),
     );
+    final stop = GateReport.decode((await f.row('R1')).gateReport)!.stop!;
+    expect((stop.kind, stop.percent, stop.limit), (GateStopKind.quota, 91, 90));
+    expect(stop.resetsAt, isNotNull);
   });
 
   test('cota with the desvio por cota on but no reserve: the step stops at '
@@ -383,6 +397,45 @@ void main() {
     expect(
       await allNotes(),
       contains('R1 aguarda você: Opus é o topo da escada.'),
+    );
+    expect(
+      GateReport.decode((await f.row('R1')).gateReport)!.stop,
+      const GateStop(GateStopKind.top, detail: 'Opus é o topo da escada'),
+    );
+  });
+
+  test('"Corrigir e verificar" answered without the marker: the gate runs '
+      'anyway, as the ladder\'s corrigir', () async {
+    f = await OrchestratorFixture.create(
+      config:
+          'testes: "false"\n'
+          'verificacao:\n'
+          '  quando-falhar:\n'
+          '    testes: [parar]\n',
+    );
+    final runner = f.c.read(specRunnerProvider);
+    await runner.runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(
+      () async => (await f.states())['R1'] == StepStatus.needsInput,
+    );
+    await settle();
+    final before = GateReport.decode((await f.row('R1')).gateReport)!.at;
+
+    await runner.fixGate(f.spec.id);
+    await waitFor(() async => f.cli.last.writtenJson.length == 2);
+    f.cli.last.emit(resultLine('Tentei, mas não sei se resolveu.'));
+    await waitFor(
+      () async =>
+          GateReport.decode((await f.row('R1')).gateReport)!.at != before,
+    );
+    await waitFor(
+      () async => (await f.states())['R1'] == StepStatus.needsInput,
+    );
+    expect(
+      await allNotes(),
+      contains('Sem ETAPA CONCLUÍDA na correção de R1: verifica mesmo assim.'),
     );
   });
 

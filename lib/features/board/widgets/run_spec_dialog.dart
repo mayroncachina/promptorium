@@ -195,6 +195,7 @@ Future<void> runSpec(
       recordedSpecProvider(ref.read(appSettingsProvider), data.spec.id) ==
           null) {
     final names = await specSubagentNames(ref, data.spec);
+    if (!context.mounted) return;
     final agentLabel = names.isEmpty
         ? null
         : await codexAgentLabelFor(ref, data.spec, o);
@@ -213,16 +214,22 @@ Future<void> runSpec(
       if (choice == CodexSubagentsChoice.claude) o = claudeRunOptions(ref, o);
     }
   }
+  // From here on the card may be gone (it moves to another column as soon
+  // as the session starts): the container, not its `ref`.
   try {
     if (o != null) {
-      await storeRunPlan(ref.read(specStepsRepoProvider), data.spec.id, o);
+      await storeRunPlan(
+        container.read(specStepsRepoProvider),
+        data.spec.id,
+        o,
+      );
       // The line "Revisão" of the plan, for the automatic reviewer (R4, R8).
       await storeReviewRule(
-        ref.read(appSettingsProvider.notifier),
+        container.read(appSettingsProvider.notifier),
         data.spec.id,
         o.auto ? o.review : null,
       );
-      final settings = ref.read(appSettingsProvider.notifier);
+      final settings = container.read(appSettingsProvider.notifier);
       final modeKey = AppSettingKeys.specAutoMode(data.spec.id);
       o.auto
           ? await settings.set(modeKey, o.mode.cliValue)
@@ -231,7 +238,7 @@ Future<void> runSpec(
         await settings.set(specProviderKey(data.spec.id), o.provider);
       }
     }
-    final id = await ref
+    final id = await container
         .read(specRunnerProvider)
         .runNext(
           data.spec.id,
@@ -242,7 +249,7 @@ Future<void> runSpec(
           provider: o?.provider,
         );
     if (o != null) {
-      await ref
+      await container
           .read(appSettingsProvider.notifier)
           .set(permissionModePreferenceKey(o.provider), o.mode.cliValue);
     }
