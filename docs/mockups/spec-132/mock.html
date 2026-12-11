@@ -1,0 +1,50 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>SPEC-132 · Ambiente no Windows</title>
+<style>
+body{margin:0;background:#0A0B0E;font-family:'IBM Plex Sans','Segoe UI',sans-serif;color:#E7E9EE}
+*{box-sizing:border-box}.mono{font-family:'JetBrains Mono',Consolas,monospace}
+.wrap{display:flex;gap:48px;padding:40px 60px;align-items:flex-start}
+.cap{font:500 12px 'JetBrains Mono',monospace;color:#A0A8B6;margin-bottom:12px}.cap b{color:#F2A541;font-weight:500}
+.panel{width:420px;border:1px solid #252B35;border-radius:12px;background:#14171D;padding:16px;display:flex;flex-direction:column;gap:10px}
+.ph{display:flex;justify-content:space-between;font:600 12px 'IBM Plex Sans','Segoe UI',sans-serif;letter-spacing:.08em;color:#A0A8B6}.ph span{color:#F2A541;letter-spacing:0}
+.it{border:1px solid #252B35;border-radius:8px;background:#1A1E26;padding:10px 12px;display:flex;gap:10px}
+.it.red{border-color:#5A2E2A;background:#2A1715}.it.amb{border-color:#5C4520;background:#241E12}
+.mk{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #4FD1B5;color:#4FD1B5;font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.red .mk{border-color:#F27A6E;color:#F27A6E}.amb .mk{border-color:#F2A541;color:#F2A541}
+.bd{flex:1;display:flex;flex-direction:column;gap:4px}
+.t{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.tag{font:600 10px 'JetBrains Mono';padding:2px 6px;border-radius:4px;background:#12241F;color:#4FD1B5}
+.red .tag{background:#3A1D1A;color:#F27A6E}.amb .tag{background:#2A2418;color:#F2A541}
+.s{font-size:12px;color:#A0A8B6;line-height:1.5}
+.cmd{font:12px 'JetBrains Mono';color:#E7E9EE;background:#0B0D10;border:1px solid #252B35;border-radius:6px;padding:6px 8px;display:flex;justify-content:space-between}.cmd span{color:#F2A541}
+.btn2{align-self:flex-start;padding:5px 10px;border-radius:6px;font-size:12px;border:1px solid #3A4250}
+.notes{width:520px;font-size:13px;color:#A0A8B6;line-height:1.7}
+.notes h3{font-size:16px;color:#E7E9EE;margin:0 0 10px}.notes li{margin-bottom:6px}.notes b{color:#E7E9EE}
+.lin{margin-top:24px}
+</style></head><body>
+<div class="wrap">
+ <div>
+  <div class="cap"><b>Windows</b> · Começar › Criar projeto novo › Ambiente</div>
+  <div class="panel">
+   <div class="ph">AMBIENTE <span>↻ Verificar de novo</span></div>
+   <div class="it"><div class="mk">✓</div><div class="bd"><div class="t">Git <span class="tag">OK</span></div><div class="s">2.56.1 · Ana Lima &lt;ana@exemplo.com&gt;</div></div></div>
+   <div class="it"><div class="mk">✓</div><div class="bd"><div class="t">Shell dos comandos <span class="tag">OK</span></div><div class="s">Git Bash · C:\Program Files\Git\bin\bash.exe<br>gates, testes e scripts de preparo rodam aqui</div></div></div>
+   <div class="it"><div class="mk">✓</div><div class="bd"><div class="t">Claude Code <span class="tag">OK</span></div><div class="s">2.1.332 · winget · logado · plano Max</div></div></div>
+   <div class="it amb"><div class="mk">!</div><div class="bd"><div class="t">Python 3 (hooks) <span class="tag">AVISO</span></div><div class="s">Só o atalho da Microsoft Store foi achado. Sem Python, os hooks de bloqueio e de segredos ficam desligados.</div><div class="cmd">winget install Python.Python.3.12 <span>Copiar</span></div></div></div>
+   <div class="it red"><div class="mk">✕</div><div class="bd"><div class="t">GitHub (gh) <span class="tag">BLOQUEIA</span></div><div class="s">gh não encontrado no PATH.</div><div class="cmd">winget install GitHub.cli <span>Copiar</span></div><div class="btn2">Abrir no terminal</div></div></div>
+   <div class="it"><div class="mk">✓</div><div class="bd"><div class="t">Pasta <span class="tag">OK</span></div><div class="s">~\workspace é gravável · caminho com 38 de 260 caracteres</div></div></div>
+  </div>
+ </div>
+ <div class="notes">
+  <h3>O que muda no Windows</h3>
+  <ul>
+   <li><b>R1 · Shell dos comandos</b>: item novo. Mostra qual shell a SPEC-128 escolheu (Git Bash ou cmd). Sem Git Bash vira aviso, com o comando do winget do Git for Windows.</li>
+   <li><b>R2 · Python 3</b>: item novo nos dois sistemas. Descarta o atalho da Store. No Linux o comando sugerido é o do apt.</li>
+   <li><b>R3 · Comandos de instalação por sistema</b>: <span class="mono">winget</span> no Windows, <span class="mono">sudo apt</span> no Linux. Hoje o painel sugere <span class="mono">sudo apt install git</span> também no Windows.</li>
+   <li><b>R4 · Claude Code</b>: diz de onde veio (winget, instalador nativo, npm).</li>
+   <li><b>R5 · "Colar imagens"</b> some no Windows (não depende de xclip, SPEC-129).</li>
+   <li><b>R6 · Caminho longo</b>: a linha da pasta avisa quando o caminho dos worktrees passa de ~200 caracteres.</li>
+  </ul>
+  <div class="lin"><h3>No Linux</h3>O mesmo painel, mesmo código: Shell = bash, Python = python3, comandos com apt. Só os textos vêm da camada de plataforma.</div>
+ </div>
+</div>
+</body></html>

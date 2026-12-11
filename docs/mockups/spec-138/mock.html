@@ -1,0 +1,49 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>SPEC-138 · MCP e skills no Windows</title>
+<style>
+body{margin:0;background:#0A0B0E;font-family:'IBM Plex Sans','Segoe UI',sans-serif;color:#E7E9EE}
+*{box-sizing:border-box}.mono{font-family:'JetBrains Mono',Consolas,monospace}
+.wrap{display:flex;gap:40px;padding:40px 60px;align-items:flex-start}
+.cap{font:500 12px 'JetBrains Mono',monospace;color:#A0A8B6;margin-bottom:12px}.cap b{color:#F27A6E;font-weight:500}.cap b.t{color:#4FD1B5}.cap b.a{color:#F2A541}
+.dlg{width:560px;border:1px solid #252B35;border-radius:12px;background:#191D24;padding:20px 22px;display:flex;flex-direction:column;gap:10px}
+.h{font-size:15px;font-weight:600}.lb{font-size:12px;color:#A0A8B6;margin-top:4px}
+.in{border:1px solid #3A4250;border-radius:6px;padding:8px 10px;font:13px 'JetBrains Mono',Consolas,monospace;background:#0E1014}
+.pre{border:1px solid #252B35;border-radius:6px;padding:8px 10px;font:12px 'JetBrains Mono',Consolas,monospace;background:#0B0D10;color:#A0A8B6;line-height:1.6;word-break:break-all}
+.pre .bad{color:#F27A6E}.pre .ok{color:#4FD1B5}
+.hint{font-size:12px;color:#A0A8B6;line-height:1.5}
+.act{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}.b1{padding:7px 14px;font-size:13px;color:#F2A541}.b2{padding:7px 14px;border-radius:6px;font-size:13px;font-weight:600;background:#F2A541;color:#1A1206}
+.chip{display:inline-flex;gap:6px;align-items:center;font:12px 'JetBrains Mono';padding:4px 8px;border-radius:12px;border:1px solid #5C4520;background:#241E12;color:#F2A541}
+.chip.ok{border-color:#2F6B5E;background:#11201D;color:#4FD1B5}
+.foot{width:560px;border:1px solid #252B35;border-radius:8px;background:#14171D;padding:8px 12px;display:flex;gap:16px;align-items:center;font:12px 'JetBrains Mono';color:#A0A8B6}
+.note{width:560px;font-size:12px;color:#A0A8B6;line-height:1.6;border-left:2px solid #3A4250;padding-left:10px;margin-top:12px}
+</style></head><body>
+<div class="wrap">
+ <div>
+  <div class="cap"><b>hoje</b> · Windows: o caminho perde as barras e o npx não sobe</div>
+  <div class="dlg"><div class="h">Adicionar servidor MCP</div>
+   <div class="lb">Comando e argumentos</div><div class="in">C:\Users\Ana\tools\srv.exe --porta 4010</div>
+   <div class="lb">Comando que será executado</div>
+   <div class="pre">claude mcp add -s project -- meu-srv <span class="bad">C:UsersAnatoolssrv.exe</span> --porta 4010</div>
+   <div class="lb">Comando e argumentos</div><div class="in">npx -y @acme/mcp-server</div>
+   <div class="pre">claude mcp add -s project -- acme <span class="bad">npx</span> -y @acme/mcp-server<br><span class="bad">⚠ no Windows, npx é .cmd e precisa de cmd /c</span></div>
+  </div>
+  <div style="height:20px"></div>
+  <div class="foot">claude 2.1.332 · <span>MCP 1/1</span> <span style="color:#7C8595">(servidor do app ausente, sem aviso)</span></div>
+ </div>
+ <div>
+  <div class="cap"><b class="t">depois</b> · caminhos intactos e cmd /c só no Windows, por baixo</div>
+  <div class="dlg"><div class="h">Adicionar servidor MCP</div>
+   <div class="lb">Comando e argumentos</div><div class="in">C:\Users\Ana\tools\srv.exe --porta 4010</div>
+   <div class="lb">Comando que será executado</div>
+   <div class="pre">claude mcp add -s project -- meu-srv <span class="ok">C:\Users\Ana\tools\srv.exe</span> --porta 4010</div>
+   <div class="lb">Comando e argumentos</div><div class="in">npx -y @acme/mcp-server</div>
+   <div class="pre">claude mcp add -s project -- acme <span class="ok">cmd /c</span> npx -y @acme/mcp-server</div>
+   <div class="hint">No Windows, o app acrescenta <span class="mono">cmd /c</span> para npx, npm, pnpm e outros <span class="mono">.cmd</span>. Na lista de servidores aparece só "npx -y @acme/mcp-server".</div>
+   <div class="act"><span class="b1">Cancelar</span><span class="b2">Adicionar</span></div>
+  </div>
+  <div style="height:20px"></div>
+  <div class="foot">claude 2.1.332 · <span class="chip ok">MCP 2/2 · Promptorium ligado</span></div>
+  <div style="height:10px"></div>
+  <div class="foot"><span class="chip">MCP do Promptorium desligado nesta sessão</span> <span>não deu para gravar a configuração</span></div>
+  <div class="note">R1 · o servidor do app sobe no Windows (sem <span class="mono">chmod</span>); se mesmo assim falhar, o rodapé da sessão avisa em vez de engolir o erro.</div>
+ </div>
+</div></body></html>
