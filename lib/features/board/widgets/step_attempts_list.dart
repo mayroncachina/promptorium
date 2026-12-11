@@ -183,22 +183,30 @@ class StepAttemptsList extends StatelessWidget {
                   children: [
                     ?lead,
                     SizedBox(width: 22, child: cells[0]),
-                    Flexible(child: cells[1]),
+                    // The chip keeps its word on one line (E2E B1: it got
+                    // the leftover of the row and broke letter by letter).
+                    _OneLine(child: cells[1]),
                     const SizedBox(width: 8),
                     Expanded(child: cells[2]),
-                    ?extra,
                   ],
                 ),
                 const SizedBox(height: 3),
                 Padding(
-                  padding: const EdgeInsets.only(left: 22),
+                  padding: EdgeInsets.only(left: lead == null ? 22 : 50),
                   child: Row(
                     children: [
-                      Flexible(child: cells[3]),
-                      const Text(' · ', style: TextStyle(fontSize: 12)),
-                      cells[4],
-                      const Text(' · ', style: TextStyle(fontSize: 12)),
-                      cells[5],
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(child: cells[3]),
+                            const Text(' · ', style: TextStyle(fontSize: 12)),
+                            cells[4],
+                            const Text(' · ', style: TextStyle(fontSize: 12)),
+                            Flexible(child: cells[5]),
+                          ],
+                        ),
+                      ),
+                      ?extra,
                     ],
                   ),
                 ),
@@ -212,7 +220,7 @@ class StepAttemptsList extends StatelessWidget {
                   flex: 5,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: cells[1],
+                    child: _OneLine(child: cells[1]),
                   ),
                 ),
                 Expanded(flex: 4, child: cells[2]),
@@ -252,14 +260,19 @@ class StepAttemptsList extends StatelessWidget {
             child: Row(
               children: [
                 Text('TENTATIVAS · ${attempts.length}', style: head),
-                const Spacer(),
-                Text(
-                  'total ${historyTokens(tokens)} tokens · '
-                  '${formatDuration(duration)}',
-                  key: const ValueKey('step-attempts-total'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'total ${historyTokens(tokens)} tokens · '
+                    '${formatDuration(duration)}',
+                    key: const ValueKey('step-attempts-total'),
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -408,6 +421,21 @@ class StepAttemptsList extends StatelessWidget {
   }
 }
 
+/// [child] on one line: shrunk to fit when the cell is narrower than it,
+/// never wrapped.
+class _OneLine extends StatelessWidget {
+  const _OneLine({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: child,
+  );
+}
+
 /// The attempts of [step] of [specId], watched (empty when none).
 class StepAttemptsSection extends ConsumerWidget {
   const StepAttemptsSection({
@@ -439,11 +467,16 @@ class StoppedStepSummary extends ConsumerWidget {
     required this.specId,
     required this.step,
     required this.report,
+    this.showList = true,
   });
 
   final int specId;
   final String step;
   final GateReport report;
+
+  /// The list below the sentence; the step trace of Specs has its own,
+  /// with the context of each attempt (SPEC-121 R11).
+  final bool showList;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -493,8 +526,10 @@ class StoppedStepSummary extends ConsumerWidget {
               style: const TextStyle(fontSize: 12, color: AppColors.text),
             ),
           ),
-          const SizedBox(height: 8),
-          StepAttemptsList(rows: rows),
+          if (showList) ...[
+            const SizedBox(height: 8),
+            StepAttemptsList(rows: rows),
+          ],
         ],
       ),
     );

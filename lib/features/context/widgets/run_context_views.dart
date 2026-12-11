@@ -3,10 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/git/git_service.dart';
+import '../../../core/system/worktree_launcher.dart'
+    show worktreeLauncherProvider;
 import '../../../data/providers.dart';
 import '../../../data/repos/run_contexts_repo.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_dialog.dart';
+import '../../project/project_config.dart' show ProjectConfig;
 import '../../sessions/session_manager.dart';
 import '../run_context.dart';
 import '../run_context_collector.dart';
@@ -354,6 +357,8 @@ class RunContextSide {
     required this.title,
     this.subtitle,
     this.hash,
+    this.model,
+    this.outcome,
   });
 
   final RunContext context;
@@ -363,6 +368,12 @@ class RunContextSide {
 
   /// "opus · passou".
   final String? subtitle;
+
+  /// The model of the run, as a chip ("opus"); null = the record's.
+  final String? model;
+
+  /// How the run ended ("passou", "reprovou", "igual"), colored.
+  final String? outcome;
 
   /// Hash of the saved record (null = not saved: "agora").
   final String? hash;
@@ -399,6 +410,7 @@ Future<void> showRunContextCompare(
   required RunContextSide after,
   String title = 'Comparar contexto',
   GitService? git,
+  RunContextOpenFile? openFile,
 }) => showAppDialog<void>(
   context: context,
   builder: (_) => RunContextCompareDialog(
@@ -406,8 +418,13 @@ Future<void> showRunContextCompare(
     after: after,
     title: title,
     git: git,
+    openFile: openFile,
   ),
 );
+
+/// Opens a file of a record (its path, relative to the checkout) in the
+/// project's editor ("Abrir no editor" of Ver diff).
+typedef RunContextOpenFile = Future<void> Function(String path);
 
 class RunContextCompareDialog extends StatefulWidget {
   const RunContextCompareDialog({
@@ -416,6 +433,7 @@ class RunContextCompareDialog extends StatefulWidget {
     required this.after,
     this.title = 'Comparar contexto',
     this.git,
+    this.openFile,
   });
 
   final RunContextSide before;
@@ -424,6 +442,9 @@ class RunContextCompareDialog extends StatefulWidget {
 
   /// For "Ver diff" (null = no button).
   final GitService? git;
+
+  /// "Abrir no editor" of Ver diff (null = no button).
+  final RunContextOpenFile? openFile;
 
   @override
   State<RunContextCompareDialog> createState() =>
@@ -499,6 +520,7 @@ class _RunContextCompareDialogState extends State<RunContextCompareDialog> {
                           change: c,
                           before: before,
                           after: after,
+                          openFile: widget.openFile,
                         ),
                 ),
               if (diff.unchangedGroups.isNotEmpty) ...[
@@ -635,9 +657,48 @@ class _SideCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          [side.title, ?side.subtitle].join(' · '),
-          style: const TextStyle(fontSize: 13),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              [side.title, ?side.subtitle].join(' · '),
+              style: const TextStyle(fontSize: 13),
+            ),
+            if (side.model ?? side.context.exec(RunExecKeys.model)
+                case final model?) ...[
+              const Text(' · ', style: TextStyle(fontSize: 13)),
+              Container(
+                key: ValueKey('run-context-side-model-$head'),
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.amber),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  model,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.amber,
+                  ),
+                ),
+              ),
+            ],
+            if (side.outcome case final o?) ...[
+              const Text(' · ', style: TextStyle(fontSize: 13)),
+              Text(
+                o,
+                key: ValueKey('run-context-side-outcome-$head'),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: switch (o) {
+                    'passou' => AppColors.teal,
+                    'seguiu' || 'rodando' || 'aguardando' => AppColors.amber,
+                    _ => AppColors.red,
+                  },
+                ),
+              ),
+            ],
+          ],
         ),
         const SizedBox(height: 2),
         Text(
@@ -803,16 +864,27 @@ Future<void> showRunContextFileDiff(
   required RunContextChange change,
   RunContextSide? before,
   RunContextSide? after,
-}) => showAppDialog<void>(
-  context: context,
-  builder: (_) => RunContextFileDiffDialog(
-    load: runContextFileDiff(git, before: change.before, after: change.after),
-    change: change,
-    when: before == null || after == null
-        ? null
-        : '${before.title} → ${after.title}',
-  ),
-);
+  RunContextOpenFile? openFile,
+}) {
+  final path = (change.after ?? change.before)?.path;
+  return showAppDialog<void>(
+    context: context,
+    builder: (_) => RunContextFileDiffDialog(
+      load: runContextFileDiff(git, before: change.before, after: change.after),
+      change: change,
+      when: before == null || after == null
+          ? null
+          : '${before.title} → ${after.title}',
+      commit: runContextBlobCommit(
+        git,
+        change.after?.blob ?? change.before?.blob,
+      ),
+      onOpenEditor: openFile == null || path == null
+          ? null
+          : () => openFile(path),
+    ),
+  );
+}
 
 class RunContextFileDiffDialog extends StatelessWidget {
   const RunContextFileDiffDialog({
@@ -820,11 +892,38 @@ class RunContextFileDiffDialog extends StatelessWidget {
     required this.load,
     required this.change,
     this.when,
+    this.commit,
+    this.onOpenEditor,
   });
 
   final Future<RunContextFileDiff> load;
   final RunContextChange change;
   final String? when;
+
+  /// The commit that brought the version shown (null = none found).
+  final Future<RunContextBlobCommit?>? commit;
+
+  /// "Abrir no editor" (null = no button).
+  final VoidCallback? onOpenEditor;
+
+  /// The git command that shows the same text ("Copiar comando"): the
+  /// diff of the two blobs, or the one blob of a file that came or went.
+  String? get command {
+    final b = change.before?.blob;
+    final a = change.after?.blob;
+    if (b != null && a != null) return 'git diff $b $a';
+    if ((a ?? b) case final one?) return 'git show $one';
+    return null;
+  }
+
+  String get shortCommand {
+    String short(String? h) =>
+        h == null || h.length <= 7 ? '$h' : h.substring(0, 7);
+    final b = change.before?.blob;
+    final a = change.after?.blob;
+    if (b != null && a != null) return 'git diff ${short(b)} ${short(a)}';
+    return 'git show ${short(a ?? b)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -896,18 +995,174 @@ class RunContextFileDiffDialog extends StatelessWidget {
                   ),
                 ),
               ),
-              RunContextFileDiffText(:final text) => _DiffText(text),
+              RunContextFileDiffText(:final text) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _CommitLine(commit: commit, text: text),
+                  Expanded(child: _DiffText(text)),
+                  if (command != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        '$shortCommand, lido do repositório pelos blobs '
+                        'guardados no registro. Nada do texto foi copiado '
+                        'para o banco do app.',
+                        key: const ValueKey('run-context-file-diff-footer'),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             };
           },
         ),
       ),
       actions: [
+        if (onOpenEditor != null)
+          OutlinedButton(
+            key: const ValueKey('run-context-file-diff-editor'),
+            onPressed: onOpenEditor,
+            child: const Text(
+              'Abrir no editor',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        if (command != null)
+          OutlinedButton(
+            key: const ValueKey('run-context-file-diff-copy'),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              await Clipboard.setData(ClipboardData(text: command!));
+              messenger?.showSnackBar(
+                const SnackBar(content: Text('Comando copiado.')),
+              );
+            },
+            child: const Text('Copiar comando', style: TextStyle(fontSize: 12)),
+          ),
         FilledButton(
           key: const ValueKey('run-context-file-diff-close'),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Fechar'),
         ),
       ],
+    );
+  }
+}
+
+/// The commit that brought a blob: "commit 4e1d0b2" and its subject.
+@immutable
+class RunContextBlobCommit {
+  const RunContextBlobCommit(this.sha, this.subject);
+  final String sha;
+  final String subject;
+}
+
+/// The newest commit of the repository (any branch: the worktree's too)
+/// that added or removed [blob] (`git log --find-object`); null = none,
+/// or no blob.
+Future<RunContextBlobCommit?> runContextBlobCommit(
+  GitService git,
+  String? blob,
+) async {
+  if (blob == null || blob.isEmpty) return null;
+  try {
+    final out = (await git.git([
+      'log',
+      '--all',
+      '-1',
+      '--format=%h%x1f%s',
+      '--find-object=$blob',
+    ])).trim();
+    final parts = out.split('\x1f');
+    if (parts.length < 2 || parts[0].isEmpty) return null;
+    return RunContextBlobCommit(parts[0], parts[1]);
+  } on GitException {
+    return null;
+  }
+}
+
+/// "commit 4e1d0b2 "enxuga instruções"" and "−32 +0" above the diff.
+class _CommitLine extends StatelessWidget {
+  const _CommitLine({required this.commit, required this.text});
+
+  final Future<RunContextBlobCommit?>? commit;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    var added = 0, removed = 0;
+    for (final l in text.split('\n')) {
+      if (l.startsWith('+++') || l.startsWith('---')) continue;
+      if (l.startsWith('+')) added++;
+      if (l.startsWith('-')) removed++;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: FutureBuilder<RunContextBlobCommit?>(
+              future: commit,
+              builder: (context, snap) {
+                final c = snap.data;
+                if (c == null) return const SizedBox.shrink();
+                return Row(
+                  key: const ValueKey('run-context-file-diff-commit'),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.borderHover),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        'commit ${c.sha}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        '"${c.subject}"',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          if (added + removed > 0)
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '−$removed',
+                    style: const TextStyle(color: AppColors.red),
+                  ),
+                  const TextSpan(text: ' '),
+                  TextSpan(
+                    text: '+$added',
+                    style: const TextStyle(color: AppColors.teal),
+                  ),
+                ],
+              ),
+              key: const ValueKey('run-context-file-diff-counts'),
+              style: _mono,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -996,7 +1251,11 @@ RunContext projectRunContext(RunContext now, RunContext last) {
     final before = last.item(i.group, i.key);
     if (before == null) return i;
     final runtime = {
-      for (final k in const [RunContextAttrs.state, RunContextAttrs.enabled])
+      for (final k in const [
+        RunContextAttrs.state,
+        RunContextAttrs.enabled,
+        RunContextAttrs.tools,
+      ])
         if (i.group != RunContextGroup.instructions && before.attrs[k] != null)
           k: before.attrs[k]!,
     };
@@ -1031,7 +1290,9 @@ bool onlyKnownByRunning(RunContextItem i) => switch (i.group) {
   _ => false,
 };
 
-/// What changed since the last attempt of a step, for the redo dialog.
+/// What changed since the last attempt of a step, for the redo dialog: the
+/// context the redo would run with (the files at the start of the step,
+/// the model of the last attempt) against the last attempt's record.
 final runContextSinceLastProvider = FutureProvider.autoDispose
     .family<RunContextSinceLast?, (int, String)>((ref, key) async {
       final manager = ref.read(sessionManagerProvider.notifier);
@@ -1050,8 +1311,16 @@ final runContextSinceLastProvider = FutureProvider.autoDispose
           }
           return manager.runContextInputFor(specId, step);
         },
+        // E2E B4: the redo discards what the attempts committed: the
+        // files count as they were when the step started.
         collect: (input) async {
-          final now = await collectRunContext(input);
+          final row = await ref
+              .read(specStepsRepoProvider)
+              .byStep(key.$1, key.$2);
+          final start = row?.startStash ?? row?.startSha;
+          final now = start == null
+              ? await collectRunContext(input)
+              : await collectRunContextAt(input, start);
           return last == null ? now : projectRunContext(now, last!);
         },
       );
@@ -1121,6 +1390,27 @@ class RunContextSinceLastLine extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// "Abrir no editor" of Ver diff: the file under the active workspace, in
+/// the project's editor (`editor` of the project config; `code` or the
+/// system's program). Null when no workspace is open.
+RunContextOpenFile? runContextOpenFile(WidgetRef ref) {
+  final ws = ref.read(activeWorkspaceProvider);
+  if (ws == null) return null;
+  final launcher = ref.read(worktreeLauncherProvider);
+  return (path) async {
+    final abs = path.startsWith('/') ? path : '${ws.path}/$path';
+    try {
+      await launcher.editor(
+        abs,
+        editor: ProjectConfig.loadSync(ws.path).editorCommand,
+        cwd: ws.path,
+      );
+    } catch (e) {
+      debugPrint('abrir $abs no editor: $e');
+    }
+  };
 }
 
 /// The git of the active workspace, for "Ver diff" (null = none open). The

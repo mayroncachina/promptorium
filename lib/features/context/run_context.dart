@@ -351,9 +351,13 @@ class RunContext {
 
   /// Claude `system/init`: the MCP servers (name → status) and the skills it
   /// reports. A server or skill the app did not foresee is added as loaded.
+  ///
+  /// [mcpTools] is the number of tools each server brought (the `tools` of
+  /// the init, `mcp__<server>__<tool>`).
   RunContext withClaudeInit({
     Map<String, String> mcpServers = const {},
     Iterable<String> skills = const [],
+    Map<String, int> mcpTools = const {},
   }) {
     var out = markLoaded(
       RunContextGroup.mcp,
@@ -367,7 +371,10 @@ class RunContext {
             key: key,
             label: key,
             evidence: RunContextEvidence.loaded,
-            attrs: {RunContextAttrs.state: value},
+            attrs: {
+              RunContextAttrs.state: value,
+              if (mcpTools[key] case final n?) RunContextAttrs.tools: '$n',
+            },
           ),
       for (final s in skills)
         if (out.item(RunContextGroup.skills, s) == null)
@@ -383,7 +390,11 @@ class RunContext {
     out = out._replace(
       (i) => i.group == RunContextGroup.mcp && mcpServers.containsKey(i.key)
           ? i.copyWith(
-              attrs: {...i.attrs, RunContextAttrs.state: mcpServers[i.key]!},
+              attrs: {
+                ...i.attrs,
+                RunContextAttrs.state: mcpServers[i.key]!,
+                if (mcpTools[i.key] case final n?) RunContextAttrs.tools: '$n',
+              },
             )
           : i,
     );

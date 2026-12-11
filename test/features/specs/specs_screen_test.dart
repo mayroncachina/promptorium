@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -22,8 +24,11 @@ import 'package:promptorium/features/specs/specs_screen.dart';
 import 'package:promptorium/features/specs/widgets/spec_header.dart'
     show SpecActionButton, SpecActionEmphasis;
 import 'package:promptorium/features/specs/workspace_watcher.dart';
+import 'package:promptorium/features/board/step_gate.dart';
+import 'package:promptorium/features/board/widgets/gate_reaction_chip.dart';
 import 'package:promptorium/features/board/widgets/spec_steps_panel.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
+import 'package:promptorium/ui/theme/tokens.dart' show AppColors;
 import 'package:re_editor/re_editor.dart' show CodeEditor;
 
 import '../../helpers/test_db.dart';
@@ -34,6 +39,7 @@ import 'package:promptorium/core/process/process_runner.dart';
 import 'package:promptorium/features/specs/prototype/prototype_service.dart';
 import 'package:promptorium/features/specs/prototype/prototype_thumbnails.dart';
 
+import '../board/canvas_fixture.dart' show loadAppFonts;
 import 'spec_action_lock_test.dart' show FakeDesigner, otherSpec;
 import 'prototype_thumbnails_test.dart' show FakeBrowser;
 import 'spec_file_test.dart' show sample;
@@ -207,7 +213,7 @@ void main() {
       find
           .descendant(
             of: find.byType(SpecStepsPanel),
-            matching: find.byType(ListView),
+            matching: find.byType(SingleChildScrollView),
           )
           .first,
       const Offset(0, -150),
@@ -224,6 +230,132 @@ void main() {
     expect(find.byKey(const ValueKey('spec-preview')), findsNothing);
     expect(find.byType(CodeEditor), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('SPEC-121 R11 (E2E B1): a stopped step with six attempts '
+      'opens its trace at 1366×768 without overflow nor a chip broken '
+      'letter by letter', (tester) async {
+    final shots = Platform.environment['PROMPTORIUM_SHOTS'] != null;
+    if (shots) await tester.runAsync(loadAppFonts);
+    final c = await pump(tester, const Size(1366, 768));
+    final db = c.read(appDatabaseProvider);
+    // Written in the test's clock: inside runAsync the writes wait on the
+    // watchers of the screen, which only run in it.
+    final spec = (await db.select(db.specs).get()).single;
+    {
+      await c
+          .read(specStepsRepoProvider)
+          .set(spec.id, 'R1', StepStatus.needsInput);
+      await c.read(specStepsRepoProvider).setGate(
+        spec.id,
+        ['R1'],
+        report: GateReport(
+          at: DateTime(2026, 12, 9, 22, 30),
+          checks: const [
+            GateCheck(name: 'commit', ok: true, output: ''),
+            GateCheck(name: 'testes', ok: false, output: 'falhou'),
+          ],
+        ).encode(),
+      );
+      final runs = c.read(stepRunsRepoProvider);
+      var minute = 0;
+      for (final (reaction, model) in [
+        ('rerodar', 'haiku'),
+        ('corrigir', 'haiku'),
+        ('refazer', 'haiku'),
+        ('escalar', 'haiku'),
+        ('rerodar', 'sonnet'),
+        ('corrigir', 'sonnet'),
+      ]) {
+        final id = await runs.add(
+          specId: spec.id,
+          step: 'R1',
+          kind: null,
+          model: model,
+          result: StepRunResult.retried,
+          reaction: reaction,
+          gateCheck: 'testes',
+          fingerprint: 'f1',
+          at: DateTime(2026, 12, 9, 22, 30 + minute++),
+        );
+        await runs.finishAttempt(
+          id,
+          tokens: 100000,
+          at: DateTime(2026, 12, 9, 22, 30 + minute),
+        );
+      }
+    }
+    await settleIo(
+      tester,
+      until: () =>
+          find.byKey(const ValueKey('stopped-step-R1')).evaluate().isNotEmpty,
+    );
+    // The way there, from the steps panel.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('step-context-link-R1')),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('step-context-link-R1')));
+    await settleIo(
+      tester,
+      until: () => find
+          .byKey(const ValueKey('step-context-attempts'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    expect(find.byKey(const ValueKey('step-trace-R1')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // One table of attempts (the trace's), not two.
+    expect(find.byKey(const ValueKey('step-attempts')), findsOneWidget);
+    // The steps panel above does not reach into the trace below it.
+    final panel = tester.getRect(find.byType(SpecStepsPanel));
+    final trace = tester.getRect(find.byKey(const ValueKey('step-trace-R1')));
+    expect(panel.bottom, lessThanOrEqualTo(trace.top));
+    // Wide enough for the table of the mockup (six columns, not two lines).
+    expect(trace.width, greaterThanOrEqualTo(440));
+    if (shots) {
+      // The table of attempts in view.
+      await tester.drag(
+        find.byKey(const ValueKey('step-trace-R1')),
+        const Offset(0, -240),
+      );
+      await tester.pump();
+      final box = tester.renderObject<RenderRepaintBoundary>(
+        find
+            .ancestor(
+              of: find.byType(SpecsScreen),
+              matching: find.byType(RepaintBoundary),
+            )
+            .first,
+      );
+      await tester.runAsync(() async {
+        final image = await box.toImage();
+        // The panels are translucent over the window's background.
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder)
+          ..drawRect(
+            Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+            Paint()..color = AppColors.background,
+          )
+          ..drawImage(image, Offset.zero, Paint());
+        final flat = await recorder.endRecording().toImage(
+          image.width,
+          image.height,
+        );
+        final bytes = await flat.toByteData(format: ui.ImageByteFormat.png);
+        File('docs/mockups/spec-121/impl/6-specs-tentativas-1366.png')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytes!.buffer.asUint8List());
+      });
+    }
+    // Every reaction chip stays on one line.
+    for (final chip in tester.widgetList<GateReactionChip>(
+      find.byType(GateReactionChip),
+    )) {
+      final rect = tester.getRect(find.byWidget(chip));
+      expect(rect.height, lessThan(30), reason: chip.reaction.key);
+    }
   });
 
   testWidgets('clicking a step opens its traceability panel (UX v2, U5)', (

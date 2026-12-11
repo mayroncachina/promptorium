@@ -312,6 +312,7 @@ void main() {
       tester,
     ) async {
       final change = diffRunContexts(_before(), _after()).changes.first;
+      var opened = false;
       await tester.binding.setSurfaceSize(const Size(1000, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
@@ -320,6 +321,10 @@ void main() {
             child: RunContextFileDiffDialog(
               change: change,
               when: 'ontem 16:20 → hoje 09:14',
+              commit: Future.value(
+                const RunContextBlobCommit('4e1d0b2', 'enxuga instruções'),
+              ),
+              onOpenEditor: () => opened = true,
               load: Future.value(
                 const RunContextFileDiffText(
                   'diff --git a/b1 b/b2\n'
@@ -342,6 +347,32 @@ void main() {
       expect(find.text('diff --git a/b1 b/b2'), findsNothing);
       expect(
         find.text('-- Rode `flutter analyze` antes de commitar.'),
+        findsOneWidget,
+      );
+      // Mockup 4 (E2E B5): the commit, the counts, the command and the
+      // ways out.
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('run-context-file-diff-commit')),
+        findsOneWidget,
+      );
+      expect(find.text('commit 4e1d0b2'), findsOneWidget);
+      expect(find.text('"enxuga instruções"'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('run-context-file-diff-counts')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('run-context-file-diff-footer')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('run-context-file-diff-editor')),
+      );
+      await tester.pump();
+      expect(opened, isTrue);
+      expect(
+        find.byKey(const ValueKey('run-context-file-diff-copy')),
         findsOneWidget,
       );
       await _shot(
@@ -517,10 +548,36 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('run-context-compare-close')));
       await tester.pumpAndSettle();
 
-      // The row's "Comparar" compares with the attempt before.
+      // The row's "Comparar" compares with the attempt before, named, with
+      // the model and the outcome of each side (mockup 3, E2E B5).
       await tester.tap(find.byKey(const ValueKey('step-context-compare-2-0')));
       await tester.pumpAndSettle();
-      expect(find.text('Tentativa anterior'), findsOneWidget);
+      expect(find.text('Ontem 16:20 · tentativa 0'), findsOneWidget);
+      expect(find.text('Hoje 09:14 · tentativa 0'), findsOneWidget);
+      Text textOf(String key) => tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(textOf('run-context-side-model-ANTES').data, 'opus');
+      expect(textOf('run-context-side-model-DEPOIS').data, 'sonnet');
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('run-context-side-outcome-ANTES')),
+            )
+            .data,
+        'passou',
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('run-context-side-outcome-DEPOIS')),
+            )
+            .data,
+        'reprovou',
+      );
     });
 
     testWidgets('sem mudança: sem selo nem quadro', (tester) async {

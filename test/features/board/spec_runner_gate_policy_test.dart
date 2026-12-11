@@ -150,6 +150,12 @@ void main() {
       expect(attempts.map((r) => r.fingerprint).toSet(), hasLength(1));
       expect(attempts.every((r) => r.endedAt != null), isTrue);
       expect(runs.last.result, StepRunResult.failed);
+      // E2E B7: the refazer row is of the new session that answered it,
+      // the one of its context record.
+      final redo = attempts.last;
+      expect(redo.sessionId, isNot(attempts.first.sessionId));
+      final record = await f.c.read(runContextsRepoProvider).byStepRun(redo.id);
+      if (record != null) expect(record.sessionId, redo.sessionId);
     },
   );
 
