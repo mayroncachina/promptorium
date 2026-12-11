@@ -67,3 +67,23 @@ Sem telas.
 - [ ] Nenhuma chamada a `Process.run` sem encoding fora da camada de plataforma.
 - [ ] Arquivos e commits com acento aparecem certos no Windows e no Linux.
 - [ ] O log de um gate com saída acentuada aparece certo no Windows.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções**
+- Tamanho: 31 das 37 chamadas `Process.run` em `lib/` não passam `stdoutEncoding`; em `test/` são mais 67.
+- `gitleaks` sai da lista (a saída é JSON em UTF-8 por arquivo, não pelo console).
+- `spec_verifier` já usa `-z`; tirar da lista.
+- `git merge-tree -z` muda o formato da saída (NUL entre seções): o parser muda junto, com teste.
+- R5 está certo como está.
+
+**Faltando**
+- Decodificadores estritos que lançam com cp1252: `mcp_cli:388`, `session_terminal:62` → `utf8.decode(…, allowMalformed:true)`.
+- Mais listas de arquivos sem `-z` (`ls-files`, `diff --name-only`, `status --porcelain`) e chamadas diretas ao git sem `-c core.quotepath=false`. Juntar em `gitBaseArgs()` (ver SPEC-135).
+- `rg`: passar `--path-separator /` para a saída casar com os caminhos do app.
+
+**Critérios de aceite testáveis**
+- Repositório com `ação/é.md` no Windows: Arquivos, diff e Revisão mostram o nome com acento, sem `\303\247`.
+- Teste com saída cp1252 fingida (`0xE7`): nenhum `FormatException`.

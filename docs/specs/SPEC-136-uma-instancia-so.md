@@ -70,3 +70,20 @@ Mock em `docs/mockups/spec-136/` (HTML em `mock.html`):
 - [ ] Com a primeira na bandeja, ela volta para a frente.
 - [ ] Nunca há duas cópias usando o mesmo banco sem a pessoa escolher isso no diálogo da R4.
 - [ ] A porta local recusa pedidos sem o token.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Mais grave do que parecia** [L]: a segunda instância roda `killOrphans` (`startup_controller:201`) e **mata os processos `claude` vivos da primeira**, porque acha que são órfãos. Abrir o app duas vezes derruba as sessões em andamento. Prioridade sobe para **Alta**.
+
+**Detalhes de implementação**
+- Trava: lock de intervalo num arquivo da pasta de dados, num deslocamento de 1 MiB (não o byte 0, que outros leitores tocam). No Linux, `fcntl` é por processo: não abrir o mesmo arquivo duas vezes no processo.
+- Respeitar `PROMPTORIUM_DATA_DIR`: duas pastas de dados = duas instâncias permitidas.
+- `main(List<String> args)` para repassar argumentos (ex.: pasta a abrir) à primeira instância.
+- Checar a trava **antes** de `waitUntilReadyToShow` (`main.dart:58`), para a segunda janela nem piscar.
+- No Windows, chamar `AllowSetForegroundWindow` para a primeira instância conseguir vir para frente.
+
+**Critérios de aceite testáveis**
+- Abrir o app com uma sessão rodando e abrir de novo: a sessão continua viva e a janela existente vem para frente.
+- Matar a primeira instância com o Gerenciador de Tarefas: a próxima abre normalmente (a trava cai com o processo).

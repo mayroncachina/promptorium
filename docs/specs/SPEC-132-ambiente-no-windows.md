@@ -21,7 +21,7 @@ O painel Ambiente (SPEC-072) é o lugar em que a pessoa descobre o que falta par
 
 > A pessoa abre o Promptorium no Windows pela primeira vez e vai em Criar projeto novo.
 >
-> Hoje: o Ambiente mostra Git, Claude Code, GitHub e Pasta. Sem o `gh`, a correção sugere um comando de Linux. Nada avisa que os hooks vão ficar desligados por falta de Python.
+> Hoje: o Ambiente mostra Git, Claude Code, GitHub e Pasta. Algumas correções sugerem comandos de Linux (`apt`) para Git e área de transferência. Nada avisa que os hooks vão ficar desligados por falta de Python.
 >
 > Depois: o Ambiente mostra também "Shell dos comandos" (Git Bash) e "Python 3 (hooks)" com aviso e `winget install Python.Python.3.12` para copiar. O `gh` vem com `winget install GitHub.cli`.
 
@@ -74,3 +74,19 @@ Mock em `docs/mockups/spec-132/` (HTML em `mock.html`):
 - [ ] Com só o atalho da Store, o Python aparece como aviso.
 - [ ] "Colar imagens" não aparece no Windows.
 - [ ] No Linux, o painel continua com os mesmos itens de hoje mais Shell e Python.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções**
+- O texto do "Hoje" estava errado sobre o `gh` [L]: a linha do GitHub abre o `installUrl` (site), não sugere `apt`. Quem sugere `apt` são as linhas do **Git** e da **área de transferência**.
+- R4: identificar a origem do Claude Code (winget, npm, instalador) pelo **caminho** do executável, não por comando extra.
+
+**Faltando**
+- R6 · **Caminhos longos**: o Ambiente mostra se `HKLM\SYSTEM\CurrentControlSet\Control\FileSystem\LongPathsEnabled` = 1 e se `git config core.longpaths` = true, com o comando para ligar. Neste PC estava 0 [R]. Mesma decisão da SPEC-127 e SPEC-135 R1.
+- Outros textos de Linux: `preview_browser:23`, `prototype_thumbnails:29`, `idea_import:19`, `codex_probe:249`.
+
+**Critérios de aceite testáveis**
+- No Windows, nenhuma correção sugerida contém `apt`, `sudo`, `brew` ou `chmod`.
+- Sem Python: a linha "Python 3 (hooks)" aparece em aviso e explica que o Vigia de segredos fica desligado.

@@ -64,3 +64,12 @@ Sem telas.
 - [ ] Abrir um terminal não congela a interface.
 - [ ] Fechar o terminal não deixa processos rodando.
 - [ ] No Linux, nada muda.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Novo achado** [L]: `flutter_pty.dart:88-91` monta a linha no Windows repetindo o executável nos argumentos, e a sessão roda `claude claude --resume <id>`. O primeiro argumento vira "prompt" e o resume não acontece como esperado. Correção no wrapper do app (não no pacote): passar só os argumentos depois do executável.
+
+**Critérios de aceite testáveis**
+- Abrir o terminal de uma sessão no Windows: o processo filho tem a linha `claude --resume <id>` (conferir com `Get-CimInstance Win32_Process`).

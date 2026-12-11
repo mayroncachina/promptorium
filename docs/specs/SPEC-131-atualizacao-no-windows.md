@@ -80,3 +80,20 @@ Mock em `docs/mockups/spec-131/` (HTML em `mock.html`):
 - [ ] A atualização no Windows troca a pasta e reabre na versão nova; em falha, reabre a antiga.
 - [ ] Em `C:\Program Files`, o card explica e oferece o caminho manual.
 - [ ] No Linux, `.deb` e `.tar.gz` continuam funcionando como hoje.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções e faltas**
+- `validateAsset` (`installer:50`) só aceita o asset de Linux; precisa escolher o `.zip` do Windows pelo nome.
+- `update_flow:216-219` monta o caminho do binário com `/` e nome sem `.exe`.
+- O `.zip` do Windows não tem pasta raiz: extrair numa pasta nova e trocar a pasta inteira.
+- Extrair `.zip` em Dart pede a dependência `archive` (nova); alternativa é `Expand-Archive` do PowerShell.
+- No NTFS dá para **renomear** a pasta do `.exe` em execução, mas não apagar os arquivos: trocar por rename (`app` → `app.old`, nova → `app`) e apagar `app.old` no próximo início.
+- `installer:159` e `:397-405` usam `split('/')`; trocar por `package:path`.
+- Script auxiliar em PowerShell: salvar em UTF-8 **com** BOM (o 5.1 lê sem BOM como cp1252) e chamar com `-ExecutionPolicy Bypass -NoProfile`.
+
+**Critérios de aceite testáveis**
+- Atualizar de 0.33.0 para 0.33.1 no Windows: o app reabre na versão nova, com dados e configurações preservados, e `app.old` some no início seguinte.
+- Falha no meio (rede cai): a versão antiga continua abrindo.

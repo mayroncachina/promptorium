@@ -71,3 +71,16 @@ Mock em `docs/mockups/spec-133/` (HTML em `mock.html`):
 - [ ] `C:\`, `D:\`, a pasta do usuário e os pais dela continuam recusados.
 - [ ] Sem lixeira disponível, nada é apagado e o app explica.
 - [ ] No Linux, nada muda.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções e faltas**
+- `p.windows.isAbsolute('/x')` é true [R]: a lixeira só aceita caminho com letra de drive (ou UNC, ver abaixo) em `p.rootPrefix`.
+- `SHFileOperation`/`IFileOperation` com `FOF_ALLOWUNDO` **apaga de vez** quando o item não cabe na lixeira ou está em unidade de rede. Recusar UNC e unidades de rede/removíveis sem lixeira, e perguntar antes de apagar de vez.
+- Outros pontos que apagam: `project_screen:815`, `project_service:197`.
+
+**Critérios de aceite testáveis**
+- Apagar um arquivo pelo app no Windows: ele aparece na Lixeira e volta com "Restaurar".
+- `\\srv\share\x` ou `/x`: recusado, nada apagado.

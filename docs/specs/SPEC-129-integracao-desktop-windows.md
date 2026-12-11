@@ -82,3 +82,18 @@ Sem canvas: as telas não mudam. O PR leva prints no Windows da notificação, d
 - [ ] O `.zip` abre num Windows limpo, sem o Visual C++ Redistributable.
 - [ ] Depois de trocar o identificador, os dados da versão anterior aparecem.
 - [ ] No Linux, nada muda.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções**
+- Tamanho: são 16 chamadas de `xdg-open` em 15 arquivos, mais 3 checagens `used == 'xdg-open'` que decidem a mensagem de erro; todas passam pela função única da R1.
+- R4, print/imagem da área de transferência: usar `powershell.exe` (5.1, vem no Windows). O `pwsh` 7 não tem `Get-Clipboard -Format Image` [L].
+- Editor externo: o VS Code no PATH é `code.cmd`; abrir pelo caminho resolvido (SPEC-128 R1/R3), nunca por nome.
+- "Abrir terminal aqui com comando": no Windows, `wt.exe -d <pasta>` se existir; senão `cmd.exe /k` com `start`. Sem `x-terminal-emulator`/`gnome-terminal`.
+
+**Critérios de aceite testáveis**
+- `openExternal(url)` no Windows chama `explorer.exe`/`ShellExecute` (registro do fake), nunca `xdg-open`; com a abertura falhando, a mensagem não cita `xdg-open`.
+- `grep -rn "'xdg-open'" lib/` só acha a camada de plataforma.
+- Ícone da bandeja e da janela aparecem no build da CI (o `.ico` está versionado em `windows/runner/resources`).

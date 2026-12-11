@@ -59,3 +59,16 @@ Sem canvas: só uma linha "Navegador do Preview" no Ambiente (SPEC-132) e, se P1
 - [ ] No Windows, Preview, Apontar e miniaturas funcionam com Chrome ou só com Edge.
 - [ ] Fechar o Preview não deixa o aviso de "não foi encerrado corretamente".
 - [ ] O app não sobe um segundo servidor de dev numa porta usada em `::1`.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções**
+- A checagem de porta é só em `dev_server:187`.
+- A R4 já existe em outra forma: a pasta base usa `HOME` (corrige com a SPEC-127).
+- O fallback de abrir no navegador é `xdg-open` (`:262`): passa pela função da SPEC-129.
+- Depois de `Browser.close`, matar a árvore do Chrome (no Windows sobram processos filhos).
+
+**Critérios de aceite testáveis**
+- Preview no Windows: abre, aponta um elemento, fecha, e nenhum `chrome.exe` do app fica rodando.

@@ -108,3 +108,27 @@ Sem canvas. O erro de remoção ganha o motivo e "Tentar de novo" no cartão que
 - [ ] Desfazer, refazer e fork devolvem os arquivos com os mesmos bytes no Windows.
 - [ ] Editar uma spec CRLF pelo app não troca os fins de linha do arquivo.
 - [ ] No Linux, nada muda.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções**
+- O worktree fica em `<base>/<repo>-<slug>` (não `<base>/<slug>`).
+- R7a: só a fixture `_mid` quebra.
+- R8a, linhas: `git_service:815`, `:821`, `:831-833`, `:854-855`, `:861`, `:1009`. Alternativa sem CRLF: ler o conteúdo com `git cat-file -p <blob>`.
+- R8b: a função está em `:990` e o laço em `:1018-1023`; reproduzido no Windows: **o arquivo foi apagado** [R].
+- R10: o ponto é `spec_runner:3640`.
+- R9 era vago: o risco está em `pr_import` e nas comparações de caminho (SPEC-127).
+- R8 estava exagerado: só vale quando o arquivo muda de fim de linha.
+- R1: passar `-c core.longpaths=true` **sempre**, não só quando o caminho é longo.
+
+**Faltando**
+- Se `git worktree add -b` falhar no meio, a branch fica órfã: apagar a branch criada antes de mostrar o erro.
+- Outros pontos que chamam `worktree add/remove` sem passar pela função única.
+- `core.autocrlf=false` só nas operações de captura, restauração e clone (`-c` por comando), **nunca** no `git config --global`.
+- Um único `gitBaseArgs()`: `-c core.quotepath=false -c core.longpaths=true -c core.safecrlf=false`.
+
+**Critérios de aceite testáveis**
+- Snapshot e restauração de um arquivo CRLF no Windows: bytes idênticos antes/depois.
+- Worktree com caminho > 260 caracteres: criado e removido sem erro.

@@ -50,7 +50,7 @@ No Windows, o app chama comandos que só existem no Linux e não acha CLIs insta
 - R7a · **Pasta gravável sem `test -w`.** A checagem da pasta em "Criar projeto novo" roda `test -w` (`environment_check.dart:511`), que não existe no Windows: o painel sempre diz "Sem permissão de escrita" e bloqueia a criação. Passa a criar e apagar um arquivo de teste (como o `_writable` do atualizador), nos dois sistemas.
 - R8 · **Sem `chmod` e `du` no Windows.** `chmod` só roda fora do Windows (`app_mcp_config.dart`, `worktree_files.dart`; o `agent_trailer.dart` já faz isso). O tamanho de pastas na higiene do repo é somado em Dart no Windows (`hygiene_scan.dart`).
 - R9 · **Python dos hooks.** Os hooks procuram `python3`, `python` e `py -3`, nesta ordem, e só aceitam um que responda `--version` com Python 3 (descarta o atalho da Store). A mensagem "sem python3" passa a "Python 3 não encontrado" (`managed_hooks.dart`, `codex_hooks.dart` e telas).
-- R9a · **Hook que não roda não pode liberar em silêncio.** Hoje, no Windows, o hook chama o atalho da Store, que sai com código 9009 ("Python was not found"); para o Claude Code, um código diferente de 2 não bloqueia, então **um commit com segredo passa** pelo Vigia de segredos (12 testes mostram `Expected: <0>, Actual: <9009>`). Sem Python válido, o app não registra os hooks e mostra o aviso de "hooks desligados" (o mesmo de quando falta `python3` no Linux), em vez de registrar um hook que falha.
+- R9a · **Hook que não roda não pode liberar em silêncio.** Ver a correção na conferência abaixo: hoje o app já não registra os hooks sem `python3` (o Vigia fica desligado, com aviso); o risco é depois da R9, se o comando do hook continuar fixo em `python3`.
 - R10 · **Hooks de commit.** Os scripts `#!/bin/sh` do repasse (`agent_trailer.dart`) rodam pelo `sh` do Git for Windows, que o git já usa para hooks. A spec só confere isso no Windows e documenta.
 
 ## Decisões
@@ -100,3 +100,31 @@ Sem canvas. Muda só o texto do aviso de Python (R9) e, se P2 for aceita, uma li
 - [ ] Com o WSL instalado, os gates rodam no Git Bash (ou `cmd`), nunca no WSL.
 - [ ] "Criar projeto novo" aceita uma pasta gravável no Windows.
 - [ ] No Linux, o comportamento não muda.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções**
+- R9a estava exagerado [L]: `pythonAvailable()` já exige saída 0 (`managed_hooks:1078-1085`) e `session_manager:2173` não registra os hooks quando falha. Hoje, no Windows, o efeito é **o Vigia de segredos e os bloqueios ficarem desligados** (com aviso), não um commit liberado. Os 9009 são de 16 testes (`managed_hooks_secrets_test` 10, `secret_parity_test` 6). O risco real vem depois da R9: `commandOf` (`:994`) usa `python` com padrão `'python3'` (`:898`), e o provider (`:1090-1093`) não passa o interpretador achado. **Novo texto:** o comando do hook usa o caminho absoluto do interpretador aprovado na R9, nunca `python3` fixo.
+- R3 [R]: um `.cmd` com caminho absoluto **inicia direto** pelo `Process.run`, mas os argumentos passam pelas regras do `cmd`: `50%OS%` vira `50MINGW64_NT-…`, `l1\nl2` vira `l1`, `x^y` vira `xy`. Quebra o `--append-system-prompt` multilinha e o `-c project_doc_fallback_filenames=["CLAUDE.md"]` do Codex. **Novo texto:** para `.cmd`/`.bat` de npm, resolver o shim para `node <arquivo .js>` e iniciar o `node` direto; se não der, recusar argumentos com quebra de linha, `%`, `^` ou `"` e mandá-los por arquivo ou stdin (SPEC-137). Nunca `runInShell`.
+- R1: a saída do `where` vem em cp850 [R]. Fazer `findExecutable` em Dart (PATH × PATHEXT, sem processo), testável com plataforma fingida.
+- R4, achar o Git Bash: a raiz é o `git --exec-path` (ex.: `C:/Program Files/Git/ucrt64/libexec/git-core`) até `\(mingw64|ucrt64|clangarm64)\`, ou o pai de `cmd` em `…\Git\cmd\git.exe`; o bash é `<raiz>\bin\bash.exe`. Pelo Git Bash, `environment:{PROMPTORIUM_PORT:4002}` chega (`porta=4002`); pelo `bash` do PATH (WSL), não chega (`porta=`) [R].
+- R5: `ProcessRunner` (`process_runner:13-16`) não tem `environment`. Escolher: o typedef ganha o parâmetro (e os fakes mudam) ou o `GitService` ganha um runner próprio.
+- R7: `wmic` não existe no Windows 11 [R]; usar `Get-CimInstance Win32_Process` (~360 ms por chamada). Ele dá `CommandLine`, mas **não** a pasta nem o ambiente: `ProcInfo.cwd`/`environ` (`dev_server:105-110`, `:124-135`) ficam sem equivalente e `pgrp` (`:113-121`) não se aplica. `isSessionProcess`/`isCodexAppServer` (`orphans:22-32`) esperam a linha terminar em `claude` ou `/codex`; no Windows é `"C:\…\claude.exe" …` ou `node …\codex.js`.
+
+**Faltando**
+- **`dev_server.dart:452-456`: `setsid sh -c` sem alternativa — no Windows o dev server nunca inicia.**
+- `dev_server:169`: `ss -ltnpH` para achar o dono da porta (Windows: `Get-NetTCPConnection` ou `netstat -ano`).
+- `review_service:2216`: `bash -lc` em `runSpecTests` (cai no WSL).
+- `codex_provider:174-175` testa `/usr/bin/setsid`; `ai_memory_cli:86` usa `PATH.split(':')`, o bit de execução (`:96`) e o nome sem `.exe` (`:90`).
+- `app_mcp_config:45`: pular o `chmod` no Windows (dono único desta correção: SPEC-138 R1) e documentar que o token fica protegido pela ACL do perfil.
+
+**Critérios de aceite testáveis**
+- `platformShell(isWindows:true, gitExecPath:'C:/Program Files/Git/ucrt64/libexec/git-core')` → `C:\Program Files\Git\bin\bash.exe`; sem Git → `cmd.exe /d /s /c`; nunca `bash` nem `System32\bash.exe`.
+- `runShell('echo "porta=$PROMPTORIUM_PORT"', environment:{…4002})` → `porta=4002`, e `uname` não contém "microsoft".
+- Gate com `sleep 600 &` e um filho: depois do timeout, o filho não existe (`Get-Process -Id` / `kill -0`).
+- Só com o atalho da Store: `pythonAvailable=false` e nenhum hook registrado; com `py -3`, o `command` no `settings.json` começa pelo caminho absoluto do `python.exe`.
+- `.cmd`: argumento com `%OS%` e quebra de linha chega intacto ou é recusado com mensagem.
+
+**Testes do Windows que devem passar**: `git_snapshot_test` 4, `restore_service_test` 13, `restore_retention_test` 5, `worktree_setup_test` 1, `step_gate_test` 6 (com a 130 R3a), `vibe_guard_test` 1, fork 1, `environment_check_test` "Pasta" 1, `app_mcp_config_test` 6, `app_mcp_server_test` 1, `process_runner_test` R16 1, `ai_memory_cli_test` 9 (com a 130).

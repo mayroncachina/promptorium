@@ -30,7 +30,7 @@ O app passa textos grandes para o Claude Code e o Codex como argumentos de linha
 - R1 · **Por arquivo quando o CLI aceita.** `--agents` recebe o caminho de um arquivo JSON (o CLI aceita JSON ou caminho; conferir na versão mínima suportada). O prompt de sistema usa `--append-system-prompt-file` e o schema usa a forma por arquivo, se existirem na versão mínima; senão, R2.
 - R2 · **Por stdin quando não houver arquivo.** O que não tiver forma por arquivo vai na mensagem inicial do stream-json, ou numa execução que lê o texto do stdin.
 - R3 · **Arquivos da execução.** Os arquivos ficam na pasta da execução (`~/.promptorium/run/<id>`, SPEC-127), com permissão só do usuário, e são apagados no fim. Nenhum segredo vai para eles.
-- R4 · **Codex.** As instruções longas do Codex vão por arquivo de configuração da execução (`CODEX_HOME` próprio ou `model_instructions_file`), não por `-c`.
+- R4 · **Codex.** Não afetado (ver conferência): o Codex recebe as instruções por stdin (JSON-RPC). Só uma guarda: se um `-c` passar de 8.000 caracteres, falhar com mensagem clara.
 - R5 · **Guarda.** Antes de iniciar, o app soma o tamanho da linha de comando; se ainda passar de 30 mil caracteres no Windows (ou 7 mil pelo `cmd`), mostra um erro claro com o argumento culpado, em vez do erro do sistema.
 
 ## Decisões
@@ -68,3 +68,18 @@ Sem telas; só a mensagem de erro da R5.
 - [ ] No Windows, sessões com muitos agentes grandes abrem, inclusive com o CLI instalado via npm.
 - [ ] Os arquivos temporários da execução são apagados no fim.
 - [ ] Linha de comando longa demais gera erro claro do app, não do sistema.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções**
+- `--agents` nunca é preenchido em produção [L]. Os textos longos de verdade são `--append-system-prompt` (`auto_reviewer:473`, `bug_prover:82`, `critique_service:192`, `prototype_service:122`) e `--json-schema` (`readonly_run:74`, `structured_run:800`). O `--json-schema` só aceita texto, não caminho.
+- O Codex **não** é afetado: usa stdin JSON-RPC. A R4 vira só uma guarda.
+- Limites medidos [R]: 32.000 caracteres abre, 33.000 falha (erro 206); pelo `cmd`, 8.000 abre e 8.200 falha.
+- Arquivo: reaproveitar o esquema de arquivo com hash do `writeSettings` (`run_extensions:145-160`).
+- Definir a versão mínima do Claude Code que aceita o prompt por arquivo (`--append-system-prompt-file` ou equivalente) e checá-la no Ambiente.
+
+**Critérios de aceite testáveis**
+- Revisão automática com prompt de 50.000 caracteres no Windows: a sessão abre e o prompt chega inteiro.
+- Linha de comando montada ≤ 30.000 caracteres em todos os testes de `ClaudeArgs`.

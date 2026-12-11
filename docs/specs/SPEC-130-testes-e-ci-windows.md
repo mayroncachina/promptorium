@@ -78,3 +78,25 @@ Sem telas.
 - [ ] Os testes não dependem do `core.autocrlf` da máquina.
 - [ ] O CI roda `flutter analyze` e `flutter test` no Windows em todo PR.
 - [ ] O guia "Desenvolver no Windows" existe e lista todas as dependências.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções**
+- Os 70 "git commit falhou" do log são **só** `core.autocrlf=true` do Git for Windows (o commit vazio após normalizar CRLF), não falta de `user.name` [L].
+- Contagem: 43 `ProcessException` (comando de Linux chamado direto) e 3 arquivos de teste que nem carregam.
+- R1: nos repositórios de teste, `git config core.autocrlf false` logo após o `git init`, em vez de `GIT_CONFIG_NOSYSTEM` (que também apaga `core.longpaths` e o `credential.helper`).
+- R2: o CLI falso é compilado **uma vez** por execução (`dart compile exe`) e reaproveitado; compilar por teste custa minutos.
+
+**Faltando**
+- R1a · `.gitattributes` na raiz do repositório: `* text=auto eol=lf`, e `*.png *.ico *.ttf *.otf *.db binary`. Sem isso o checkout no Windows muda os fixtures e os goldens.
+- Ajudantes de teste que leem saída de processo decodificam com `systemEncoding` (cp1252) ou forçam UTF-8 (SPEC-134).
+- Asserções escritas para Linux (`'/home/…'`, `'\n'` fixo) passam a usar `p.join` e `LineSplitter`.
+- `environment_check_test`: 12 testes chamam `chmod`; pular no Windows com motivo, ou testar a regra pela camada de plataforma.
+- `picker_script_test`: 3 testes assumem `zenity`/`kdialog`; marcar `testOn: 'linux'`.
+- Caso de `ai_memory_wiring_test` (`/cfg/codex\config.toml`) vem da SPEC-127.
+
+**Critérios de aceite testáveis**
+- CI com job `windows-latest` rodando `flutter test`: 0 falhas, `skip` só com motivo escrito e `testOn` explícito.
+- No Linux, o mesmo comando continua com 0 falhas.

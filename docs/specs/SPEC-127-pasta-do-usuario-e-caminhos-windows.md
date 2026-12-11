@@ -98,3 +98,32 @@ Sem canvas: nenhuma tela muda. O PR leva prints do app no Windows mostrando o wo
 - [ ] `~\...` aparece nas telas que encurtam caminhos.
 - [ ] No Linux, worktrees, hooks e caches continuam nos mesmos lugares.
 - [ ] Os testes de caminhos (`git_root_test`, `ai_memory_wiring_test`, worktrees) passam no Windows.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções**
+- R1, ordem: no Windows, `USERPROFILE`, depois `HOMEDRIVE`+`HOMEPATH`, depois `HOME`; no Linux, `HOME`. O Claude Code usa `os.homedir()` (= `USERPROFILE`); um `HOME` customizado faria o app procurar o `.claude` em outro lugar. `userHome` aceita o `env` injetado (`transcript_reader`, `preview_browser`, `prototype_thumbnails`, `ai_memory_*` já recebem um).
+- R5, forma canônica: no Windows, `p.normalize` e letra do drive em maiúscula, comparando sempre com `p.equals`/`p.isWithin`. O banco guarda `ws.path` como o git devolve (`C:/…`); se `resolveGitRoot` passar a normalizar, linhas antigas só casam com `p.equals` (ou migração).
+- R7a: `con.txt` é criado sem erro no Windows 11; só `nul` falha (errno 161) e `loja.` vira `loja` [R]. A recusa é regra do app. "Terminado em espaço" sai (o padrão já recusa espaço).
+- Linhas: `spec_runner:1915`; `git_root:72-75` (`split` em `:73`); `git_service:489`; `session_summary:79`; `quota_diverter:147-157` (`real()` em `:150`); `samePath` em `hygiene_scan:332`/`_norm` `:334`, usados em `:511`, `:515`, `:518`; o observador repassa em `dir_watcher:39-43` e quem compara é `workspace_watcher.dart:92`, `:95-117`, `:141`; `gitleaks:107`.
+- O caso `/cfg/codex\config.toml` é do teste (`ai_memory_wiring.dart:331-333`) e vai para a SPEC-130 R3a.
+- `p.windows.isAbsolute('/x')` é **true**, e `Directory('/x').isAbsolute` é false [R]: validar com `p.rootPrefix` de drive ou UNC.
+
+**Maior causa de falha no log** [R]: sem `HOME`, `project_paths.dart:6-8` monta `'//workspace'` e `existsSync` **lança** `FileSystemException errno=161`, derrubando a tela Projeto e a Começar.
+
+**Faltando**
+- Comparações de caminho fora da lista: `hygiene_scan:346-351` (outro `tildePath`); `ai_memory_wiring:161` (regex só aceita `(?:/|~/)`) e `:305-307`; `agent_editor:197,200`, `mcp_screen:1180`, `ai_memory_view:100` (til); **`project_service:225`** (`startsWith('${git.worktreesBase}/')`: "Apagar projeto" nunca apaga a sobra do worktree); **`review_service:3652-3668`** (`norm()` POSIX na guarda do merge); `graph_watcher:54`, `prototype_service:850`, `code_screen:207`, `session_manager:2364-2366`, `replay_step:550`, `timeline:1067`, `timeline_view:936`, `tool_expanded_view:274`, `skills_screen:257`, `bug_scan_service:111`, `bug_scope_files:52`.
+- Validação: `normalizeRelative` (`worktree_files:217-239`) aceita `C:/x` como relativo; `git_root:45-48` usa `Directory.isAbsolute` e mostra `/home/voce/projeto`; `expandHome` (`:27-33`) não trata `~\`.
+- R9 · **CRLF nos leitores do app**: frontmatter, specs, `SKILL.md` e `config.yml` aceitam `\r\n` (no Windows os repositórios ficam CRLF no disco). Evidência: `skill_catalog_test` espera `'---\n'` e recebe `'---\r\n'`. A escrita mantém o fim de linha (SPEC-135 R7).
+- Casos de borda nos testes: acento e espaço, UNC `\\srv\share\repo`, raiz `D:\`, OneDrive, drive com caixa diferente.
+- MAX_PATH: `LongPathsEnabled=0` neste PC [R]; decisão única com a SPEC-132 R6 e a SPEC-135 R1.
+
+**Critérios de aceite testáveis**
+- `userHome(env, isWindows)`: `{USERPROFILE:'C:\Users\Ana'}` → `C:\Users\Ana`; `{HOME:'/home/ana'}` no Linux → `/home/ana`; `{}` → erro; nunca `''` nem `/`.
+- Teste parametrizado com `p.windows`/`p.posix`: `('C:/r','C:\r\lib\a')` dentro; `('c:\R','C:/r/')` iguais; `('/r','/r2/a')` fora.
+- `flutter test` no Windows sem `HOME`: nenhum `Exists failed, path='//workspace'`.
+- No Linux, os caminhos de worktrees, run e cache ficam byte a byte iguais.
+
+**Testes do Windows que devem passar**: `HOME`: `project_screen_test` 25, `start_screen_test` 9, `project_instructions_tab_test` 4, `section_transition_test` 4, `app_shell_test` 2, `preferences_test` 2. Comparação de caminho: worktree "já existe" 9 (`step_decision` 3, `spec_runner` 2, `spec_runner_codex` 1, `escalation` 1, `spec_runner_orchestrator` 1, `codex_session` 1); editor `worktree_files_test` 3, `code_model_test` 4, `code_screen_test` 1; `git_root_test` 1, `releases_tab_test` 1, `git_service_test` 1; Higiene `hygiene_scan_test` 4, `hygiene_cleaner_test` 3, `hygiene_tab_test` 2; `graph_tab_test` 1, `spec_discovery_test` 2, `DirWatcher` 1, `spec_verifier_test` 1; `workspace_assets_test` 3, `instructions_files_test` 3, `unify_service_test` 1, `agent_repository_test` 1, `project_service_test` 1, `skill_catalog_test` 3, `app_mcp_config_test` 1; e boa parte dos 35 "condição não atingida".

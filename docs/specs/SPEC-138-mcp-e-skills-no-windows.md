@@ -70,3 +70,19 @@ Mock em `docs/mockups/spec-138/` (HTML em `mock.html`):
 - [ ] O catálogo mostra os nomes certos das skills, sem `.github`.
 - [ ] O sync de skills nunca fica esperando login.
 - [ ] Ligar uma skill ao Codex no Windows não grava no repositório um caminho absoluto nem uma cópia que se desatualiza.
+
+## Conferência no código (11/12/2026)
+
+Conferido contra a `main` (f030b82), o log do `flutter test` no Windows e testes no PC. [R] = reproduzido no Windows; [L] = lido no código ou no log. Onde este bloco diverge do texto acima, vale este bloco.
+
+**Correções e faltas**
+- Linhas: `buildMcpAddArgs` em `mcp_cli:222`, `splitCommandLine` em `:312`. Dentro de aspas, `\` também escapa: `"C:\Program Files\x"` perde as barras. Testar com caminho do Windows.
+- Clone de skills: `git clone --config core.autocrlf=false` (com `-c` a opção some depois do `reset`). CRLF nos scripts é inofensivo no Git Bash.
+- R7, link de skills: symlink pede Modo de Desenvolvedor; sem ele usar junção (`mklink /J`). Cobrir os dois casos em `linkedSkillDir` (`:764-775`).
+- `app_mcp_config:44` deixa um arquivo vazio se a escrita falhar: escrever num temporário e renomear.
+- Codex: `codex_mcp_cli:313` (add) passa pela mesma regra.
+- `copy_to_codex:160-162`: não duplicar `cmd /c` se o comando já começa com ele.
+
+**Critérios de aceite testáveis**
+- Adicionar MCP com comando `"C:\Program Files\nodejs\npx.cmd" -y pacote`: o `settings.json` guarda o caminho intacto e o servidor sobe.
+- Skill ligada sem Modo de Desenvolvedor: funciona via junção.
