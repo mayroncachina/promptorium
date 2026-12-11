@@ -16,6 +16,7 @@ import '../agents/widgets/agent_style.dart';
 import '../board/attention_shake.dart' show attentionShakeEnabledProvider;
 import '../board/orchestrator/orchestrator_rules.dart';
 import '../project/project_config.dart';
+import '../project/widgets/gate_policy_section.dart' show gatePolicyLine;
 import '../project/widgets/project_config_view.dart';
 import '../sessions/widgets/session_style.dart';
 import 'app_mcp_card.dart';
@@ -941,8 +942,10 @@ class _ProjectSection extends StatelessWidget {
                     ? 'Sem gate: o marcador ETAPA CONCLUÍDA basta para fechar '
                           'uma etapa. Preencha o comando de testes (ou use '
                           '"Analisar repositório" no Projeto) para ligar.'
-                    : 'A etapa só passa se: ${gate.map((g) => '✓ $g').join(' · ')}'
-                          '${config!.gate.attempts > 0 ? ' · ${config!.gate.attempts} reenvio(s) automático(s) antes de pedir você' : ''}.',
+                    // SPEC-119: the ladder, not `tentativas`, says what
+                    // happens on a failure.
+                    : 'A etapa só passa se: ${gate.map((g) => '✓ $g').join(' · ')}. '
+                          '${gatePolicyLine(config!.gate)}.',
                 key: const ValueKey('settings-gate-effect'),
               ),
             ),

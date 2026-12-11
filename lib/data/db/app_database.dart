@@ -15,7 +15,7 @@ export 'enums.dart';
 part 'app_database.g.dart';
 
 /// Current schema (see the migrations; `drift_schemas/` has v8 onwards).
-const appSchemaVersion = 41;
+const appSchemaVersion = 43;
 
 /// JSON array of strings stored in a TEXT column (`tasks.dependsOn`,
 /// `agent_settings.mcpServers`).
@@ -316,6 +316,15 @@ class SpecSteps extends Table {
   /// Rungs climbed after failed gates in the current execution (R9).
   IntColumn get escalations => integer().withDefault(const Constant(0))();
 
+  // --- schema v42 (SPEC-119) --------------------------------------------------
+
+  /// The step went on with a failed gate (`seguir`, R9): the failed report,
+  /// as JSON; null = it did not.
+  TextColumn get waived => text().nullable()();
+
+  /// The person saw the waived failure in "Pronto para merge?" ("Aceito").
+  BoolColumn get waivedAck => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {specId, step};
 }
@@ -356,6 +365,64 @@ class StepRuns extends Table {
   /// was reached), `threshold` (preventive) or `second_opinion`; null = it
   /// was.
   TextColumn get diverted => text().nullable()();
+
+  // --- schema v42 (SPEC-119 R12) ----------------------------------------------
+
+  /// The ladder's reaction of an automatic attempt (`GateReaction.key`:
+  /// `rerodar`, `corrigir`, `refazer`, `escalar`, `seguir`); null = not an
+  /// attempt of the ladder (the rows of before, the end of a session).
+  TextColumn get reaction => text().nullable()();
+
+  /// Ladder key of the failure the attempt answered (`testes`, `lint`…).
+  TextColumn get gateCheck => text().nullable()();
+
+  /// `failureFingerprint` of that failure (R5).
+  TextColumn get fingerprint => text().nullable()();
+
+  /// Tokens the attempt spent, known when its gate ran again (null = not
+  /// yet, or not an attempt).
+  IntColumn get attemptTokens => integer().nullable()();
+
+  /// When the attempt's gate ran again (its duration starts at
+  /// [createdAt]).
+  DateTimeColumn get endedAt => dateTime().nullable()();
+
+  // --- schema v43 (SPEC-121 R11) ----------------------------------------------
+
+  /// The record of the context of the run of this row (`run_contexts.id`);
+  /// null = the rows of before, or a run without a record.
+  IntColumn get contextId => integer().nullable().references(
+    RunContexts,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+}
+
+/// The record of the context of one start of an agent process (schema v43,
+/// SPEC-121 D4): hashes and metadata only, as the JSON of `RunContext`.
+/// Goes away with its session (D6).
+@TableIndex(name: 'run_contexts_session', columns: {#sessionId, #createdAt})
+@DataClassName('RunContextRow')
+class RunContexts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The session that started (null = a run of another kind, later).
+  TextColumn get sessionId => text().nullable().references(
+    Sessions,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+
+  /// `seq` of the `promptorium_run` event that points to this record.
+  IntColumn get eventSeq => integer().nullable()();
+
+  /// `RunContext.formatVersion` of [json].
+  IntColumn get format => integer()();
+  TextColumn get json => text()();
+
+  /// `RunContext.hash`: equal hashes, equal context.
+  TextColumn get hash => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
 /// Autopilot of the Quadro switched on for a workspace (schema v9): turned
@@ -1353,6 +1420,7 @@ class AppSettings extends Table {
     Notifications,
     SpecDuels,
     StepRuns,
+    RunContexts,
     SpecNotes,
     Snippets,
     ActivityEvents,
@@ -1802,6 +1870,42 @@ class AppDatabase extends _$AppDatabase {
           // v37: links of the debts and decisions (SPEC-112 R4). Nothing
           // is imported: the files are the source.
           // v39: the interview of the instructions (SPEC-113 R18).
+          // v43: the record of the context of each run (SPEC-121 D4). The
+          // rows of before have none.
+          from42To43: (m, v) async {
+            if (!await _hasTable('run_contexts')) {
+              await m.createTable(v.runContexts);
+              await m.createIndex(v.runContextsSession);
+            }
+            if (await _hasTable('step_runs') &&
+                !await _hasColumn('step_runs', 'context_id')) {
+              await m.addColumn(v.stepRuns, v.stepRuns.contextId);
+            }
+          },
+          // v42: the gate policy (SPEC-119 R9, R12). The rows of before
+          // keep the new columns null.
+          from41To42: (m, v) async {
+            if (await _hasTable('spec_steps')) {
+              for (final c in [v.specSteps.waived, v.specSteps.waivedAck]) {
+                if (!await _hasColumn('spec_steps', c.name)) {
+                  await m.addColumn(v.specSteps, c);
+                }
+              }
+            }
+            if (await _hasTable('step_runs')) {
+              for (final c in [
+                v.stepRuns.reaction,
+                v.stepRuns.gateCheck,
+                v.stepRuns.fingerprint,
+                v.stepRuns.attemptTokens,
+                v.stepRuns.endedAt,
+              ]) {
+                if (!await _hasColumn('step_runs', c.name)) {
+                  await m.addColumn(v.stepRuns, c);
+                }
+              }
+            }
+          },
           // v41: the bug finder (SPEC-117 P1).
           from40To41: (m, v) async {
             if (!await _hasTable('bug_scans')) {

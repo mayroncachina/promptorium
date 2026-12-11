@@ -3193,6 +3193,30 @@ class $SpecStepsTable extends SpecSteps
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _waivedMeta = const VerificationMeta('waived');
+  @override
+  late final GeneratedColumn<String> waived = GeneratedColumn<String>(
+    'waived',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _waivedAckMeta = const VerificationMeta(
+    'waivedAck',
+  );
+  @override
+  late final GeneratedColumn<bool> waivedAck = GeneratedColumn<bool>(
+    'waived_ack',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("waived_ack" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     specId,
@@ -3213,6 +3237,8 @@ class $SpecStepsTable extends SpecSteps
     planReason,
     userPicked,
     escalations,
+    waived,
+    waivedAck,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3341,6 +3367,18 @@ class $SpecStepsTable extends SpecSteps
         ),
       );
     }
+    if (data.containsKey('waived')) {
+      context.handle(
+        _waivedMeta,
+        waived.isAcceptableOrUnknown(data['waived']!, _waivedMeta),
+      );
+    }
+    if (data.containsKey('waived_ack')) {
+      context.handle(
+        _waivedAckMeta,
+        waivedAck.isAcceptableOrUnknown(data['waived_ack']!, _waivedAckMeta),
+      );
+    }
     return context;
   }
 
@@ -3424,6 +3462,14 @@ class $SpecStepsTable extends SpecSteps
         DriftSqlType.int,
         data['${effectivePrefix}escalations'],
       )!,
+      waived: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}waived'],
+      ),
+      waivedAck: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}waived_ack'],
+      )!,
     );
   }
 
@@ -3492,6 +3538,13 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
 
   /// Rungs climbed after failed gates in the current execution (R9).
   final int escalations;
+
+  /// The step went on with a failed gate (`seguir`, R9): the failed report,
+  /// as JSON; null = it did not.
+  final String? waived;
+
+  /// The person saw the waived failure in "Pronto para merge?" ("Aceito").
+  final bool waivedAck;
   const SpecStep({
     required this.specId,
     required this.step,
@@ -3511,6 +3564,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     this.planReason,
     required this.userPicked,
     required this.escalations,
+    this.waived,
+    required this.waivedAck,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3561,6 +3616,10 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     }
     map['user_picked'] = Variable<bool>(userPicked);
     map['escalations'] = Variable<int>(escalations);
+    if (!nullToAbsent || waived != null) {
+      map['waived'] = Variable<String>(waived);
+    }
+    map['waived_ack'] = Variable<bool>(waivedAck);
     return map;
   }
 
@@ -3604,6 +3663,10 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
           : Value(planReason),
       userPicked: Value(userPicked),
       escalations: Value(escalations),
+      waived: waived == null && nullToAbsent
+          ? const Value.absent()
+          : Value(waived),
+      waivedAck: Value(waivedAck),
     );
   }
 
@@ -3633,6 +3696,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
       planReason: serializer.fromJson<String?>(json['planReason']),
       userPicked: serializer.fromJson<bool>(json['userPicked']),
       escalations: serializer.fromJson<int>(json['escalations']),
+      waived: serializer.fromJson<String?>(json['waived']),
+      waivedAck: serializer.fromJson<bool>(json['waivedAck']),
     );
   }
   @override
@@ -3659,6 +3724,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
       'planReason': serializer.toJson<String?>(planReason),
       'userPicked': serializer.toJson<bool>(userPicked),
       'escalations': serializer.toJson<int>(escalations),
+      'waived': serializer.toJson<String?>(waived),
+      'waivedAck': serializer.toJson<bool>(waivedAck),
     };
   }
 
@@ -3681,6 +3748,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     Value<String?> planReason = const Value.absent(),
     bool? userPicked,
     int? escalations,
+    Value<String?> waived = const Value.absent(),
+    bool? waivedAck,
   }) => SpecStep(
     specId: specId ?? this.specId,
     step: step ?? this.step,
@@ -3700,6 +3769,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     planReason: planReason.present ? planReason.value : this.planReason,
     userPicked: userPicked ?? this.userPicked,
     escalations: escalations ?? this.escalations,
+    waived: waived.present ? waived.value : this.waived,
+    waivedAck: waivedAck ?? this.waivedAck,
   );
   SpecStep copyWithCompanion(SpecStepsCompanion data) {
     return SpecStep(
@@ -3737,6 +3808,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
       escalations: data.escalations.present
           ? data.escalations.value
           : this.escalations,
+      waived: data.waived.present ? data.waived.value : this.waived,
+      waivedAck: data.waivedAck.present ? data.waivedAck.value : this.waivedAck,
     );
   }
 
@@ -3760,7 +3833,9 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
           ..write('planHash: $planHash, ')
           ..write('planReason: $planReason, ')
           ..write('userPicked: $userPicked, ')
-          ..write('escalations: $escalations')
+          ..write('escalations: $escalations, ')
+          ..write('waived: $waived, ')
+          ..write('waivedAck: $waivedAck')
           ..write(')'))
         .toString();
   }
@@ -3785,6 +3860,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     planReason,
     userPicked,
     escalations,
+    waived,
+    waivedAck,
   );
   @override
   bool operator ==(Object other) =>
@@ -3807,7 +3884,9 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
           other.planHash == this.planHash &&
           other.planReason == this.planReason &&
           other.userPicked == this.userPicked &&
-          other.escalations == this.escalations);
+          other.escalations == this.escalations &&
+          other.waived == this.waived &&
+          other.waivedAck == this.waivedAck);
 }
 
 class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
@@ -3829,6 +3908,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
   final Value<String?> planReason;
   final Value<bool> userPicked;
   final Value<int> escalations;
+  final Value<String?> waived;
+  final Value<bool> waivedAck;
   final Value<int> rowid;
   const SpecStepsCompanion({
     this.specId = const Value.absent(),
@@ -3849,6 +3930,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     this.planReason = const Value.absent(),
     this.userPicked = const Value.absent(),
     this.escalations = const Value.absent(),
+    this.waived = const Value.absent(),
+    this.waivedAck = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SpecStepsCompanion.insert({
@@ -3870,6 +3953,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     this.planReason = const Value.absent(),
     this.userPicked = const Value.absent(),
     this.escalations = const Value.absent(),
+    this.waived = const Value.absent(),
+    this.waivedAck = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : specId = Value(specId),
        step = Value(step);
@@ -3892,6 +3977,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     Expression<String>? planReason,
     Expression<bool>? userPicked,
     Expression<int>? escalations,
+    Expression<String>? waived,
+    Expression<bool>? waivedAck,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3913,6 +4000,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
       if (planReason != null) 'plan_reason': planReason,
       if (userPicked != null) 'user_picked': userPicked,
       if (escalations != null) 'escalations': escalations,
+      if (waived != null) 'waived': waived,
+      if (waivedAck != null) 'waived_ack': waivedAck,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3936,6 +4025,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     Value<String?>? planReason,
     Value<bool>? userPicked,
     Value<int>? escalations,
+    Value<String?>? waived,
+    Value<bool>? waivedAck,
     Value<int>? rowid,
   }) {
     return SpecStepsCompanion(
@@ -3957,6 +4048,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
       planReason: planReason ?? this.planReason,
       userPicked: userPicked ?? this.userPicked,
       escalations: escalations ?? this.escalations,
+      waived: waived ?? this.waived,
+      waivedAck: waivedAck ?? this.waivedAck,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4020,6 +4113,12 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     if (escalations.present) {
       map['escalations'] = Variable<int>(escalations.value);
     }
+    if (waived.present) {
+      map['waived'] = Variable<String>(waived.value);
+    }
+    if (waivedAck.present) {
+      map['waived_ack'] = Variable<bool>(waivedAck.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4047,6 +4146,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
           ..write('planReason: $planReason, ')
           ..write('userPicked: $userPicked, ')
           ..write('escalations: $escalations, ')
+          ..write('waived: $waived, ')
+          ..write('waivedAck: $waivedAck, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -14250,6 +14351,458 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
   }
 }
 
+class $RunContextsTable extends RunContexts
+    with TableInfo<$RunContextsTable, RunContextRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RunContextsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sessions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _eventSeqMeta = const VerificationMeta(
+    'eventSeq',
+  );
+  @override
+  late final GeneratedColumn<int> eventSeq = GeneratedColumn<int>(
+    'event_seq',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _formatMeta = const VerificationMeta('format');
+  @override
+  late final GeneratedColumn<int> format = GeneratedColumn<int>(
+    'format',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hashMeta = const VerificationMeta('hash');
+  @override
+  late final GeneratedColumn<String> hash = GeneratedColumn<String>(
+    'hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sessionId,
+    eventSeq,
+    format,
+    json,
+    hash,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'run_contexts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RunContextRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    }
+    if (data.containsKey('event_seq')) {
+      context.handle(
+        _eventSeqMeta,
+        eventSeq.isAcceptableOrUnknown(data['event_seq']!, _eventSeqMeta),
+      );
+    }
+    if (data.containsKey('format')) {
+      context.handle(
+        _formatMeta,
+        format.isAcceptableOrUnknown(data['format']!, _formatMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_formatMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    if (data.containsKey('hash')) {
+      context.handle(
+        _hashMeta,
+        hash.isAcceptableOrUnknown(data['hash']!, _hashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_hashMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RunContextRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RunContextRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      ),
+      eventSeq: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}event_seq'],
+      ),
+      format: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}format'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+      hash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hash'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $RunContextsTable createAlias(String alias) {
+    return $RunContextsTable(attachedDatabase, alias);
+  }
+}
+
+class RunContextRow extends DataClass implements Insertable<RunContextRow> {
+  final int id;
+
+  /// The session that started (null = a run of another kind, later).
+  final String? sessionId;
+
+  /// `seq` of the `promptorium_run` event that points to this record.
+  final int? eventSeq;
+
+  /// `RunContext.formatVersion` of [json].
+  final int format;
+  final String json;
+
+  /// `RunContext.hash`: equal hashes, equal context.
+  final String hash;
+  final DateTime createdAt;
+  const RunContextRow({
+    required this.id,
+    this.sessionId,
+    this.eventSeq,
+    required this.format,
+    required this.json,
+    required this.hash,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || sessionId != null) {
+      map['session_id'] = Variable<String>(sessionId);
+    }
+    if (!nullToAbsent || eventSeq != null) {
+      map['event_seq'] = Variable<int>(eventSeq);
+    }
+    map['format'] = Variable<int>(format);
+    map['json'] = Variable<String>(json);
+    map['hash'] = Variable<String>(hash);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  RunContextsCompanion toCompanion(bool nullToAbsent) {
+    return RunContextsCompanion(
+      id: Value(id),
+      sessionId: sessionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sessionId),
+      eventSeq: eventSeq == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventSeq),
+      format: Value(format),
+      json: Value(json),
+      hash: Value(hash),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory RunContextRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RunContextRow(
+      id: serializer.fromJson<int>(json['id']),
+      sessionId: serializer.fromJson<String?>(json['sessionId']),
+      eventSeq: serializer.fromJson<int?>(json['eventSeq']),
+      format: serializer.fromJson<int>(json['format']),
+      json: serializer.fromJson<String>(json['json']),
+      hash: serializer.fromJson<String>(json['hash']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'sessionId': serializer.toJson<String?>(sessionId),
+      'eventSeq': serializer.toJson<int?>(eventSeq),
+      'format': serializer.toJson<int>(format),
+      'json': serializer.toJson<String>(json),
+      'hash': serializer.toJson<String>(hash),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  RunContextRow copyWith({
+    int? id,
+    Value<String?> sessionId = const Value.absent(),
+    Value<int?> eventSeq = const Value.absent(),
+    int? format,
+    String? json,
+    String? hash,
+    DateTime? createdAt,
+  }) => RunContextRow(
+    id: id ?? this.id,
+    sessionId: sessionId.present ? sessionId.value : this.sessionId,
+    eventSeq: eventSeq.present ? eventSeq.value : this.eventSeq,
+    format: format ?? this.format,
+    json: json ?? this.json,
+    hash: hash ?? this.hash,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  RunContextRow copyWithCompanion(RunContextsCompanion data) {
+    return RunContextRow(
+      id: data.id.present ? data.id.value : this.id,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      eventSeq: data.eventSeq.present ? data.eventSeq.value : this.eventSeq,
+      format: data.format.present ? data.format.value : this.format,
+      json: data.json.present ? data.json.value : this.json,
+      hash: data.hash.present ? data.hash.value : this.hash,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RunContextRow(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('eventSeq: $eventSeq, ')
+          ..write('format: $format, ')
+          ..write('json: $json, ')
+          ..write('hash: $hash, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, sessionId, eventSeq, format, json, hash, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RunContextRow &&
+          other.id == this.id &&
+          other.sessionId == this.sessionId &&
+          other.eventSeq == this.eventSeq &&
+          other.format == this.format &&
+          other.json == this.json &&
+          other.hash == this.hash &&
+          other.createdAt == this.createdAt);
+}
+
+class RunContextsCompanion extends UpdateCompanion<RunContextRow> {
+  final Value<int> id;
+  final Value<String?> sessionId;
+  final Value<int?> eventSeq;
+  final Value<int> format;
+  final Value<String> json;
+  final Value<String> hash;
+  final Value<DateTime> createdAt;
+  const RunContextsCompanion({
+    this.id = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.eventSeq = const Value.absent(),
+    this.format = const Value.absent(),
+    this.json = const Value.absent(),
+    this.hash = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  RunContextsCompanion.insert({
+    this.id = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.eventSeq = const Value.absent(),
+    required int format,
+    required String json,
+    required String hash,
+    this.createdAt = const Value.absent(),
+  }) : format = Value(format),
+       json = Value(json),
+       hash = Value(hash);
+  static Insertable<RunContextRow> custom({
+    Expression<int>? id,
+    Expression<String>? sessionId,
+    Expression<int>? eventSeq,
+    Expression<int>? format,
+    Expression<String>? json,
+    Expression<String>? hash,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sessionId != null) 'session_id': sessionId,
+      if (eventSeq != null) 'event_seq': eventSeq,
+      if (format != null) 'format': format,
+      if (json != null) 'json': json,
+      if (hash != null) 'hash': hash,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  RunContextsCompanion copyWith({
+    Value<int>? id,
+    Value<String?>? sessionId,
+    Value<int?>? eventSeq,
+    Value<int>? format,
+    Value<String>? json,
+    Value<String>? hash,
+    Value<DateTime>? createdAt,
+  }) {
+    return RunContextsCompanion(
+      id: id ?? this.id,
+      sessionId: sessionId ?? this.sessionId,
+      eventSeq: eventSeq ?? this.eventSeq,
+      format: format ?? this.format,
+      json: json ?? this.json,
+      hash: hash ?? this.hash,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (eventSeq.present) {
+      map['event_seq'] = Variable<int>(eventSeq.value);
+    }
+    if (format.present) {
+      map['format'] = Variable<int>(format.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (hash.present) {
+      map['hash'] = Variable<String>(hash.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RunContextsCompanion(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('eventSeq: $eventSeq, ')
+          ..write('format: $format, ')
+          ..write('json: $json, ')
+          ..write('hash: $hash, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $StepRunsTable extends StepRuns with TableInfo<$StepRunsTable, StepRun> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -14404,6 +14957,75 @@ class $StepRunsTable extends StepRuns with TableInfo<$StepRunsTable, StepRun> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _reactionMeta = const VerificationMeta(
+    'reaction',
+  );
+  @override
+  late final GeneratedColumn<String> reaction = GeneratedColumn<String>(
+    'reaction',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _gateCheckMeta = const VerificationMeta(
+    'gateCheck',
+  );
+  @override
+  late final GeneratedColumn<String> gateCheck = GeneratedColumn<String>(
+    'gate_check',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fingerprintMeta = const VerificationMeta(
+    'fingerprint',
+  );
+  @override
+  late final GeneratedColumn<String> fingerprint = GeneratedColumn<String>(
+    'fingerprint',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _attemptTokensMeta = const VerificationMeta(
+    'attemptTokens',
+  );
+  @override
+  late final GeneratedColumn<int> attemptTokens = GeneratedColumn<int>(
+    'attempt_tokens',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _endedAtMeta = const VerificationMeta(
+    'endedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> endedAt = GeneratedColumn<DateTime>(
+    'ended_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _contextIdMeta = const VerificationMeta(
+    'contextId',
+  );
+  @override
+  late final GeneratedColumn<int> contextId = GeneratedColumn<int>(
+    'context_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES run_contexts (id) ON DELETE SET NULL',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -14420,6 +15042,12 @@ class $StepRunsTable extends StepRuns with TableInfo<$StepRunsTable, StepRun> {
     tokensIn,
     tokensOut,
     diverted,
+    reaction,
+    gateCheck,
+    fingerprint,
+    attemptTokens,
+    endedAt,
+    contextId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -14514,6 +15142,48 @@ class $StepRunsTable extends StepRuns with TableInfo<$StepRunsTable, StepRun> {
         diverted.isAcceptableOrUnknown(data['diverted']!, _divertedMeta),
       );
     }
+    if (data.containsKey('reaction')) {
+      context.handle(
+        _reactionMeta,
+        reaction.isAcceptableOrUnknown(data['reaction']!, _reactionMeta),
+      );
+    }
+    if (data.containsKey('gate_check')) {
+      context.handle(
+        _gateCheckMeta,
+        gateCheck.isAcceptableOrUnknown(data['gate_check']!, _gateCheckMeta),
+      );
+    }
+    if (data.containsKey('fingerprint')) {
+      context.handle(
+        _fingerprintMeta,
+        fingerprint.isAcceptableOrUnknown(
+          data['fingerprint']!,
+          _fingerprintMeta,
+        ),
+      );
+    }
+    if (data.containsKey('attempt_tokens')) {
+      context.handle(
+        _attemptTokensMeta,
+        attemptTokens.isAcceptableOrUnknown(
+          data['attempt_tokens']!,
+          _attemptTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ended_at')) {
+      context.handle(
+        _endedAtMeta,
+        endedAt.isAcceptableOrUnknown(data['ended_at']!, _endedAtMeta),
+      );
+    }
+    if (data.containsKey('context_id')) {
+      context.handle(
+        _contextIdMeta,
+        contextId.isAcceptableOrUnknown(data['context_id']!, _contextIdMeta),
+      );
+    }
     return context;
   }
 
@@ -14581,6 +15251,30 @@ class $StepRunsTable extends StepRuns with TableInfo<$StepRunsTable, StepRun> {
         DriftSqlType.string,
         data['${effectivePrefix}diverted'],
       ),
+      reaction: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reaction'],
+      ),
+      gateCheck: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gate_check'],
+      ),
+      fingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fingerprint'],
+      ),
+      attemptTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempt_tokens'],
+      ),
+      endedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ended_at'],
+      ),
+      contextId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}context_id'],
+      ),
     );
   }
 
@@ -14623,6 +15317,29 @@ class StepRun extends DataClass implements Insertable<StepRun> {
   /// was reached), `threshold` (preventive) or `second_opinion`; null = it
   /// was.
   final String? diverted;
+
+  /// The ladder's reaction of an automatic attempt (`GateReaction.key`:
+  /// `rerodar`, `corrigir`, `refazer`, `escalar`, `seguir`); null = not an
+  /// attempt of the ladder (the rows of before, the end of a session).
+  final String? reaction;
+
+  /// Ladder key of the failure the attempt answered (`testes`, `lint`…).
+  final String? gateCheck;
+
+  /// `failureFingerprint` of that failure (R5).
+  final String? fingerprint;
+
+  /// Tokens the attempt spent, known when its gate ran again (null = not
+  /// yet, or not an attempt).
+  final int? attemptTokens;
+
+  /// When the attempt's gate ran again (its duration starts at
+  /// [createdAt]).
+  final DateTime? endedAt;
+
+  /// The record of the context of the run of this row (`run_contexts.id`);
+  /// null = the rows of before, or a run without a record.
+  final int? contextId;
   const StepRun({
     required this.id,
     required this.specId,
@@ -14638,6 +15355,12 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     this.tokensIn,
     this.tokensOut,
     this.diverted,
+    this.reaction,
+    this.gateCheck,
+    this.fingerprint,
+    this.attemptTokens,
+    this.endedAt,
+    this.contextId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -14674,6 +15397,24 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     if (!nullToAbsent || diverted != null) {
       map['diverted'] = Variable<String>(diverted);
     }
+    if (!nullToAbsent || reaction != null) {
+      map['reaction'] = Variable<String>(reaction);
+    }
+    if (!nullToAbsent || gateCheck != null) {
+      map['gate_check'] = Variable<String>(gateCheck);
+    }
+    if (!nullToAbsent || fingerprint != null) {
+      map['fingerprint'] = Variable<String>(fingerprint);
+    }
+    if (!nullToAbsent || attemptTokens != null) {
+      map['attempt_tokens'] = Variable<int>(attemptTokens);
+    }
+    if (!nullToAbsent || endedAt != null) {
+      map['ended_at'] = Variable<DateTime>(endedAt);
+    }
+    if (!nullToAbsent || contextId != null) {
+      map['context_id'] = Variable<int>(contextId);
+    }
     return map;
   }
 
@@ -14705,6 +15446,24 @@ class StepRun extends DataClass implements Insertable<StepRun> {
       diverted: diverted == null && nullToAbsent
           ? const Value.absent()
           : Value(diverted),
+      reaction: reaction == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reaction),
+      gateCheck: gateCheck == null && nullToAbsent
+          ? const Value.absent()
+          : Value(gateCheck),
+      fingerprint: fingerprint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fingerprint),
+      attemptTokens: attemptTokens == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attemptTokens),
+      endedAt: endedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endedAt),
+      contextId: contextId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(contextId),
     );
   }
 
@@ -14730,6 +15489,12 @@ class StepRun extends DataClass implements Insertable<StepRun> {
       tokensIn: serializer.fromJson<int?>(json['tokensIn']),
       tokensOut: serializer.fromJson<int?>(json['tokensOut']),
       diverted: serializer.fromJson<String?>(json['diverted']),
+      reaction: serializer.fromJson<String?>(json['reaction']),
+      gateCheck: serializer.fromJson<String?>(json['gateCheck']),
+      fingerprint: serializer.fromJson<String?>(json['fingerprint']),
+      attemptTokens: serializer.fromJson<int?>(json['attemptTokens']),
+      endedAt: serializer.fromJson<DateTime?>(json['endedAt']),
+      contextId: serializer.fromJson<int?>(json['contextId']),
     );
   }
   @override
@@ -14752,6 +15517,12 @@ class StepRun extends DataClass implements Insertable<StepRun> {
       'tokensIn': serializer.toJson<int?>(tokensIn),
       'tokensOut': serializer.toJson<int?>(tokensOut),
       'diverted': serializer.toJson<String?>(diverted),
+      'reaction': serializer.toJson<String?>(reaction),
+      'gateCheck': serializer.toJson<String?>(gateCheck),
+      'fingerprint': serializer.toJson<String?>(fingerprint),
+      'attemptTokens': serializer.toJson<int?>(attemptTokens),
+      'endedAt': serializer.toJson<DateTime?>(endedAt),
+      'contextId': serializer.toJson<int?>(contextId),
     };
   }
 
@@ -14770,6 +15541,12 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     Value<int?> tokensIn = const Value.absent(),
     Value<int?> tokensOut = const Value.absent(),
     Value<String?> diverted = const Value.absent(),
+    Value<String?> reaction = const Value.absent(),
+    Value<String?> gateCheck = const Value.absent(),
+    Value<String?> fingerprint = const Value.absent(),
+    Value<int?> attemptTokens = const Value.absent(),
+    Value<DateTime?> endedAt = const Value.absent(),
+    Value<int?> contextId = const Value.absent(),
   }) => StepRun(
     id: id ?? this.id,
     specId: specId ?? this.specId,
@@ -14785,6 +15562,14 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     tokensIn: tokensIn.present ? tokensIn.value : this.tokensIn,
     tokensOut: tokensOut.present ? tokensOut.value : this.tokensOut,
     diverted: diverted.present ? diverted.value : this.diverted,
+    reaction: reaction.present ? reaction.value : this.reaction,
+    gateCheck: gateCheck.present ? gateCheck.value : this.gateCheck,
+    fingerprint: fingerprint.present ? fingerprint.value : this.fingerprint,
+    attemptTokens: attemptTokens.present
+        ? attemptTokens.value
+        : this.attemptTokens,
+    endedAt: endedAt.present ? endedAt.value : this.endedAt,
+    contextId: contextId.present ? contextId.value : this.contextId,
   );
   StepRun copyWithCompanion(StepRunsCompanion data) {
     return StepRun(
@@ -14802,6 +15587,16 @@ class StepRun extends DataClass implements Insertable<StepRun> {
       tokensIn: data.tokensIn.present ? data.tokensIn.value : this.tokensIn,
       tokensOut: data.tokensOut.present ? data.tokensOut.value : this.tokensOut,
       diverted: data.diverted.present ? data.diverted.value : this.diverted,
+      reaction: data.reaction.present ? data.reaction.value : this.reaction,
+      gateCheck: data.gateCheck.present ? data.gateCheck.value : this.gateCheck,
+      fingerprint: data.fingerprint.present
+          ? data.fingerprint.value
+          : this.fingerprint,
+      attemptTokens: data.attemptTokens.present
+          ? data.attemptTokens.value
+          : this.attemptTokens,
+      endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
+      contextId: data.contextId.present ? data.contextId.value : this.contextId,
     );
   }
 
@@ -14821,7 +15616,13 @@ class StepRun extends DataClass implements Insertable<StepRun> {
           ..write('provider: $provider, ')
           ..write('tokensIn: $tokensIn, ')
           ..write('tokensOut: $tokensOut, ')
-          ..write('diverted: $diverted')
+          ..write('diverted: $diverted, ')
+          ..write('reaction: $reaction, ')
+          ..write('gateCheck: $gateCheck, ')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('attemptTokens: $attemptTokens, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('contextId: $contextId')
           ..write(')'))
         .toString();
   }
@@ -14842,6 +15643,12 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     tokensIn,
     tokensOut,
     diverted,
+    reaction,
+    gateCheck,
+    fingerprint,
+    attemptTokens,
+    endedAt,
+    contextId,
   );
   @override
   bool operator ==(Object other) =>
@@ -14860,7 +15667,13 @@ class StepRun extends DataClass implements Insertable<StepRun> {
           other.provider == this.provider &&
           other.tokensIn == this.tokensIn &&
           other.tokensOut == this.tokensOut &&
-          other.diverted == this.diverted);
+          other.diverted == this.diverted &&
+          other.reaction == this.reaction &&
+          other.gateCheck == this.gateCheck &&
+          other.fingerprint == this.fingerprint &&
+          other.attemptTokens == this.attemptTokens &&
+          other.endedAt == this.endedAt &&
+          other.contextId == this.contextId);
 }
 
 class StepRunsCompanion extends UpdateCompanion<StepRun> {
@@ -14878,6 +15691,12 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
   final Value<int?> tokensIn;
   final Value<int?> tokensOut;
   final Value<String?> diverted;
+  final Value<String?> reaction;
+  final Value<String?> gateCheck;
+  final Value<String?> fingerprint;
+  final Value<int?> attemptTokens;
+  final Value<DateTime?> endedAt;
+  final Value<int?> contextId;
   const StepRunsCompanion({
     this.id = const Value.absent(),
     this.specId = const Value.absent(),
@@ -14893,6 +15712,12 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     this.tokensIn = const Value.absent(),
     this.tokensOut = const Value.absent(),
     this.diverted = const Value.absent(),
+    this.reaction = const Value.absent(),
+    this.gateCheck = const Value.absent(),
+    this.fingerprint = const Value.absent(),
+    this.attemptTokens = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.contextId = const Value.absent(),
   });
   StepRunsCompanion.insert({
     this.id = const Value.absent(),
@@ -14909,6 +15734,12 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     this.tokensIn = const Value.absent(),
     this.tokensOut = const Value.absent(),
     this.diverted = const Value.absent(),
+    this.reaction = const Value.absent(),
+    this.gateCheck = const Value.absent(),
+    this.fingerprint = const Value.absent(),
+    this.attemptTokens = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.contextId = const Value.absent(),
   }) : specId = Value(specId),
        step = Value(step),
        model = Value(model),
@@ -14928,6 +15759,12 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     Expression<int>? tokensIn,
     Expression<int>? tokensOut,
     Expression<String>? diverted,
+    Expression<String>? reaction,
+    Expression<String>? gateCheck,
+    Expression<String>? fingerprint,
+    Expression<int>? attemptTokens,
+    Expression<DateTime>? endedAt,
+    Expression<int>? contextId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -14944,6 +15781,12 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
       if (tokensIn != null) 'tokens_in': tokensIn,
       if (tokensOut != null) 'tokens_out': tokensOut,
       if (diverted != null) 'diverted': diverted,
+      if (reaction != null) 'reaction': reaction,
+      if (gateCheck != null) 'gate_check': gateCheck,
+      if (fingerprint != null) 'fingerprint': fingerprint,
+      if (attemptTokens != null) 'attempt_tokens': attemptTokens,
+      if (endedAt != null) 'ended_at': endedAt,
+      if (contextId != null) 'context_id': contextId,
     });
   }
 
@@ -14962,6 +15805,12 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     Value<int?>? tokensIn,
     Value<int?>? tokensOut,
     Value<String?>? diverted,
+    Value<String?>? reaction,
+    Value<String?>? gateCheck,
+    Value<String?>? fingerprint,
+    Value<int?>? attemptTokens,
+    Value<DateTime?>? endedAt,
+    Value<int?>? contextId,
   }) {
     return StepRunsCompanion(
       id: id ?? this.id,
@@ -14978,6 +15827,12 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
       tokensIn: tokensIn ?? this.tokensIn,
       tokensOut: tokensOut ?? this.tokensOut,
       diverted: diverted ?? this.diverted,
+      reaction: reaction ?? this.reaction,
+      gateCheck: gateCheck ?? this.gateCheck,
+      fingerprint: fingerprint ?? this.fingerprint,
+      attemptTokens: attemptTokens ?? this.attemptTokens,
+      endedAt: endedAt ?? this.endedAt,
+      contextId: contextId ?? this.contextId,
     );
   }
 
@@ -15028,6 +15883,24 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     if (diverted.present) {
       map['diverted'] = Variable<String>(diverted.value);
     }
+    if (reaction.present) {
+      map['reaction'] = Variable<String>(reaction.value);
+    }
+    if (gateCheck.present) {
+      map['gate_check'] = Variable<String>(gateCheck.value);
+    }
+    if (fingerprint.present) {
+      map['fingerprint'] = Variable<String>(fingerprint.value);
+    }
+    if (attemptTokens.present) {
+      map['attempt_tokens'] = Variable<int>(attemptTokens.value);
+    }
+    if (endedAt.present) {
+      map['ended_at'] = Variable<DateTime>(endedAt.value);
+    }
+    if (contextId.present) {
+      map['context_id'] = Variable<int>(contextId.value);
+    }
     return map;
   }
 
@@ -15047,7 +15920,13 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
           ..write('provider: $provider, ')
           ..write('tokensIn: $tokensIn, ')
           ..write('tokensOut: $tokensOut, ')
-          ..write('diverted: $diverted')
+          ..write('diverted: $diverted, ')
+          ..write('reaction: $reaction, ')
+          ..write('gateCheck: $gateCheck, ')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('attemptTokens: $attemptTokens, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('contextId: $contextId')
           ..write(')'))
         .toString();
   }
@@ -25636,6 +26515,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $NotificationsTable notifications = $NotificationsTable(this);
   late final $SpecDuelsTable specDuels = $SpecDuelsTable(this);
+  late final $RunContextsTable runContexts = $RunContextsTable(this);
   late final $StepRunsTable stepRuns = $StepRunsTable(this);
   late final $SpecNotesTable specNotes = $SpecNotesTable(this);
   late final $SnippetsTable snippets = $SnippetsTable(this);
@@ -25651,6 +26531,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BugScansTable bugScans = $BugScansTable(this);
   late final $BugFindingsTable bugFindings = $BugFindingsTable(this);
   late final $BugSuspicionsTable bugSuspicions = $BugSuspicionsTable(this);
+  late final Index runContextsSession = Index(
+    'run_contexts_session',
+    'CREATE INDEX run_contexts_session ON run_contexts (session_id, created_at)',
+  );
   late final Index snippetsBodyHash = Index(
     'snippets_body_hash',
     'CREATE INDEX snippets_body_hash ON snippets (workspace_id, body_hash)',
@@ -25727,6 +26611,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     specSuggestions,
     notifications,
     specDuels,
+    runContexts,
     stepRuns,
     specNotes,
     snippets,
@@ -25740,6 +26625,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bugScans,
     bugFindings,
     bugSuspicions,
+    runContextsSession,
     snippetsBodyHash,
     activityEventsAt,
     usageEntriesSpec,
@@ -25918,10 +26804,24 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('run_contexts', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'specs',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('step_runs', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'run_contexts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('step_runs', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -30448,6 +31348,8 @@ typedef $$SpecStepsTableCreateCompanionBuilder = SpecStepsCompanion Function({
   Value<String?> planReason,
   Value<bool> userPicked,
   Value<int> escalations,
+  Value<String?> waived,
+  Value<bool> waivedAck,
   Value<int> rowid,
 });
 typedef $$SpecStepsTableUpdateCompanionBuilder = SpecStepsCompanion Function({
@@ -30469,6 +31371,8 @@ typedef $$SpecStepsTableUpdateCompanionBuilder = SpecStepsCompanion Function({
   Value<String?> planReason,
   Value<bool> userPicked,
   Value<int> escalations,
+  Value<String?> waived,
+  Value<bool> waivedAck,
   Value<int> rowid,
 });
 
@@ -30586,6 +31490,16 @@ class $$SpecStepsTableFilterComposer
 
   ColumnFilters<int> get escalations => $composableBuilder(
     column: $table.escalations,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get waived => $composableBuilder(
+    column: $table.waived,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get waivedAck => $composableBuilder(
+    column: $table.waivedAck,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -30707,6 +31621,16 @@ class $$SpecStepsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get waived => $composableBuilder(
+    column: $table.waived,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get waivedAck => $composableBuilder(
+    column: $table.waivedAck,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SpecsTableOrderingComposer get specId {
     final $$SpecsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -30807,6 +31731,12 @@ class $$SpecStepsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get waived =>
+      $composableBuilder(column: $table.waived, builder: (column) => column);
+
+  GeneratedColumn<bool> get waivedAck =>
+      $composableBuilder(column: $table.waivedAck, builder: (column) => column);
+
   $$SpecsTableAnnotationComposer get specId {
     final $$SpecsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -30877,6 +31807,8 @@ class $$SpecStepsTableTableManager
                 Value<String?> planReason = const Value.absent(),
                 Value<bool> userPicked = const Value.absent(),
                 Value<int> escalations = const Value.absent(),
+                Value<String?> waived = const Value.absent(),
+                Value<bool> waivedAck = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SpecStepsCompanion(
                 specId: specId,
@@ -30897,6 +31829,8 @@ class $$SpecStepsTableTableManager
                 planReason: planReason,
                 userPicked: userPicked,
                 escalations: escalations,
+                waived: waived,
+                waivedAck: waivedAck,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -30919,6 +31853,8 @@ class $$SpecStepsTableTableManager
                 Value<String?> planReason = const Value.absent(),
                 Value<bool> userPicked = const Value.absent(),
                 Value<int> escalations = const Value.absent(),
+                Value<String?> waived = const Value.absent(),
+                Value<bool> waivedAck = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SpecStepsCompanion.insert(
                 specId: specId,
@@ -30939,6 +31875,8 @@ class $$SpecStepsTableTableManager
                 planReason: planReason,
                 userPicked: userPicked,
                 escalations: escalations,
+                waived: waived,
+                waivedAck: waivedAck,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -31811,6 +32749,24 @@ final class $$SessionsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$RunContextsTable, List<RunContextRow>>
+  _runContextsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.runContexts,
+    aliasName: 'sessions__id__run_contexts__session_id',
+  );
+
+  $$RunContextsTableProcessedTableManager get runContextsRefs {
+    final manager = $$RunContextsTableTableManager(
+      $_db,
+      $_db.runContexts,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_runContextsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$SnippetsTable, List<Snippet>> _snippetsRefsTable(
     _$AppDatabase db,
   ) => MultiTypedResultKey.fromTable(
@@ -32174,6 +33130,31 @@ class $$SessionsTableFilterComposer
           }) => $$ReviewCommentsTableFilterComposer(
             $db: $db,
             $table: $db.reviewComments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> runContextsRefs(
+    Expression<bool> Function($$RunContextsTableFilterComposer f) f,
+  ) {
+    final $$RunContextsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.runContexts,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RunContextsTableFilterComposer(
+            $db: $db,
+            $table: $db.runContexts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -32756,6 +33737,31 @@ class $$SessionsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> runContextsRefs<T extends Object>(
+    Expression<T> Function($$RunContextsTableAnnotationComposer a) f,
+  ) {
+    final $$RunContextsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.runContexts,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RunContextsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.runContexts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> snippetsRefs<T extends Object>(
     Expression<T> Function($$SnippetsTableAnnotationComposer a) f,
   ) {
@@ -32854,6 +33860,7 @@ class $$SessionsTableTableManager
             bool conversationsRefs,
             bool pendingNoticesRefs,
             bool reviewCommentsRefs,
+            bool runContextsRefs,
             bool snippetsRefs,
             bool usageEntriesRefs,
             bool restorePointsRefs,
@@ -33008,6 +34015,7 @@ class $$SessionsTableTableManager
                 conversationsRefs = false,
                 pendingNoticesRefs = false,
                 reviewCommentsRefs = false,
+                runContextsRefs = false,
                 snippetsRefs = false,
                 usageEntriesRefs = false,
                 restorePointsRefs = false,
@@ -33019,6 +34027,7 @@ class $$SessionsTableTableManager
                     if (conversationsRefs) db.conversations,
                     if (pendingNoticesRefs) db.pendingNotices,
                     if (reviewCommentsRefs) db.reviewComments,
+                    if (runContextsRefs) db.runContexts,
                     if (snippetsRefs) db.snippets,
                     if (usageEntriesRefs) db.usageEntries,
                     if (restorePointsRefs) db.restorePoints,
@@ -33172,6 +34181,27 @@ class $$SessionsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (runContextsRefs)
+                        await $_getPrefetchedData<
+                          Session,
+                          $SessionsTable,
+                          RunContextRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionsTableReferences
+                              ._runContextsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).runContextsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.sessionId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                       if (snippetsRefs)
                         await $_getPrefetchedData<
                           Session,
@@ -33264,6 +34294,7 @@ typedef $$SessionsTableProcessedTableManager =
         bool conversationsRefs,
         bool pendingNoticesRefs,
         bool reviewCommentsRefs,
+        bool runContextsRefs,
         bool snippetsRefs,
         bool usageEntriesRefs,
         bool restorePointsRefs,
@@ -39366,6 +40397,442 @@ typedef $$SpecDuelsTableProcessedTableManager =
       SpecDuel,
       PrefetchHooks Function({bool specId})
     >;
+typedef $$RunContextsTableCreateCompanionBuilder =
+    RunContextsCompanion Function({
+      Value<int> id,
+      Value<String?> sessionId,
+      Value<int?> eventSeq,
+      required int format,
+      required String json,
+      required String hash,
+      Value<DateTime> createdAt,
+    });
+typedef $$RunContextsTableUpdateCompanionBuilder =
+    RunContextsCompanion Function({
+      Value<int> id,
+      Value<String?> sessionId,
+      Value<int?> eventSeq,
+      Value<int> format,
+      Value<String> json,
+      Value<String> hash,
+      Value<DateTime> createdAt,
+    });
+
+final class $$RunContextsTableReferences
+    extends BaseReferences<_$AppDatabase, $RunContextsTable, RunContextRow> {
+  $$RunContextsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SessionsTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessions.createAlias('run_contexts__session_id__sessions__id');
+
+  $$SessionsTableProcessedTableManager? get sessionId {
+    final $_column = $_itemColumn<String>('session_id');
+    if ($_column == null) return null;
+    final manager = $$SessionsTableTableManager(
+      $_db,
+      $_db.sessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$StepRunsTable, List<StepRun>> _stepRunsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.stepRuns,
+    aliasName: 'run_contexts__id__step_runs__context_id',
+  );
+
+  $$StepRunsTableProcessedTableManager get stepRunsRefs {
+    final manager = $$StepRunsTableTableManager(
+      $_db,
+      $_db.stepRuns,
+    ).filter((f) => f.contextId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_stepRunsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$RunContextsTableFilterComposer
+    extends Composer<_$AppDatabase, $RunContextsTable> {
+  $$RunContextsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get eventSeq => $composableBuilder(
+    column: $table.eventSeq,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hash => $composableBuilder(
+    column: $table.hash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionsTableFilterComposer get sessionId {
+    final $$SessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> stepRunsRefs(
+    Expression<bool> Function($$StepRunsTableFilterComposer f) f,
+  ) {
+    final $$StepRunsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.stepRuns,
+      getReferencedColumn: (t) => t.contextId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StepRunsTableFilterComposer(
+            $db: $db,
+            $table: $db.stepRuns,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$RunContextsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RunContextsTable> {
+  $$RunContextsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get eventSeq => $composableBuilder(
+    column: $table.eventSeq,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hash => $composableBuilder(
+    column: $table.hash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionsTableOrderingComposer get sessionId {
+    final $$SessionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RunContextsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RunContextsTable> {
+  $$RunContextsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get eventSeq =>
+      $composableBuilder(column: $table.eventSeq, builder: (column) => column);
+
+  GeneratedColumn<int> get format =>
+      $composableBuilder(column: $table.format, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+
+  GeneratedColumn<String> get hash =>
+      $composableBuilder(column: $table.hash, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SessionsTableAnnotationComposer get sessionId {
+    final $$SessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> stepRunsRefs<T extends Object>(
+    Expression<T> Function($$StepRunsTableAnnotationComposer a) f,
+  ) {
+    final $$StepRunsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.stepRuns,
+      getReferencedColumn: (t) => t.contextId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StepRunsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.stepRuns,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$RunContextsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RunContextsTable,
+          RunContextRow,
+          $$RunContextsTableFilterComposer,
+          $$RunContextsTableOrderingComposer,
+          $$RunContextsTableAnnotationComposer,
+          $$RunContextsTableCreateCompanionBuilder,
+          $$RunContextsTableUpdateCompanionBuilder,
+          (RunContextRow, $$RunContextsTableReferences),
+          RunContextRow,
+          PrefetchHooks Function({bool sessionId, bool stepRunsRefs})
+        > {
+  $$RunContextsTableTableManager(_$AppDatabase db, $RunContextsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RunContextsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RunContextsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RunContextsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> sessionId = const Value.absent(),
+                Value<int?> eventSeq = const Value.absent(),
+                Value<int> format = const Value.absent(),
+                Value<String> json = const Value.absent(),
+                Value<String> hash = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => RunContextsCompanion(
+                id: id,
+                sessionId: sessionId,
+                eventSeq: eventSeq,
+                format: format,
+                json: json,
+                hash: hash,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> sessionId = const Value.absent(),
+                Value<int?> eventSeq = const Value.absent(),
+                required int format,
+                required String json,
+                required String hash,
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => RunContextsCompanion.insert(
+                id: id,
+                sessionId: sessionId,
+                eventSeq: eventSeq,
+                format: format,
+                json: json,
+                hash: hash,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RunContextsTable, RunContextRow>(table),
+                  $$RunContextsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false, stepRunsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (stepRunsRefs) db.stepRuns],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$RunContextsTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$RunContextsTableReferences
+                            ._sessionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (stepRunsRefs)
+                    await $_getPrefetchedData<
+                      RunContextRow,
+                      $RunContextsTable,
+                      StepRun
+                    >(
+                      currentTable: table,
+                      referencedTable: $$RunContextsTableReferences
+                          ._stepRunsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$RunContextsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).stepRunsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.contextId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$RunContextsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RunContextsTable,
+      RunContextRow,
+      $$RunContextsTableFilterComposer,
+      $$RunContextsTableOrderingComposer,
+      $$RunContextsTableAnnotationComposer,
+      $$RunContextsTableCreateCompanionBuilder,
+      $$RunContextsTableUpdateCompanionBuilder,
+      (RunContextRow, $$RunContextsTableReferences),
+      RunContextRow,
+      PrefetchHooks Function({bool sessionId, bool stepRunsRefs})
+    >;
 typedef $$StepRunsTableCreateCompanionBuilder = StepRunsCompanion Function({
   Value<int> id,
   required int specId,
@@ -39381,6 +40848,12 @@ typedef $$StepRunsTableCreateCompanionBuilder = StepRunsCompanion Function({
   Value<int?> tokensIn,
   Value<int?> tokensOut,
   Value<String?> diverted,
+  Value<String?> reaction,
+  Value<String?> gateCheck,
+  Value<String?> fingerprint,
+  Value<int?> attemptTokens,
+  Value<DateTime?> endedAt,
+  Value<int?> contextId,
 });
 typedef $$StepRunsTableUpdateCompanionBuilder = StepRunsCompanion Function({
   Value<int> id,
@@ -39397,6 +40870,12 @@ typedef $$StepRunsTableUpdateCompanionBuilder = StepRunsCompanion Function({
   Value<int?> tokensIn,
   Value<int?> tokensOut,
   Value<String?> diverted,
+  Value<String?> reaction,
+  Value<String?> gateCheck,
+  Value<String?> fingerprint,
+  Value<int?> attemptTokens,
+  Value<DateTime?> endedAt,
+  Value<int?> contextId,
 });
 
 final class $$StepRunsTableReferences
@@ -39414,6 +40893,23 @@ final class $$StepRunsTableReferences
       $_db.specs,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_specIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $RunContextsTable _contextIdTable(_$AppDatabase db) =>
+      db.runContexts.createAlias('step_runs__context_id__run_contexts__id');
+
+  $$RunContextsTableProcessedTableManager? get contextId {
+    final $_column = $_itemColumn<int>('context_id');
+    if ($_column == null) return null;
+    final manager = $$RunContextsTableTableManager(
+      $_db,
+      $_db.runContexts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_contextIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -39496,6 +40992,31 @@ class $$StepRunsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get reaction => $composableBuilder(
+    column: $table.reaction,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gateCheck => $composableBuilder(
+    column: $table.gateCheck,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attemptTokens => $composableBuilder(
+    column: $table.attemptTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$SpecsTableFilterComposer get specId {
     final $$SpecsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -39510,6 +41031,29 @@ class $$StepRunsTableFilterComposer
           }) => $$SpecsTableFilterComposer(
             $db: $db,
             $table: $db.specs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RunContextsTableFilterComposer get contextId {
+    final $$RunContextsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.contextId,
+      referencedTable: $db.runContexts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RunContextsTableFilterComposer(
+            $db: $db,
+            $table: $db.runContexts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -39594,6 +41138,31 @@ class $$StepRunsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get reaction => $composableBuilder(
+    column: $table.reaction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get gateCheck => $composableBuilder(
+    column: $table.gateCheck,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attemptTokens => $composableBuilder(
+    column: $table.attemptTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SpecsTableOrderingComposer get specId {
     final $$SpecsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -39608,6 +41177,29 @@ class $$StepRunsTableOrderingComposer
           }) => $$SpecsTableOrderingComposer(
             $db: $db,
             $table: $db.specs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RunContextsTableOrderingComposer get contextId {
+    final $$RunContextsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.contextId,
+      referencedTable: $db.runContexts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RunContextsTableOrderingComposer(
+            $db: $db,
+            $table: $db.runContexts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -39666,6 +41258,25 @@ class $$StepRunsTableAnnotationComposer
   GeneratedColumn<String> get diverted =>
       $composableBuilder(column: $table.diverted, builder: (column) => column);
 
+  GeneratedColumn<String> get reaction =>
+      $composableBuilder(column: $table.reaction, builder: (column) => column);
+
+  GeneratedColumn<String> get gateCheck =>
+      $composableBuilder(column: $table.gateCheck, builder: (column) => column);
+
+  GeneratedColumn<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get attemptTokens => $composableBuilder(
+    column: $table.attemptTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get endedAt =>
+      $composableBuilder(column: $table.endedAt, builder: (column) => column);
+
   $$SpecsTableAnnotationComposer get specId {
     final $$SpecsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -39680,6 +41291,29 @@ class $$StepRunsTableAnnotationComposer
           }) => $$SpecsTableAnnotationComposer(
             $db: $db,
             $table: $db.specs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RunContextsTableAnnotationComposer get contextId {
+    final $$RunContextsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.contextId,
+      referencedTable: $db.runContexts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RunContextsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.runContexts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -39703,7 +41337,7 @@ class $$StepRunsTableTableManager
           $$StepRunsTableUpdateCompanionBuilder,
           (StepRun, $$StepRunsTableReferences),
           StepRun,
-          PrefetchHooks Function({bool specId})
+          PrefetchHooks Function({bool specId, bool contextId})
         > {
   $$StepRunsTableTableManager(_$AppDatabase db, $StepRunsTable table)
     : super(
@@ -39732,6 +41366,12 @@ class $$StepRunsTableTableManager
                 Value<int?> tokensIn = const Value.absent(),
                 Value<int?> tokensOut = const Value.absent(),
                 Value<String?> diverted = const Value.absent(),
+                Value<String?> reaction = const Value.absent(),
+                Value<String?> gateCheck = const Value.absent(),
+                Value<String?> fingerprint = const Value.absent(),
+                Value<int?> attemptTokens = const Value.absent(),
+                Value<DateTime?> endedAt = const Value.absent(),
+                Value<int?> contextId = const Value.absent(),
               }) => StepRunsCompanion(
                 id: id,
                 specId: specId,
@@ -39747,6 +41387,12 @@ class $$StepRunsTableTableManager
                 tokensIn: tokensIn,
                 tokensOut: tokensOut,
                 diverted: diverted,
+                reaction: reaction,
+                gateCheck: gateCheck,
+                fingerprint: fingerprint,
+                attemptTokens: attemptTokens,
+                endedAt: endedAt,
+                contextId: contextId,
               ),
           createCompanionCallback:
               ({
@@ -39764,6 +41410,12 @@ class $$StepRunsTableTableManager
                 Value<int?> tokensIn = const Value.absent(),
                 Value<int?> tokensOut = const Value.absent(),
                 Value<String?> diverted = const Value.absent(),
+                Value<String?> reaction = const Value.absent(),
+                Value<String?> gateCheck = const Value.absent(),
+                Value<String?> fingerprint = const Value.absent(),
+                Value<int?> attemptTokens = const Value.absent(),
+                Value<DateTime?> endedAt = const Value.absent(),
+                Value<int?> contextId = const Value.absent(),
               }) => StepRunsCompanion.insert(
                 id: id,
                 specId: specId,
@@ -39779,6 +41431,12 @@ class $$StepRunsTableTableManager
                 tokensIn: tokensIn,
                 tokensOut: tokensOut,
                 diverted: diverted,
+                reaction: reaction,
+                gateCheck: gateCheck,
+                fingerprint: fingerprint,
+                attemptTokens: attemptTokens,
+                endedAt: endedAt,
+                contextId: contextId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -39788,7 +41446,7 @@ class $$StepRunsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({specId = false}) {
+          prefetchHooksCallback: ({specId = false, contextId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -39820,6 +41478,17 @@ class $$StepRunsTableTableManager
                             .id,
                       ) as T;
                     }
+                    if (contextId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.contextId,
+                        referencedTable: $$StepRunsTableReferences
+                            ._contextIdTable(db),
+                        referencedColumn: $$StepRunsTableReferences
+                            ._contextIdTable(db)
+                            .id,
+                      ) as T;
+                    }
 
                     return state;
                   },
@@ -39844,7 +41513,7 @@ typedef $$StepRunsTableProcessedTableManager =
       $$StepRunsTableUpdateCompanionBuilder,
       (StepRun, $$StepRunsTableReferences),
       StepRun,
-      PrefetchHooks Function({bool specId})
+      PrefetchHooks Function({bool specId, bool contextId})
     >;
 typedef $$SpecNotesTableCreateCompanionBuilder = SpecNotesCompanion Function({
   Value<int> id,
@@ -47315,6 +48984,8 @@ class $AppDatabaseManager {
       $$NotificationsTableTableManager(_db, _db.notifications);
   $$SpecDuelsTableTableManager get specDuels =>
       $$SpecDuelsTableTableManager(_db, _db.specDuels);
+  $$RunContextsTableTableManager get runContexts =>
+      $$RunContextsTableTableManager(_db, _db.runContexts);
   $$StepRunsTableTableManager get stepRuns =>
       $$StepRunsTableTableManager(_db, _db.stepRuns);
   $$SpecNotesTableTableManager get specNotes =>

@@ -20,6 +20,9 @@ import '../orchestrator/orchestrator_rules.dart' show orchestratorPrefsProvider;
 import '../spec_runner.dart';
 import 'quota_widgets.dart';
 import 'gate_report_view.dart';
+import 'gate_waived_badge.dart';
+import '../../context/widgets/run_context_views.dart';
+import 'step_attempts_list.dart';
 import 'subagent_status.dart';
 import '../board_screen.dart';
 import 'run_spec_dialog.dart';
@@ -174,6 +177,9 @@ Future<void> rewindStepAction(
                   ),
                 ),
               ],
+              // SPEC-121 R14: what changed since the last attempt (a line,
+              // never a block).
+              if (redo) RunContextSinceLastLine(specId: spec.id, step: step.id),
             ],
           ),
         ),
@@ -396,6 +402,32 @@ class SpecStepsPanel extends ConsumerWidget {
             ),
           ),
         ),
+        // SPEC-119 R13: what was tried before the ladder stopped.
+        for (final st in steps)
+          if (st.gateFailed && st.status == StepStatus.needsInput)
+            StoppedStepSummary(specId: spec.id, step: st.id, report: st.gate!),
+        // SPEC-121 R11: the attempts with their context live in the step's
+        // trace (Specs); here, the way there.
+        for (final st in steps)
+          if (st.gateFailed && st.status == StepStatus.needsInput)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: ValueKey('step-context-link-${st.id}'),
+                onPressed: () {
+                  ref.read(selectedSpecProvider.notifier).select(spec.id);
+                  ref
+                      .read(selectedStepProvider.notifier)
+                      .select(spec.id, st.id);
+                  ref.read(navigationProvider.notifier).go(AppSection.specs);
+                  if (inDialog) Navigator.of(context).maybePop();
+                },
+                child: Text(
+                  'Tentativas e contexto de ${st.id}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
         const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.end,
@@ -611,6 +643,10 @@ class _StepRow extends ConsumerWidget {
             if (step.gate case final g?) ...[
               const SizedBox(height: 4),
               GateChips(report: g, keyPrefix: 'step-gate-${step.id}'),
+            ],
+            if (step.waived != null && step.isDone) ...[
+              const SizedBox(height: 4),
+              GateWaivedBadge(steps: [step], keyId: 'step-${step.id}'),
             ],
           ],
         ),

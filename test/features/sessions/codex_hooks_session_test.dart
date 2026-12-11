@@ -442,14 +442,13 @@ void main() {
           c.read(hookActivityProvider)[ManagedHook.format]!.provider,
           'codex',
         );
-        // The app's commit took the formatted file with it.
-        final log = await gitIn(wt, [
-          'show',
-          '--name-only',
-          '--format=',
-          'HEAD',
-        ]);
-        expect(log, contains('lib/a.dart.fmt'));
+        // The app's commit took the formatted file with it. The note comes
+        // before the commit ends: wait for HEAD to have it (the run's own
+        // git processes can make it land a little later).
+        Future<String> head() =>
+            gitIn(wt, ['show', '--name-only', '--format=', 'HEAD']);
+        await until(() async => (await head()).contains('lib/a.dart.fmt'));
+        expect(await head(), contains('lib/a.dart.fmt'));
         await c.read(sessionManagerProvider.notifier).stop(id);
         await until(
           () async =>

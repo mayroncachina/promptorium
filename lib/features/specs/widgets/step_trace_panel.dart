@@ -8,6 +8,7 @@ import '../../../ui/theme/tokens.dart';
 import '../../board/board_rules.dart';
 import '../../board/board_screen.dart' show openSession;
 import '../../board/widgets/gate_report_view.dart';
+import '../../context/widgets/step_context_attempts.dart';
 import '../../board/widgets/spec_steps_panel.dart'
     show rewindStepAction, selectedStepProvider, stepStatusColor;
 import '../../board/widgets/step_status_motion.dart';
@@ -175,6 +176,12 @@ class StepTracePanel extends ConsumerWidget {
             'Ainda não verificada.',
             style: TextStyle(fontSize: 12, color: AppColors.textMuted),
           ),
+        // SPEC-119 R11 + SPEC-121 R11: the attempts of every execution,
+        // with the context of each.
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: StepContextAttempts(specId: spec.id, step: step.id),
+        ),
         const SizedBox(height: 12),
         _title('Plano usado', ''),
         Container(
