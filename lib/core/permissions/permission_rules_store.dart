@@ -1,9 +1,10 @@
 /// The person's permission settings and the app's rules per project
 /// (SPEC-118 R2, R5, R11, D5, D7).
 ///
-/// The database (table `PermissionRules`, migration v44) comes with T4:
-/// it implements [PermissionRulesStore] and replaces the in-memory one in
-/// [permissionRulesStoreProvider].
+/// The database one (table `PermissionRules`, migration v44) is
+/// `DbPermissionRulesStore` (`lib/data/repos/permission_rules_repo.dart`),
+/// the one in [permissionRulesStoreProvider]; tests use
+/// [InMemoryPermissionRulesStore].
 library;
 
 import 'dart:async';
@@ -11,6 +12,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/providers.dart';
+import '../../data/repos/permission_rules_repo.dart';
 import 'action_category.dart';
 import 'permission_level.dart';
 
@@ -187,7 +190,7 @@ class AppPermissionRule {
   );
 }
 
-/// Settings and app rules. T4 implements it over the database.
+/// Settings and app rules (`DbPermissionRulesStore` in the app).
 abstract interface class PermissionRulesStore {
   Future<PermissionSettings> loadSettings();
   Future<void> saveSettings(PermissionSettings settings);
@@ -206,7 +209,7 @@ abstract interface class PermissionRulesStore {
   Stream<void> get changes;
 }
 
-/// [PermissionRulesStore] in memory (tests, and the app until T4).
+/// [PermissionRulesStore] in memory (tests).
 class InMemoryPermissionRulesStore implements PermissionRulesStore {
   InMemoryPermissionRulesStore({
     PermissionSettings? settings,
@@ -267,9 +270,14 @@ class InMemoryPermissionRulesStore implements PermissionRulesStore {
   }
 }
 
-/// The store in use. T4 overrides it with the database one.
+/// The store in use: the database (tests override it with
+/// [InMemoryPermissionRulesStore]). The settings go through the notifier of
+/// `app_settings`, so the "alterado" dot of Configurações follows.
 final permissionRulesStoreProvider = Provider<PermissionRulesStore>(
-  (ref) => InMemoryPermissionRulesStore(),
+  (ref) => DbPermissionRulesStore(
+    ref.watch(appDatabaseProvider),
+    writeSetting: ref.read(appSettingsProvider.notifier).set,
+  ),
 );
 
 /// The profile and adjustments (refreshed after each change of the store).
