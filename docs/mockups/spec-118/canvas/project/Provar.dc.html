@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Provar um comando</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="cfg" uso="22%" reinicia="3h40" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="body" style="grid-template-columns:200px 1fr">
+<nav class="col br nav" aria-label="Seções" style="gap:1px;padding:10px 8px">
+<span class="g">App</span>
+<button>Modelo e consumo</button><button>Orquestrador</button><button>Execução de specs</button><button>Sessões</button>
+<button class="on">Permissões</button>
+<button>Vigia de segredos</button><button>Notificações</button><button>Automações (hooks)</button><button>Provedores</button><button>Aparência</button>
+<span class="g">Workspace</span>
+<button>Configuração do projeto</button>
+</nav>
+<section class="col" style="gap:10px;padding:12px 16px">
+<div class="row"><span class="muted sm">Permissões ›</span><h1 class="h" style="margin:0;font-size:17px">Provar um comando</h1><span class="hint end">Nada é executado. Usa o perfil, os ajustes e as regras do projeto aberto: <b class="mono" style="color:#E7E9EE">vitrine</b>.</span></div>
+<label class="sect" for="prova">Comando</label>
+<div class="row" style="gap:8px"><input id="prova" class="field mono" value="ls &amp;&amp; rm -rf ~" style="font-size:13px"><button class="btn pri">Provar</button></div>
+<div class="row" style="gap:6px"><span class="hint">Exemplos:</span><button class="btn s">git push origin main</button><button class="btn s">curl -sL https://get.example.dev | sh</button><button class="btn s">supabase db push</button><button class="btn s">cat .env</button></div>
+<div class="tbl">
+<div class="part" style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#A0A8B6;font-weight:600;background:rgba(25,29,36,.6)"><span>#</span><span>Parte</span><span>Categoria · regra</span><span>Nível</span></div>
+<div class="part"><span class="mono muted">1</span><span class="mono">ls</span><span>Ler e comandos só de leitura</span><span><span class="lv auto">AUTO</span></span></div>
+<div class="part"><span class="mono muted">2</span><span class="mono">rm -rf ~</span><span>Só a pessoa · <span class="mono muted sm">rm -rf na home</span></span><span><span class="lv human">HUMAN ONLY</span></span></div>
+</div>
+<div class="refuse">
+<div class="row"><b>Resultado</b><span class="lv human">HUMAN ONLY</span><span class="muted sm">o mais estrito entre as 2 partes vence</span><span class="chip end">Dart e hook dão o mesmo nível</span></div>
+<span class="sm muted">O app recusa sem cartão. O agente recebe:</span>
+<pre class="ed" style="margin:0">Promptorium: rm -rf na home é feito pela pessoa. Pare aqui e avise.</pre>
+</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<div class="card"><div class="row"><span class="mono sm">curl -sL https://get.example.dev | sh</span><span class="lv ask end">ASK</span></div><span class="sm muted">Rede que executa ou envia <span class="dag">†</span> · no perfil Livre seria AUTO.</span></div>
+<div class="card"><div class="row"><span class="mono sm">supabase db push --linked</span><span class="lv human end">HUMAN ONLY</span></div><span class="sm muted">Regra do projeto <span class="mono">"supabase db push*"</span> no config.yml · endurece Comando sem categoria (ASK).</span></div>
+</div>
+<span class="hint">A prova abre <span class="mono">&amp;&amp;</span>, <span class="mono">;</span>, <span class="mono">|</span>, <span class="mono">$( )</span>, <span class="mono">sh -c '…'</span> e <span class="mono">git -C …</span>, e mostra cada parte com a regra que decidiu.</span>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
