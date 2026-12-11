@@ -1,0 +1,38 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>SPEC-133 · Lixeira no Windows</title>
+<style>
+body{margin:0;background:#0A0B0E;font-family:'IBM Plex Sans','Segoe UI',sans-serif;color:#E7E9EE}
+*{box-sizing:border-box}.mono{font-family:'JetBrains Mono',Consolas,monospace}
+.wrap{display:flex;gap:40px;padding:40px 60px;align-items:flex-start}
+.cap{font:500 12px 'JetBrains Mono',monospace;color:#A0A8B6;margin-bottom:12px}.cap b{color:#F27A6E;font-weight:500}.cap b.t{color:#4FD1B5}
+.dlg{width:520px;border:1px solid #252B35;border-radius:12px;background:#191D24;padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.h{font-size:15px;font-weight:600}.m{font-size:13px;color:#A0A8B6;line-height:1.6}.m code{font-family:'JetBrains Mono',Consolas,monospace;color:#E7E9EE;font-size:12px}
+.act{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
+.b1{padding:7px 14px;border-radius:6px;font-size:13px;color:#F2A541}.b2{padding:7px 14px;border-radius:6px;font-size:13px;font-weight:600;background:#F27A6E;color:#1A1206}
+.b2.off{background:#3A2A28;color:#8A93A3}
+.err{border:1px solid #5A2E2A;background:#2A1715;border-radius:8px;padding:10px 12px;font-size:12px;color:#F27A6E;line-height:1.5}
+.note{width:520px;font-size:12px;color:#A0A8B6;line-height:1.6;border-left:2px solid #3A4250;padding-left:10px;margin-top:12px}
+</style></head><body>
+<div class="wrap">
+ <div>
+  <div class="cap"><b>hoje</b> · Windows: o botão fica desligado para qualquer pasta</div>
+  <div class="dlg"><div class="h">Apagar o projeto loja?</div>
+   <div class="m">Isto vai:<br>• Mover a pasta <code>D:\workspace\loja</code> para a lixeira (dá para restaurar de lá).<br>• Remover do Promptorium o plano, 12 specs, 30 tarefas, 41 sessões e as conversas.</div>
+   <div class="m" style="color:#F27A6E;font-size:12px">Por segurança, D:\workspace\loja não pode ser apagada pelo app.</div>
+   <div class="act"><span class="b1">Cancelar</span><span class="b2 off">Apagar</span></div></div>
+  <div class="note"><span class="mono">isUnsafeProjectPath</span> exige caminho que começa com <span class="mono">/</span>; no Windows todo caminho é "inseguro" e o campo de confirmação nem aparece. Se passasse, <span class="mono">gio trash</span> não existe.</div>
+ </div>
+ <div>
+  <div class="cap"><b class="t">depois</b> · Lixeira do Windows, com as mesmas proteções</div>
+  <div class="dlg"><div class="h">Apagar o projeto loja?</div>
+   <div class="m">Isto vai:<br>• Mover a pasta <code>D:\workspace\loja</code> para a <b style="color:#E7E9EE">Lixeira</b> (dá para restaurar de lá).<br>• Remover do Promptorium o plano, 12 specs, 30 tarefas, 41 sessões e as conversas (sessões vivas são paradas).</div>
+   <div class="m" style="font-size:12px">Para confirmar, digite o nome do projeto: loja</div><div style="border:1px solid #F2A541;border-radius:6px;padding:7px 10px;font:13px 'JetBrains Mono',Consolas,monospace">loja</div>
+   <div class="act"><span class="b1">Cancelar</span><span class="b2">Apagar</span></div></div>
+  <div class="note">R1–R3 · lixeira por plataforma (gio no Linux, Shell/FileIO no Windows) e guarda com <span class="mono">package:path</span>: recusa <span class="mono">C:\</span>, <span class="mono">D:\</span>, a pasta do usuário e seus pais.</div>
+  <div style="height:24px"></div>
+  <div class="cap"><b>falha</b> · disco sem lixeira (rede, pendrive)</div>
+  <div class="dlg"><div class="h">Não foi para a lixeira</div>
+   <div class="m"><code>\\servidor\projetos\loja</code> está num local sem Lixeira. Nada foi apagado. Apague a pasta pelo Explorer se quiser removê-la de vez.</div>
+   <div class="act"><span class="b1">Abrir no Explorer</span><span class="b2" style="background:#F2A541">Entendi</span></div></div>
+  <div class="note">R4 · nunca cai para apagar de vez sem lixeira.</div>
+ </div>
+</div></body></html>
