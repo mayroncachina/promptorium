@@ -39,7 +39,7 @@ import '../../core/mcp/app_mcp_server.dart' show AppMcpServer, McpAccess;
 import '../../core/mcp/app_mcp_tools.dart' show alwaysAllowSuggestions;
 import '../../core/permissions/action_classifier.dart';
 import '../../core/permissions/permission_gate.dart';
-import '../../core/permissions/permission_level.dart';
+import '../../core/permissions/levels_mode.dart' show loadPermissionContext;
 import '../../core/permissions/permission_rules_store.dart';
 import '../../core/process/shell_runner.dart';
 import '../../core/secrets/secret_guard.dart';
@@ -2879,21 +2879,9 @@ class SessionManager extends Notifier<SessionManagerState> {
         await _codexHookEvent(id, p, e);
       case SystemOther() when e.subtype == codexLevelRefusedSubtype:
         // SPEC-118 R12: a HUMAN ONLY the Codex run declined by the levels.
-        final d = e.json['decision'];
-        final parts = d is Map ? d['partes'] : null;
-        final decisive = parts is List
-            ? parts.whereType<Map>().firstWhere(
-                (x) => x['nivel'] == PermissionLevel.humanOnly.key,
-                orElse: () => const {},
-              )
-            : const {};
         await _levelRefused(
           id,
-          humanOnlyRefusalText(
-            text: '${decisive['texto'] ?? e.json['command'] ?? ''}',
-            categoryId: '${decisive['categoria'] ?? ''}',
-            rule: '${decisive['regra'] ?? ''}',
-          ),
+          codexLevelRefusalText(e.json),
           provider: 'codex',
         );
       case ContextUsageEvent(:final tokens, :final window):
@@ -3114,25 +3102,14 @@ class SessionManager extends Notifier<SessionManagerState> {
     Session row, {
     required String cwd,
     String? root,
-  }) async {
-    final project = root ?? cwd;
-    final store = ref.read(permissionRulesStoreProvider);
-    final foreignPr = row.prUrl != null && row.specId == null;
-    return PermissionContext(
-      sessionDir: cwd,
-      home: Platform.environment['HOME'] ?? '',
-      sessionBranch: row.branch,
-      mainBranch: row.baseBranch ?? 'main',
-      config: ProjectConfig.loadSync(project),
-      settings: await store.loadSettings(),
-      appRules: await store.rulesFor(project),
-      sessionRules: blockRules(
-        extra: foreignPr ? prForcePushRules : const [],
-        root: root,
-        cwd: cwd,
-      ).skip(builtinBlockRules.length).toList(),
-    );
-  }
+  }) => loadPermissionContext(
+    ref.read(permissionRulesStoreProvider),
+    cwd: cwd,
+    root: root,
+    branch: row.branch,
+    baseBranch: row.baseBranch,
+    foreignPr: row.prUrl != null && row.specId == null,
+  );
 
   Future<ActionClassifier> _classifierOf(Session row, {String? root}) async {
     final project =
@@ -3152,11 +3129,7 @@ class SessionManager extends Notifier<SessionManagerState> {
           row.permissionMode != ClaudePermissionMode.levels.cliValue) {
         return null;
       }
-      final request = e.json['request'] is Map<String, dynamic>
-          ? e.json['request'] as Map<String, dynamic>
-          : const <String, dynamic>{};
-      final (tool, input) = levelsToolOf(e.toolName, e.input, request);
-      return (await _classifierOf(row)).classifyTool(tool, input);
+      return classifyPermissionRequest(await _classifierOf(row), e);
     } catch (err) {
       debugPrint('sessão $id: pedido sem nível — $err');
       return null;
@@ -3172,30 +3145,15 @@ class SessionManager extends Notifier<SessionManagerState> {
     PermissionRequest e,
     PermissionDecision d,
   ) async {
-    final request = e.json['request'] is Map<String, dynamic>
-        ? e.json['request'] as Map<String, dynamic>
-        : const <String, dynamic>{};
-    switch (d.level) {
-      case PermissionLevel.humanOnly:
-        await p.process.deny(e.requestId, d.message!);
-        if (p.process case final CodexRun run) {
-          await run.steerReason(d.message!);
-        }
-        await _levelRefused(
-          id,
-          refusalTextOf(d),
-          provider: p.process is CodexRun ? 'codex' : null,
-        );
-        return true;
-      case PermissionLevel.auto:
-        if (personAskRule(request) || request[providerAskKey] == true) {
-          return false;
-        }
-        await p.process.approve(e.requestId);
-        return true;
-      case PermissionLevel.ask:
-        return false;
+    final answer = await answerByLevel(p.process, e, d);
+    if (answer == LevelAnswer.refused) {
+      await _levelRefused(
+        id,
+        refusalTextOf(d),
+        provider: p.process is CodexRun ? 'codex' : null,
+      );
     }
+    return answer != LevelAnswer.card;
   }
 
   /// The live hook of [id] answers `allow` for AUTO only in "Por níveis"

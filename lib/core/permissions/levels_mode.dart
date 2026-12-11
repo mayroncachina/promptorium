@@ -58,6 +58,37 @@ PermissionContext sessionPermissionContext({
   );
 }
 
+/// What the classifier knows about a run in [cwd] (a session or a VIBE):
+/// its folder and branches, the project's `config.yml`, the person's
+/// profile and the app rules of the project (read now: a rule created
+/// mid-run counts), and the run's own HUMAN ONLY rules (a PR brought into
+/// the app, `git -C` on the root of a worktree). Shared by the sessions and
+/// the VIBEs (SPEC-118 R6, R8).
+Future<PermissionContext> loadPermissionContext(
+  PermissionRulesStore store, {
+  required String cwd,
+  String? root,
+  String? branch,
+  String? baseBranch,
+  bool foreignPr = false,
+}) async {
+  final project = root ?? cwd;
+  return PermissionContext(
+    sessionDir: cwd,
+    home: Platform.environment['HOME'] ?? '',
+    sessionBranch: branch,
+    mainBranch: baseBranch ?? 'main',
+    config: ProjectConfig.loadSync(project),
+    settings: await store.loadSettings(),
+    appRules: await store.rulesFor(project),
+    sessionRules: blockRules(
+      extra: foreignPr ? prForcePushRules : const [],
+      root: root,
+      cwd: cwd,
+    ).skip(builtinBlockRules.length).toList(),
+  );
+}
+
 /// The session and its project, for the approval card.
 typedef SessionPermissions = ({
   Session session,

@@ -25,7 +25,17 @@ enum PromptMode {
   /// Internal mode of "Refinar com IA" (Specs, DT-35): `--permission-mode
   /// default` without disallowed tools — reads freely, but every edit /
   /// command asks for approval inline. Not offered in the mode switch.
-  refine('Refinar', 'edições pedem aprovação', 'edita com aprovação');
+  refine('Refinar', 'edições pedem aprovação', 'edita com aprovação'),
+
+  /// "Por níveis" (SPEC-118 R6): edits, and the app decides each request by
+  /// its level. Only in a conversation with a worktree (a VIBE), so it is
+  /// not in [selectable]; the provider gets [edit] plus
+  /// [AgentStartOptions.levels].
+  levels(
+    'Por níveis',
+    'AUTO roda, ASK pergunta, HUMAN ONLY nunca',
+    'por níveis',
+  );
 
   const PromptMode(this.label, this.hint, this.access);
 
@@ -153,6 +163,7 @@ class AgentStartOptions {
           PromptMode.plan => AgentAccess.plan,
           PromptMode.edit => AgentAccess.edit,
           PromptMode.refine => AgentAccess.refine,
+          PromptMode.levels => AgentAccess.levels,
         };
 
   /// Claude extras (empty when none were given).
@@ -273,6 +284,13 @@ class ComingSoonProvider implements AgentProvider {
 /// implement it: their readings come only from `usage`.
 abstract interface class ContextUsageRun implements AgentRun {
   Future<void> requestContextUsage();
+}
+
+/// A run whose refusal carries no text the agent reads, so the reason of a
+/// HUMAN ONLY goes by another way (SPEC-118 D10): the Codex steers the
+/// running turn (`turn/steer`), an ACP agent gets it with the next prompt.
+abstract interface class RefusalReasonRun implements AgentRun {
+  Future<void> deliverRefusalReason(String text);
 }
 
 /// Optional lifecycle controls used by managed sessions.
