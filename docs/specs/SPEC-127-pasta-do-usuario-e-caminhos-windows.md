@@ -35,6 +35,7 @@ No Windows, o app não sabe onde fica a pasta do usuário e monta caminhos que s
 - R5 · **Caminho da saída do git.** Caminhos que o git devolve (`rev-parse --show-toplevel`, `worktree list`) são convertidos com `p.normalize` antes de comparar com caminhos do app.
 - R6 · **Cache e dados.** No Windows, os caches que hoje usam `$XDG_CACHE_HOME` ou `~/.cache` (`prototype_thumbnails.dart`, `preview_browser.dart`) passam para `%LOCALAPPDATA%\promptorium`.
 - R7 · **`~` na tela.** `tildePath` mostra `~\...` no Windows, com a barra do sistema.
+- R7a · **Nomes de pasta válidos nos dois sistemas.** `projectNamePattern` (`project_service.dart:32`) passa a recusar os nomes reservados do Windows (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`, com ou sem extensão) e nomes terminados em ponto ou espaço, também no Linux, para um projeto criado num sistema abrir no outro. Testado no Windows: `nul` falha ao criar a pasta e `loja.` vira `loja` sem aviso.
 - R8 · **Linux sem mudança.** No Linux todos os caminhos continuam os mesmos de hoje (sem migração de dados).
 
 ## Decisões

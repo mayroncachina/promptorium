@@ -35,6 +35,7 @@ No Windows, o app chama comandos que só existem no Linux e não acha CLIs insta
 
 ### Shell
 
+- R3a · **Limite do `cmd`.** Pelo `cmd.exe`, a linha de comando tem limite de 8.191 caracteres; argumentos longos para os CLIs vão por arquivo ou stdin (SPEC-137).
 - R4 · **Comandos do usuário.** Gates, testes, scripts de preparo do worktree e o dev server rodam num shell da plataforma: `bash -c` no Linux; no Windows, Git Bash se existir (`<git>\bin\bash.exe`, achado pela pasta do `git.exe`), senão `cmd.exe /d /s /c`. **Nunca o `bash` do PATH**: com o WSL instalado, `bash` resolve para `C:\Windows\System32\bash.exe` e o comando roda dentro do Linux do WSL, com outros caminhos e outro git. O shell escolhido aparece no log da etapa (`shell_runner.dart`, `review_service.dart`, `dev_server.dart`).
 - R5 · **Variáveis de ambiente.** As variáveis passadas a scripts (porta do dev server, `GIT_INDEX_FILE`) vão pelo parâmetro `environment` do `Process`, nunca por `env VAR=... cmd` (`git_service.dart:307`).
 
@@ -54,7 +55,7 @@ No Windows, o app chama comandos que só existem no Linux e não acha CLIs insta
 ## Decisões
 
 - D1 · **Uma camada `lib/core/process/platform_process.dart`**, em vez de `if (Platform.isWindows)` espalhado: os testes podem fingir a plataforma.
-- D2 · **Git Bash antes do `cmd`** para comandos do usuário: os gates e scripts das specs foram escritos em sintaxe de shell, e quem usa git no Windows quase sempre tem o Git Bash.
+- D2 · **Git Bash antes do `cmd`** para comandos do usuário: os gates e scripts das specs foram escritos em sintaxe de shell, e quem usa git no Windows quase sempre tem o Git Bash. O PowerShell 5.1, padrão do Windows, nem aceita `&&` (o próprio `config.yml` do Promptorium usa `flutter analyze && flutter test`), por isso ele não é o padrão.
 - D3 · **Na dúvida, não mata.** Sem conseguir ler a linha de comando de um pid, o órfão fica vivo.
 
 ## Perguntas em aberto

@@ -48,6 +48,10 @@ Três limites do sistema de arquivos do Windows quebram o ciclo de vida dos work
 - R7 · **Escrever do jeito que estava.** Ao editar um arquivo (status da spec, `depende-de`, issue), o app mantém o fim de linha que o arquivo já usa. Arquivo novo usa `\n`.
 - R8 · **Saída de processos.** Saídas de CLIs são divididas com `LineSplitter` (que aceita `\r\n`), não `split('\n')`.
 
+### Nomes de branch
+
+- R9 · **Maiúsculas.** No Windows, o git recusa `spec-1` se já existe `Spec-1` (testado: "a branch named 'spec-1' already exists"). Todo nome de branch gerado pelo app sai em minúsculas, e as comparações de branch ignoram maiúsculas no Windows.
+
 ## Decisões
 
 - D1 · **`-c core.longpaths=true` por chamada**, sem mudar a configuração global do git da pessoa.
