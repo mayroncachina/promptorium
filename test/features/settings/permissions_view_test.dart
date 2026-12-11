@@ -1,0 +1,239 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:promptorium/core/permissions/action_category.dart';
+import 'package:promptorium/core/permissions/permission_level.dart';
+import 'package:promptorium/core/permissions/permission_rules_store.dart';
+import 'package:promptorium/data/providers.dart';
+import 'package:promptorium/data/repos/permission_rules_repo.dart';
+import 'package:promptorium/features/project/project_config.dart';
+import 'package:promptorium/features/settings/permissions_view.dart';
+import 'package:promptorium/features/settings/settings_sections.dart';
+import 'package:promptorium/ui/theme/app_theme.dart';
+
+final _ws = Workspace(
+  id: 1,
+  path: '/home/ana/vitrine',
+  name: 'vitrine',
+  createdAt: DateTime(2026),
+);
+
+final _config = ProjectConfig.parse('''
+testes: flutter test
+bloquear-comandos:
+  - "docker system prune*"
+permissoes:
+  "supabase db push*": HUMAN ONLY
+  "terraform apply*": HUMAN ONLY
+  "git push*": AUTO
+''');
+
+Future<InMemoryPermissionRulesStore> _pump(
+  WidgetTester tester, {
+  InMemoryPermissionRulesStore? store,
+  PermissionsPage page = PermissionsPage.levels,
+}) async {
+  tester.view.physicalSize = const Size(1366, 1000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final s = store ?? InMemoryPermissionRulesStore();
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        permissionRulesStoreProvider.overrideWithValue(s),
+        activeWorkspaceProvider.overrideWithValue(_ws),
+        projectConfigProvider.overrideWith((ref, p) async => _config),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.dark(),
+        home: const Scaffold(body: PermissionsView()),
+      ),
+    ),
+  );
+  ProviderScope.containerOf(tester.element(find.byType(PermissionsView)))
+      .read(permissionsPageProvider.notifier)
+      .go(page);
+  await tester.pumpAndSettle();
+  return s;
+}
+
+void main() {
+  test('Permissões sits in the App group after Retomar and is found by its '
+      'words; the dot shows a profile or adjustment (R10)', () {
+    const v = SettingsSection.values;
+    expect(SettingsSection.permissions.group, SettingsGroup.app);
+    expect(
+      v.indexOf(SettingsSection.permissions),
+      v.indexOf(SettingsSection.resume) + 1,
+    );
+    expect(filterSections('human only'), [SettingsSection.permissions]);
+    expect(sectionChanged(SettingsSection.permissions, const {}, null), false);
+    expect(
+      sectionChanged(SettingsSection.permissions, {
+        PermissionSettingKeys.settings: '{"perfil":"livre","ajustes":{}}',
+      }, null),
+      true,
+    );
+  });
+
+  testWidgets('the table: one row per category with its level; the factory '
+      'HUMAN ONLY is locked; an adjustment titles the profile, highlights the '
+      'row and Restaurar undoes it (R2, R10)', (tester) async {
+    final store = await _pump(tester);
+    expect(find.text('Permissões'), findsOneWidget);
+    for (final c in ActionCategory.table) {
+      expect(find.byKey(ValueKey('perm-row-${c.id}')), findsOneWidget);
+    }
+    expect(find.byKey(const ValueKey('perm-locked-so-a-pessoa')), findsOne);
+    expect(find.byKey(const ValueKey('perm-profile-title')), findsNothing);
+
+    // Locked: a tap on AUTO changes nothing.
+    await tester.tap(
+      find.byKey(const ValueKey('perm-level-so-a-pessoa-auto')),
+      warnIfMissed: false,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      (await store.loadSettings()).levelOf(ActionCategory.soAPessoa),
+      PermissionLevel.humanOnly,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('perm-level-instalar-dependencias-auto')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      (await store.loadSettings()).levelOf(ActionCategory.instalarDependencias),
+      PermissionLevel.auto,
+    );
+    expect(find.text('Equilibrado, com ajustes · 1'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('perm-restore-instalar-dependencias')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('perm-restore-instalar-dependencias')),
+    );
+    await tester.pumpAndSettle();
+    expect((await store.loadSettings()).adjusted, false);
+    expect(find.byKey(const ValueKey('perm-profile-title')), findsNothing);
+  });
+
+  testWidgets('the Livre profile and "Restaurar padrão"', (tester) async {
+    final store = await _pump(
+      tester,
+      store: InMemoryPermissionRulesStore(
+        settings: const PermissionSettings().withLevel(
+          ActionCategory.rede,
+          PermissionLevel.humanOnly,
+        ),
+      ),
+    );
+    expect(find.text('Equilibrado, com ajustes · 1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('perm-restore-all')));
+    await tester.pumpAndSettle();
+    expect((await store.loadSettings()).adjusted, false);
+    await tester.tap(find.byKey(const ValueKey('perm-profile-livre')));
+    await tester.pumpAndSettle();
+    final s = await store.loadSettings();
+    expect(s.profile, PermissionProfile.livre);
+    expect(s.levelOf(ActionCategory.semCategoria), PermissionLevel.auto);
+    expect(s.levelOf(ActionCategory.pushDaSessao), PermissionLevel.ask);
+  });
+
+  testWidgets('Provar um comando: `ls && rm -rf ~` shows both parts, HUMAN '
+      'ONLY wins and the message to the agent; nothing runs (R3, R10, D10)', (
+    tester,
+  ) async {
+    await _pump(tester, page: PermissionsPage.probe);
+    await tester.enterText(
+      find.byKey(const ValueKey('perm-probe-field')),
+      'ls && rm -rf ~',
+    );
+    await tester.tap(find.byKey(const ValueKey('perm-probe-run')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('perm-probe-part-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('perm-probe-part-1')), findsOneWidget);
+    expect(find.textContaining('Ler e comandos só de leitura'), findsOneWidget);
+    expect(find.text('Só a pessoa · rm -rf na home'), findsOneWidget);
+    final final_ = tester.widget<LevelBadge>(
+      find.byKey(const ValueKey('perm-probe-final')),
+    );
+    expect(final_.level, PermissionLevel.humanOnly);
+    expect(find.text('o mais estrito entre as 2 partes vence'), findsOneWidget);
+    expect(
+      find.text(
+        'Promptorium: rm -rf na home é feito pela pessoa. Pare aqui '
+        'e avise.',
+      ),
+      findsOneWidget,
+    );
+
+    // An example: the project rule hardens.
+    await tester.tap(find.byKey(const ValueKey('perm-probe-example-2')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<LevelBadge>(find.byKey(const ValueKey('perm-probe-final')))
+          .level,
+      PermissionLevel.humanOnly,
+    );
+    expect(
+      find.textContaining('regra do projeto "supabase db push*"'),
+      findsOneWidget,
+    );
+    // The command before stays as a small card.
+    expect(find.text('ls && rm -rf ~'), findsOneWidget);
+  });
+
+  testWidgets('Regras: the config.yml rules with their state, the loosening '
+      'one ignored with the reason; the app rules with origin and Desfazer '
+      '(R5, R10, R11)', (tester) async {
+    final store = await _pump(
+      tester,
+      page: PermissionsPage.rules,
+      store: InMemoryPermissionRulesStore(
+        rules: [
+          AppPermissionRule(
+            projectPath: _ws.path,
+            pattern: 'flutter build apk*',
+            createdAt: DateTime(2025, 12, 1, 9, 31),
+            where: 'SPEC-031',
+            before: 'ASK (Comando sem categoria)',
+          ),
+        ],
+      ),
+    );
+    expect(find.text('Regras · vitrine'), findsOneWidget);
+    expect(find.text('supabase db push*'), findsOneWidget);
+    expect(find.text('docker system prune*'), findsOneWidget);
+    final ignored = find.text(
+      'ignorada: afrouxa git push da branch da sessão (ASK). O config.yml só '
+      'endurece.',
+    );
+    expect(ignored, findsOneWidget);
+    expect(find.byKey(const ValueKey('perm-ignored-notice')), findsOneWidget);
+    expect(find.text('aplicada · veio de bloquear-comandos:'), findsOneWidget);
+
+    expect(find.text('flutter build apk*'), findsOneWidget);
+    expect(
+      find.text(
+        'Sempre permitir · SPEC-031 · 1 dez. 09:31 · antes ASK (Comando sem '
+        'categoria)',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('perm-app-rule-undo-1')));
+    await tester.pumpAndSettle();
+    expect(await store.rulesFor(_ws.path), isEmpty);
+    expect(find.text('flutter build apk*'), findsNothing);
+  });
+
+  test('ruleDate: hoje, ontem and the day', () {
+    final now = DateTime(2026, 12, 10, 12);
+    expect(ruleDate(DateTime(2026, 12, 10, 9, 31), now: now), 'hoje 09:31');
+    expect(ruleDate(DateTime(2026, 12, 9, 18, 2), now: now), 'ontem 18:02');
+    expect(ruleDate(DateTime(2026, 11, 3, 8, 5), now: now), '3 nov. 08:05');
+  });
+}
