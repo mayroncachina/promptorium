@@ -238,7 +238,7 @@ List<String> relativeInstructionSources(List<String> sources, String? cwd) {
 }
 
 /// The App Server persists threads; local ids are never passed as Codex ids.
-class CodexRun implements ManagedAgentRun {
+class CodexRun implements ManagedAgentRun, RefusalReasonRun {
   CodexRun(
     this.rpc,
     this.options, {
@@ -1233,6 +1233,9 @@ class CodexRun implements ManagedAgentRun {
 
   /// D10: [text] into the running turn (`turn/steer`), so the agent knows
   /// why and stops. A turn already over keeps only the timeline note.
+  @override
+  Future<void> deliverRefusalReason(String text) => steerReason(text);
+
   Future<void> steerReason(String text) async {
     final turn = _turn;
     if (!_busy || turn == null) return;

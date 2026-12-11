@@ -8,13 +8,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/claude/claude_event.dart';
+import '../../core/claude/managed_hooks.dart';
+import '../../core/secrets/secret_guard.dart';
 import '../../core/claude/run_extensions.dart';
 import '../../core/claude/run_prefs.dart';
 import '../../core/claude/usage_tracker.dart';
 import '../../core/git/agent_trailer.dart';
 import '../../core/mcp/app_mcp_config.dart';
 import '../../core/mcp/app_mcp_server.dart' show AppMcpServer, McpAccess;
-import '../../core/codex/codex_provider.dart' show CodexRun;
+import '../../core/codex/codex_provider.dart'
+    show CodexRun, codexLevelRefusedSubtype;
+import '../../core/permissions/action_classifier.dart';
+import '../../core/permissions/levels_mode.dart' show loadPermissionContext;
+import '../../core/permissions/permission_gate.dart';
+import '../../core/permissions/permission_rules_store.dart'
+    show permissionRulesStoreProvider;
+import '../../core/providers/permission_policy.dart' show levelsWorktreeHint;
 import '../../core/codex/codex_probe.dart' show codexNoSandboxMessage;
 import '../../core/providers/provider_availability.dart';
 import '../../core/mcp/app_mcp_tools.dart' show alwaysAllowSuggestions;
@@ -101,6 +110,10 @@ class ConversationException implements Exception {
   String toString() => message;
 }
 
+/// Folder key of the levels hook of conversation [id] (SPEC-118 R7), apart
+/// from the sessions' ids.
+String conversationHookKey(int id) => 'conversa-$id';
+
 /// Conversation title from its first message (first line, ≤ [max] chars).
 String conversationTitle(String text, {int max = 60}) {
   final line = text
@@ -152,6 +165,19 @@ class _Run {
   final List<PermissionRequest> pending = [];
   final Map<String, DateTime> pendingAt = {};
   final DateTime started = DateTime.now();
+
+  /// SPEC-118 R6, R8: the VIBE runs in "Por níveis": each request is
+  /// classified by [classifier] before it becomes a card.
+  Future<ActionClassifier> Function()? classifier;
+
+  /// The level of each card of a run in "Por níveis" (SPEC-118 R11).
+  final Map<String, PermissionDecision> pendingLevels = {};
+
+  /// Key of the folder of the levels hook (`~/.promptorium/run/<key>/`),
+  /// null when the run has none; [hookOffset] = bytes of its log read.
+  String? hookKey;
+  ManagedHooks? hooks;
+  int hookOffset = 0;
 
   /// Link to the Promptorium MCP (SPEC-052), closed when the process ends.
   McpRunLink? mcp;
@@ -439,7 +465,17 @@ class ConversationManager extends Notifier<ConversationManagerState> {
   Future<void> note(int id, String text, {bool error = false}) =>
       _note(id, text, error: error);
 
-  Future<void> setMode(int id, PromptMode mode) => _repo.setMode(id, mode.name);
+  /// SPEC-118 R6: "Por níveis" only in a conversation with its worktree (a
+  /// VIBE), as the YOLO of the sessions.
+  Future<void> setMode(int id, PromptMode mode) async {
+    if (mode == PromptMode.levels) {
+      final conv = await _repo.getById(id);
+      if (conv?.specId == null) {
+        throw const ConversationException(levelsWorktreeHint);
+      }
+    }
+    await _repo.setMode(id, mode.name);
+  }
 
   /// The conversation goes on from [sessionId] (the fork of the side chosen
   /// in a comparison, SPEC-079 R11), with its model and mode. A live
@@ -662,6 +698,10 @@ class ConversationManager extends Notifier<ConversationManagerState> {
     final resume = conv.claudeSessionId;
     final sid = resume ?? ref.read(sessionIdGeneratorProvider)();
     final mode = PromptMode.fromName(conv.mode);
+    // SPEC-118 R6: "Por níveis" only in the worktree of a VIBE; a Prompt
+    // conversation in the root runs it as Editar.
+    final levels = mode == PromptMode.levels && conv.specId != null;
+    final classifier = levels ? await _vibeClassifier(conv, ws, cwd) : null;
     final mcp = await readMcpRuleArgs(ref.read(mcpToolRulesRepoProvider));
     final prefs = ref.read(runPrefsProvider);
     // SPEC-052 R1, R8: the app's MCP server for Claude conversations;
@@ -679,12 +719,14 @@ class ConversationManager extends Notifier<ConversationManagerState> {
             access: mode == PromptMode.ask ? McpAccess.read : McpAccess.write,
           )
         : null;
+    final hookKey = levels ? conversationHookKey(conv.id) : null;
     final AgentRun run;
     try {
       run = await provider.start(
         AgentStartOptions(
           workingDirectory: cwd,
-          mode: mode,
+          mode: mode == PromptMode.levels ? PromptMode.edit : mode,
+          levels: levels,
           sessionId: resume == null ? sid : null,
           resumeId: resume,
           model: conv.model,
@@ -705,7 +747,16 @@ class ConversationManager extends Notifier<ConversationManagerState> {
                 ...?mcpLink?.disallowedTools,
               ],
               settingsFile: caps.supports(ProviderCapability.managedHooks)
-                  ? await runSettingsFile(ref)
+                  ? (levels
+                            ? await _levelsHookSettings(
+                                hookKey!,
+                                classifier!,
+                                cwd: cwd,
+                                root: ws.path,
+                                workspaceId: conv.workspaceId,
+                              )
+                            : null) ??
+                        await runSettingsFile(ref)
                   : null,
             ),
             // SPEC-107 R6, P1: the Codex threshold preference; SPEC-105 R9:
@@ -733,7 +784,15 @@ class ConversationManager extends Notifier<ConversationManagerState> {
     final r = _Run(run, mode, conv.model, conv.title, conv.costUsd, sid)
       ..workspaceId = conv.workspaceId
       ..mcp = mcpLink
-      ..mcpServer = mcpLink == null ? null : ref.read(appMcpServerProvider);
+      ..mcpServer = mcpLink == null ? null : ref.read(appMcpServerProvider)
+      ..classifier = classifier
+      ..hookKey = hookKey
+      ..hooks = hookKey == null ? null : ref.read(managedHooksProvider);
+    // SPEC-118 R6, R8: the Codex run decides AUTO and HUMAN ONLY itself.
+    if (run case final CodexRun codex when classifier != null) {
+      codex.levelGate = (tool, input) async =>
+          (await classifier()).classifyTool(tool, input);
+    }
     _runs[conv.id] = r;
     // SPEC-087 R7: what this execution received (effective threshold).
     final runJson = ContextEventTypes.runEvent(
@@ -808,8 +867,30 @@ class ConversationManager extends Notifier<ConversationManagerState> {
           await _repo.setClaudeSession(id, e.sessionId ?? r.sid);
         }
       case PermissionRequest():
+        // SPEC-118 R8: in "Por níveis", AUTO is approved and HUMAN ONLY
+        // refused before any card, as in the sessions.
+        final levels = await _levelsOf(id, r, e);
+        if (levels != null) {
+          final answer = await answerByLevel(r.run, e, levels);
+          if (answer == LevelAnswer.refused) {
+            await _levelRefused(
+              id,
+              refusalTextOf(levels),
+              provider: r.run is CodexRun ? 'codex' : 'claude',
+            );
+          }
+          if (answer != LevelAnswer.card) break;
+          r.pendingLevels[e.requestId] = levels;
+        }
         r.pending.add(e);
         r.pendingAt[e.requestId] = DateTime.now();
+      case SystemOther() when e.subtype == codexLevelRefusedSubtype:
+        // SPEC-118 R12: a HUMAN ONLY the Codex run declined by the levels.
+        await _levelRefused(
+          id,
+          codexLevelRefusalText(e.json),
+          provider: 'codex',
+        );
       case ControlCancel():
         _take(id, e.requestId);
       case AssistantMessage() when e.parentToolUseId == null:
@@ -858,6 +939,8 @@ class ConversationManager extends Notifier<ConversationManagerState> {
           unawaited(run.requestContextUsage());
         }
         r.busy = false;
+        // SPEC-118 R12: what the levels hook refused in this turn.
+        await _readHooks(id, r);
         if (r.compacting) {
           r.compacting = false;
         } else {
@@ -887,6 +970,10 @@ class ConversationManager extends Notifier<ConversationManagerState> {
     if (identical(_runs[id], r)) _runs.remove(id);
     // SPEC-052 R2: the token dies with the process.
     await closeMcpRun(r.mcpServer, r.mcp);
+    if (r.hookKey case final key?) {
+      if (ref.mounted) await _readHooks(id, r);
+      await r.hooks?.cleanup(key);
+    }
     if (!ref.mounted || _shuttingDown) return;
     _publish();
     if (r.busy) {
@@ -910,8 +997,144 @@ class ConversationManager extends Notifier<ConversationManagerState> {
     if (i < 0) return null;
     final req = r.pending.removeAt(i);
     r.pendingAt.remove(requestId);
+    r.pendingLevels.remove(requestId);
     _publish();
     return req;
+  }
+
+  // --- Níveis de permissão (SPEC-118) ----------------------------------------
+
+  /// The classifier of a VIBE in [cwd] (its worktree): its branches, the
+  /// project's `config.yml`, the person's profile and the app rules of the
+  /// project, read at each request (a rule created mid-run counts).
+  Future<Future<ActionClassifier> Function()> _vibeClassifier(
+    Conversation conv,
+    Workspace ws,
+    String cwd,
+  ) async {
+    final spec = await ref.read(specsRepoProvider).getById(conv.specId!);
+    final store = ref.read(permissionRulesStoreProvider);
+    return () async => ActionClassifier(
+      await loadPermissionContext(
+        store,
+        cwd: cwd,
+        root: ws.path,
+        branch: spec?.branch,
+        baseBranch: spec?.baseBranch,
+      ),
+    );
+  }
+
+  /// SPEC-118 R7: the `--settings` of a Claude VIBE in "Por níveis", with
+  /// the hook "Níveis de permissão" answering `allow` for AUTO and `deny`
+  /// for HUMAN ONLY (`niveis_allow`), as the sessions do. Null = no hook
+  /// (off in Automações, no `python3`, an error): the app still decides
+  /// every request (R8), only slower.
+  Future<String?> _levelsHookSettings(
+    String key,
+    Future<ActionClassifier> Function() classifier, {
+    required String cwd,
+    required String root,
+    required int workspaceId,
+  }) async {
+    final hooks = ref.read(managedHooksProvider);
+    if (hooks == null) return null;
+    final settings = ref.read(appSettingsProvider.notifier);
+    if (settings.get(ManagedHook.block.settingKey) == '0') return null;
+    try {
+      if (!await pythonAvailable()) return null;
+      final config = ProjectConfig.loadSync(root);
+      // SPEC-085 R1 (decided 11/12): AUTO lets the agent commit and push
+      // without asking, so the Vigia de segredos checks them in the hook,
+      // as in the sessions, and not only at the VIBE's gate.
+      final enabled = {ManagedHook.block};
+      Map<String, Object?>? secrets;
+      if (settings.get(ManagedHook.secrets.settingKey) != '0') {
+        try {
+          secrets = await ref
+              .read(secretGuardProvider)
+              .hookJson(workspaceId: workspaceId, root: cwd);
+          enabled.add(ManagedHook.secrets);
+        } catch (e) {
+          debugPrint('conversa $key: regras do vigia não preparadas — $e');
+        }
+      }
+      final plan = hooks.plan(
+        key,
+        enabled: enabled,
+        secrets: secrets,
+        rules: blockRules(
+          projectGlobs: config.blockedCommands,
+          root: root,
+          cwd: cwd,
+        ),
+        permissions: (await classifier()).hookJson(),
+        allowAuto: true,
+      );
+      return await hooks.prepareClaude(
+        plan,
+        extra: disabledExtensionsJson(ref.read(runExtensionsProvider)),
+      );
+    } catch (e) {
+      debugPrint('conversa $key: hook de níveis não preparado — $e');
+      return null;
+    }
+  }
+
+  /// The level of [e] when the run is in "Por níveis"; null otherwise (or
+  /// when it cannot be classified: the card, as in Editar).
+  Future<PermissionDecision?> _levelsOf(
+    int id,
+    _Run r,
+    PermissionRequest e,
+  ) async {
+    final classifier = r.classifier;
+    if (classifier == null) return null;
+    try {
+      return classifyPermissionRequest(await classifier(), e);
+    } catch (err) {
+      debugPrint('conversa $id: pedido sem nível — $err');
+      return null;
+    }
+  }
+
+  /// R12: a HUMAN ONLY refused shows in the conversation as the hook's
+  /// blocks do in a session (a note with the rule, no secret).
+  Future<void> _levelRefused(
+    int id,
+    String text, {
+    required String provider,
+  }) async {
+    await _note(id, text, error: true);
+    if (!ref.mounted) return;
+    ref
+        .read(hookActivityProvider.notifier)
+        .add(
+          HookActivity(
+            hook: ManagedHook.block,
+            text: text,
+            at: DateTime.now(),
+            error: true,
+            provider: provider,
+          ),
+        );
+  }
+
+  /// The refusals the levels hook wrote since the last read (R12).
+  Future<void> _readHooks(int id, _Run r) async {
+    final key = r.hookKey;
+    final hooks = r.hooks;
+    if (key == null || hooks == null) return;
+    try {
+      final (items, offset) = await hooks.readLog(key, r.hookOffset);
+      r.hookOffset = offset;
+      for (final a in items) {
+        await _note(id, a.text, error: a.error);
+        if (ref.mounted) ref.read(hookActivityProvider.notifier).add(a);
+      }
+    } catch (e) {
+      debugPrint('conversa $id: log de hooks não lido — $e');
+    }
   }
 
   void _publish() {
@@ -933,6 +1156,7 @@ class ConversationManager extends Notifier<ConversationManagerState> {
                   sessionTitle: value.title,
                   request: p,
                   receivedAt: value.pendingAt[p.requestId] ?? value.started,
+                  levels: value.pendingLevels[p.requestId],
                 ),
             ],
           ),

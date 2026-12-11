@@ -74,7 +74,7 @@ abstract final class _WelcomeIcons {
 
 AppIconData modeIcon(PromptMode mode) => switch (mode) {
   PromptMode.plan => _WelcomeIcons.plan,
-  PromptMode.edit => _WelcomeIcons.edit,
+  PromptMode.edit || PromptMode.levels => _WelcomeIcons.edit,
   _ => _WelcomeIcons.ask,
 };
 

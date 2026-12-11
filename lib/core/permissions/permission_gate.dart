@@ -3,9 +3,12 @@
 /// approve alone (R8).
 library;
 
+import '../providers/agent_event.dart';
+import '../providers/agent_provider.dart';
 import '../secrets/secret_scanner.dart';
 import 'action_category.dart';
 import 'action_classifier.dart';
+import 'permission_level.dart';
 
 /// The text of an action in the refusal, with any secret masked (as the
 /// Vigia masks a command, SPEC-085) and cut to 300 characters.
@@ -100,3 +103,83 @@ const providerAskKey = 'niveis_ask';
 
 /// `'…'` for one shell word.
 String shellQuote(String s) => "'${s.replaceAll("'", r"'\''")}'";
+
+/// The `request` of a `can_use_tool` (empty when absent).
+Map<String, dynamic> permissionRequestOf(PermissionRequest e) =>
+    e.json['request'] is Map<String, dynamic>
+    ? e.json['request'] as Map<String, dynamic>
+    : const <String, dynamic>{};
+
+/// The level of [e] by [classifier] (R8), with an ACP call translated to
+/// the tool it stands for ([levelsToolOf]).
+PermissionDecision classifyPermissionRequest(
+  ActionClassifier classifier,
+  PermissionRequest e,
+) {
+  final (tool, input) = levelsToolOf(
+    e.toolName,
+    e.input,
+    permissionRequestOf(e),
+  );
+  return classifier.classifyTool(tool, input);
+}
+
+/// What [answerByLevel] did with a request.
+enum LevelAnswer {
+  /// AUTO: approved, no card.
+  approved,
+
+  /// HUMAN ONLY: refused with the reason, no card (show [refusalTextOf]).
+  refused,
+
+  /// ASK (or AUTO marked by a rule of the person): the card, as in Editar.
+  card,
+}
+
+/// SPEC-118 R8, shared by the sessions and the VIBEs: AUTO approved,
+/// HUMAN ONLY refused with the reason (D10), ASK left for the card. A
+/// request marked by a rule `ask` of the person (or decided ASK by its
+/// provider) is never approved alone (T1, D7). Where the refusal itself
+/// carries no text ([RefusalReasonRun]: Codex, ACP) the reason also goes by
+/// the provider's own way.
+Future<LevelAnswer> answerByLevel(
+  AgentRun run,
+  PermissionRequest e,
+  PermissionDecision d,
+) async {
+  final request = permissionRequestOf(e);
+  switch (d.level) {
+    case PermissionLevel.humanOnly:
+      await run.deny(e.requestId, d.message!);
+      if (run case final RefusalReasonRun r) {
+        await r.deliverRefusalReason(d.message!);
+      }
+      return LevelAnswer.refused;
+    case PermissionLevel.auto:
+      if (personAskRule(request) || request[providerAskKey] == true) {
+        return LevelAnswer.card;
+      }
+      await run.approve(e.requestId);
+      return LevelAnswer.approved;
+    case PermissionLevel.ask:
+      return LevelAnswer.card;
+  }
+}
+
+/// [humanOnlyRefusalText] of a HUMAN ONLY the Codex run declined by the
+/// levels (`codex_level_refused`, SPEC-118 R12): its decisive part.
+String codexLevelRefusalText(Map<String, dynamic> json) {
+  final d = json['decision'];
+  final parts = d is Map ? d['partes'] : null;
+  final decisive = parts is List
+      ? parts.whereType<Map>().firstWhere(
+          (x) => x['nivel'] == PermissionLevel.humanOnly.key,
+          orElse: () => const {},
+        )
+      : const {};
+  return humanOnlyRefusalText(
+    text: '${decisive['texto'] ?? json['command'] ?? ''}',
+    categoryId: '${decisive['categoria'] ?? ''}',
+    rule: '${decisive['regra'] ?? ''}',
+  );
+}

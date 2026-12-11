@@ -107,7 +107,7 @@ class AcpProvider implements AgentProvider {
 
 /// One ACP agent process: `initialize`, `session/new` (or `session/load`
 /// to continue), then one `session/prompt` per message.
-class AcpRun implements ManagedAgentRun {
+class AcpRun implements ManagedAgentRun, RefusalReasonRun {
   AcpRun(
     this._p,
     this._o, {
@@ -171,6 +171,10 @@ class AcpRun implements ManagedAgentRun {
   String? _session;
   final StringBuffer _text = StringBuffer();
   int _toolIndex = 0;
+
+  /// Reasons of HUMAN ONLY refusals the agent has not read yet (SPEC-118
+  /// D10): they go first in the next `session/prompt`.
+  final List<String> _reasons = [];
 
   /// Kinds of tool call refused without asking in the read-only mode.
   static const _writes = {'edit', 'delete', 'move', 'execute'};
@@ -268,10 +272,15 @@ class AcpRun implements ManagedAgentRun {
     final started = DateTime.now();
     Object? r;
     var failed = false;
+    // SPEC-118 D10: the reasons of the refusals since the last prompt.
+    final reasons = [..._reasons];
+    _reasons.clear();
     try {
       r = await _request('session/prompt', {
         'sessionId': _session,
         'prompt': [
+          if (reasons.isNotEmpty)
+            {'type': 'text', 'text': refusalReasonsPrompt(reasons)},
           {'type': 'text', 'text': text},
           for (final i in images)
             {'type': 'image', 'mimeType': i.mediaType, 'data': i.base64},
@@ -466,6 +475,7 @@ class AcpRun implements ManagedAgentRun {
     List<Map<String, dynamic>> options, {
     required bool allow,
     bool always = false,
+    String? reason,
   }) {
     Map<String, dynamic>? pick(List<String> kinds) {
       for (final k in kinds) {
@@ -489,6 +499,12 @@ class AcpRun implements ManagedAgentRun {
         'outcome': o == null
             ? {'outcome': 'cancelled'}
             : {'outcome': 'selected', 'optionId': o['optionId']},
+        // SPEC-118 D10: ACP's `RequestPermissionResponse` has no field for
+        // why (only the chosen option), so the reason rides in `_meta`, the
+        // protocol's extension point: an agent may read it, every agent
+        // must ignore it. It reaches the agent for sure only with the next
+        // prompt ([deliverRefusalReason]).
+        if (reason != null) '_meta': {acpRefusalMetaKey: reason},
       },
     });
   }
@@ -508,7 +524,16 @@ class AcpRun implements ManagedAgentRun {
   Future<void> deny(String requestId, String message) async {
     final a = _asks.remove(requestId);
     if (a == null) return;
-    _answer(a.$1, a.$2, allow: false);
+    _answer(a.$1, a.$2, allow: false, reason: message);
+  }
+
+  /// SPEC-118 D10: the ACP has no way to tell the agent why in the middle of
+  /// a turn (no `turn/steer`, one `session/prompt` at a time, and the
+  /// refusal only names an option). The reason waits and goes first in the
+  /// next prompt; the refusal itself carries it in `_meta`.
+  @override
+  Future<void> deliverRefusalReason(String text) async {
+    if (!_reasons.contains(text)) _reasons.add(text);
   }
 
   @override
@@ -537,6 +562,18 @@ class AcpRun implements ManagedAgentRun {
     _calls.clear();
   }
 }
+
+/// Key of the refusal reason in the `_meta` of a `session/request_permission`
+/// answer (SPEC-118 D10).
+const acpRefusalMetaKey = 'promptorium/motivo';
+
+/// The text before the next prompt of an ACP agent with the reasons of the
+/// HUMAN ONLY refusals of its last turn (SPEC-118 D10).
+String refusalReasonsPrompt(List<String> reasons) =>
+    '[Promptorium] O app recusou ${reasons.length == 1 ? 'uma ação' : '${reasons.length} ações'} '
+    'do turno anterior (HUMAN ONLY):\n'
+    '${reasons.map((r) => '- $r').join('\n')}\n'
+    'Não tente de outro jeito: essas ações são feitas pela pessoa.';
 
 /// `nome = comando` per line (Configurações → Provedores ACP) → providers'
 /// (id, name, command). The id is the name as a slug.

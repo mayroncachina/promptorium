@@ -245,6 +245,8 @@ ClaudePermissionMode sessionModeFor(PromptMode mode) => switch (mode) {
   PromptMode.plan => ClaudePermissionMode.plan,
   PromptMode.edit => ClaudePermissionMode.acceptEdits,
   PromptMode.refine => ClaudePermissionMode.defaultMode,
+  // SPEC-118 R6: a session without a worktree falls back to Editar.
+  PromptMode.levels => ClaudePermissionMode.levels,
 };
 
 const continueSessionPrompt =
