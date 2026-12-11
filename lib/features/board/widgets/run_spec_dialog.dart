@@ -30,6 +30,7 @@ import '../../agents/widgets/codex_agent_panel.dart' show CodexAgentSummary;
 import '../../sessions/agent_names.dart';
 import '../../sessions/session_manager.dart';
 import '../../sessions/widgets/composer.dart' show uiPermissionModes;
+import '../../sessions/widgets/levels_mode_panel.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../../critique/critique_service.dart';
 import '../../critique/critique_state.dart';
@@ -393,6 +394,10 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
             );
   late ClaudePermissionMode _mode = _auto && _isCodex
       ? _claudeMode()
+      : widget.previous == null &&
+            levelsDefaultMode(_settings, worktree: true) != null
+      // SPEC-118 D3: "Por níveis" when the person made it the default.
+      ? ClaudePermissionMode.levels
       : _initialMode(
           widget.previous?.permissionMode ??
               ref
@@ -757,7 +762,9 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
                 : codexRunModes(sandbox: !noSandbox))
           (
             m,
-            isClaudeCode(provider)
+            m == ClaudePermissionMode.levels
+                ? levelsOptionLabel(capabilitiesFor(provider))
+                : isClaudeCode(provider)
                 ? permissionModeOption(m, provider: provider)
                 : codexRunModeLabel(m),
           ),
@@ -765,6 +772,7 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
       (v) => _mode = v,
     );
 
+    // SPEC-118 R6: the profile, the project's rules and the invitation.
     Widget bypass(String provider) =>
         _mode == ClaudePermissionMode.skipPermissions
         ? Padding(
@@ -774,6 +782,8 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
               style: TextStyle(fontSize: 11, color: AppColors.red),
             ),
           )
+        : _mode == ClaudePermissionMode.levels
+        ? LevelsModePanel(projectPath: _projectPath)
         : const SizedBox.shrink();
 
     final caps = capabilitiesFor(_provider);

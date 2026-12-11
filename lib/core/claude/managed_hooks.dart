@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../permissions/permission_gate.dart' show humanOnlyRefusalText;
+
 /// Hooks the app adds to every session through a temporary `--settings`
 /// file (nothing goes to the user's `~/.claude/settings.json`). The hook is
 /// a small Python 3 script written next to it; it reads the event on stdin
@@ -15,8 +17,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// reason reaches the agent; `PostToolUse` and `SessionEnd` run; the user's
 /// own hooks keep running.
 enum ManagedHook {
-  /// `PreToolUse` on Bash: refuses dangerous commands.
-  block('Bloquear comandos perigosos', 'PreToolUse'),
+  /// `PreToolUse`: "Níveis de permissão" (SPEC-118 R7). Refuses HUMAN
+  /// ONLY in every mode (the old dangerous commands among them) and, in
+  /// "Por níveis", lets AUTO run without asking.
+  block('Níveis de permissão', 'PreToolUse'),
 
   /// `PostToolUse` on Edit / Write / MultiEdit: runs `formatar:`.
   format('Formatar ao editar', 'PostToolUse'),
@@ -40,9 +44,11 @@ enum ManagedHook {
 
   String get description => switch (this) {
     block =>
-      'Antes de cada comando Bash: recusa git push --force, rm -rf / ou ~, '
-          'git worktree remove, git -C na raiz do repositório (sessões em '
-          'worktree) e os bloquear-comandos do config.yml.',
+      'Antes de cada ação do agente: recusa o que é HUMAN ONLY em qualquer '
+          'modo (push para main, push --force, rm -rf / ou ~, sudo, '
+          'bloquear-comandos do config.yml…) e, no modo Por níveis, deixa o '
+          'AUTO rodar sem perguntar. Os níveis ficam em Configurações › '
+          'Permissões.',
     format =>
       'Depois de cada edição: roda o formatar: do config.yml com o arquivo '
           'editado.',
@@ -192,6 +198,18 @@ class HookActivity {
         provider: provider,
         error: true,
       ),
+      // SPEC-118 R12: a HUMAN ONLY refused by the hook.
+      'nivel' => HookActivity(
+        hook: ManagedHook.block,
+        text: humanOnlyRefusalText(
+          text: '${j['comando'] ?? ''}',
+          categoryId: '${j['categoria'] ?? ''}',
+          rule: '${j['regra'] ?? ''}',
+        ),
+        at: at,
+        provider: provider,
+        error: true,
+      ),
       'formatado' => HookActivity(
         hook: ManagedHook.format,
         text: j['ok'] == true
@@ -281,18 +299,34 @@ def main():
         tool_input = {"command": tool_input}
     tool = ev.get("tool_name")
     cwd = ev.get("cwd") or None
-    if name == "PreToolUse" and tool in SHELL_TOOLS:
-        cmd = shell_command(tool_input)
-        for rule in cfg.get("bloquear", []):
-            if re.search(rule["re"], cmd):
-                log({"evento": "bloqueio", "comando": cmd, "regra": rule["nome"]})
-                deny("Promptorium: comando bloqueado (%s). Não tente contornar; "
-                     "se for necessário, peça ao usuário." % rule["nome"])
-                return
-        reason = check_secrets(cfg, cmd, cwd or os.getcwd(), log)
-        if reason:
-            deny(reason)
+    if name == "PreToolUse":
+        # SPEC-118 R7, D9: Níveis de permissão HUMAN ONLY → Vigia de
+        # segredos → `allow` for AUTO (only in "Por níveis"); ASK prints
+        # nothing and the request reaches the app.
+        decision = perm_decide(cfg, tool, tool_input)
+        if decision is not None and decision["nivel"] == "human-only":
+            dec = next(p for p in decision["partes"] if p["nivel"] == "human-only")
+            log({"evento": "nivel", "comando": dec["texto"],
+                 "categoria": dec["categoria"], "regra": dec["regra"]})
+            deny(decision["mensagem"])
             return
+        if tool in SHELL_TOOLS:
+            cmd = shell_command(tool_input)
+            if decision is None:
+                # No classifier data (an older config): the block rules.
+                for rule in cfg.get("bloquear", []):
+                    if re.search(rule["re"], cmd):
+                        log({"evento": "bloqueio", "comando": cmd, "regra": rule["nome"]})
+                        deny("Promptorium: comando bloqueado (%s). Não tente contornar; "
+                             "se for necessário, peça ao usuário." % rule["nome"])
+                        return
+            reason = check_secrets(cfg, cmd, cwd or os.getcwd(), log)
+            if reason:
+                deny(reason)
+                return
+        if decision is not None and decision["nivel"] == "auto" \
+                and cfg.get("niveis_allow"):
+            allow()
     elif name == "PostToolUse" and cfg.get("formatar"):
         if tool in ("Edit", "Write", "MultiEdit"):
             paths = [tool_input.get("file_path")]
@@ -387,6 +421,32 @@ def deny(reason):
         "permissionDecision": "deny",
         "permissionDecisionReason": reason,
     }}, ensure_ascii=False))
+
+
+def allow():
+    """AUTO (SPEC-118 R7): the call runs without a request to the app.
+    Claude only: the Codex hooks have no `allow` (its levels are decided
+    at the approval, in the app)."""
+    if PROVIDER == "codex":
+        return
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "allow",
+        "permissionDecisionReason": "Promptorium: AUTO (Níveis de permissão)",
+    }}, ensure_ascii=False))
+
+
+def perm_decide(cfg, tool, ti):
+    """The level of a call by the session's levels; None without them (the
+    hook off, an older config) or on an error (a broken classifier never
+    stops the agent: the request goes to the app)."""
+    pc = cfg.get("permissoes")
+    if not pc:
+        return None
+    try:
+        return perm_classify_tool(pc, tool or "", ti)
+    except Exception:
+        return None
 
 
 # --- Vigia de segredos (SPEC-085) -------------------------------------------
@@ -838,9 +898,8 @@ def mask_command(cmd, sc):
 # --- Níveis de permissão (SPEC-118) -----------------------------------------
 # Same classification as lib/core/permissions/action_classifier.dart, over
 # the data it exports (`permissoes` of hooks-config.json);
-# test/core/permissions/permission_parity_test.dart compares both. Only a
-# function for now: the hook does not answer from it yet (SPEC-118 T3; the
-# order there must stay HUMAN ONLY → Vigia de segredos → allow, D9).
+# test/core/permissions/permission_parity_test.dart compares both. `main`
+# answers from it in the order HUMAN ONLY → Vigia de segredos → allow (D9).
 
 PERM_RANK = {"auto": 0, "ask": 1, "human-only": 2}
 PERM_HEREDOC = re.compile(
@@ -1431,6 +1490,7 @@ class ManagedHookPlan {
     this.formatCommand,
     this.secrets,
     this.permissions,
+    this.allowAuto = false,
   });
 
   final String sessionId;
@@ -1445,8 +1505,13 @@ class ManagedHookPlan {
   final Map<String, Object?>? secrets;
 
   /// The classifier's data (`ActionClassifier.hookJson`, SPEC-118 R4);
-  /// null = not exported. The script only reads it from T3 on.
+  /// null = not exported (the hook falls back to [rules]).
   final Map<String, Object?>? permissions;
+
+  /// "Por níveis" (SPEC-118 R7): the hook answers `allow` for AUTO and
+  /// sees every tool, not only the shell. Off = it only refuses HUMAN ONLY
+  /// (Editar, YOLO…).
+  final bool allowAuto;
 
   bool get isEmpty => enabled.isEmpty;
   String get log => '$dir/hooks.log';
@@ -1463,7 +1528,9 @@ class ManagedHookPlan {
     ],
     'formatar': enabled.contains(ManagedHook.format) ? formatCommand : null,
     if (enabled.contains(ManagedHook.secrets)) 'segredos': secretsPath,
-    'permissoes': ?permissions,
+    'permissoes': ?(enabled.contains(ManagedHook.block) ? permissions : null),
+    if (allowAuto && enabled.contains(ManagedHook.block) && permissions != null)
+      'niveis_allow': true,
   };
 }
 
@@ -1500,8 +1567,9 @@ class ManagedHooks {
   /// [command] (the script).
   static Map<String, Object?> settingsJson(
     String command,
-    Set<ManagedHook> enabled,
-  ) {
+    Set<ManagedHook> enabled, {
+    bool allTools = false,
+  }) {
     List<Map<String, Object?>> entry(String? matcher) => [
       {
         'matcher': ?matcher,
@@ -1514,7 +1582,8 @@ class ManagedHooks {
       'hooks': {
         if (enabled.contains(ManagedHook.block) ||
             enabled.contains(ManagedHook.secrets))
-          'PreToolUse': entry('Bash'),
+          // SPEC-118 R7: in "Por níveis" every tool goes through the levels.
+          'PreToolUse': entry(allTools ? '*' : 'Bash'),
         if (enabled.contains(ManagedHook.format))
           'PostToolUse': entry('Write|Edit|MultiEdit'),
         if (enabled.contains(ManagedHook.end)) 'SessionEnd': entry(null),
@@ -1532,6 +1601,7 @@ class ManagedHooks {
     String? formatCommand,
     Map<String, Object?>? secrets,
     Map<String, Object?>? permissions,
+    bool allowAuto = false,
   }) => ManagedHookPlan(
     sessionId: sessionId,
     dir: dirOf(sessionId),
@@ -1545,6 +1615,7 @@ class ManagedHooks {
     formatCommand: formatCommand,
     secrets: secrets,
     permissions: permissions,
+    allowAuto: allowAuto,
   );
 
   /// Writes the plan's folder: the script, its config and the Vigia's
@@ -1606,7 +1677,14 @@ class ManagedHooks {
       jsonEncode(
         plan.isEmpty
             ? extra
-            : {...settingsJson(commandOf(plan), plan.enabled), ...extra},
+            : {
+                ...settingsJson(
+                  commandOf(plan),
+                  plan.enabled,
+                  allTools: plan.configJson()['niveis_allow'] == true,
+                ),
+                ...extra,
+              },
       ),
     );
     return settings.path;

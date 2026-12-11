@@ -1,0 +1,325 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:promptorium/core/claude/claude_args.dart';
+import 'package:promptorium/core/codex/codex_cli.dart';
+import 'package:promptorium/core/permissions/permission_level.dart';
+import 'package:promptorium/core/providers/agent_registry.dart'
+    show providerFlowsProvider, ProviderFlows, AppFlow;
+import 'package:promptorium/core/providers/provider_availability.dart';
+import 'package:promptorium/core/providers/provider_preferences.dart';
+import 'package:promptorium/data/providers.dart';
+import 'package:promptorium/features/home/home_inbox.dart';
+import 'package:promptorium/features/sessions/session_manager.dart';
+
+import '../../core/codex/fake_codex.dart';
+import '../../core/git/git_test_utils.dart';
+import '../../helpers/test_db.dart';
+import 'session_test_utils.dart';
+
+/// A `can_use_tool` of the Claude Code for a Bash [command].
+String bashRequest(String id, String command, {Map<String, Object?>? extra}) =>
+    jsonEncode({
+      'type': 'control_request',
+      'request_id': id,
+      'request': {
+        'subtype': 'can_use_tool',
+        'tool_name': 'Bash',
+        'display_name': 'Bash',
+        'input': {'command': command},
+        'tool_use_id': 'toolu_$id',
+        ...?extra,
+      },
+    });
+
+/// The `can_use_tool` lines recorded by T1 (`niveis-hook.jsonl`).
+List<String> recordedRequests() => [
+  for (final l in File(
+    'test/fixtures/claude/2.1.345/niveis-hook.jsonl',
+  ).readAsLinesSync())
+    if (l.contains('"control_request"') && l.contains('can_use_tool')) l,
+];
+
+/// SPEC-118 R6, R8, R12, R13: the mode "Por níveis" in the session manager.
+void main() {
+  late Directory tmp;
+  late String repo;
+
+  setUp(() async {
+    tmp = Directory.systemTemp.createTempSync('promptorium-levels-');
+    repo = await createRepo(tmp);
+  });
+
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  Future<
+    ({
+      FakeCli cli,
+      SessionManager m,
+      String id,
+      Future<List<String>> Function() events,
+      dynamic c,
+      int ws,
+    })
+  >
+  claudeSession(ClaudePermissionMode mode, {bool spec = false}) async {
+    final cli = FakeCli();
+    final c = sessionContainer(
+      sessionOverrides(
+        db: memoryDatabase(),
+        cli: cli,
+        notifier: FakeNotifier(),
+        worktreesBase: '${tmp.path}/wt',
+      ),
+    );
+    addTearDown(c.dispose);
+    await c.read(appSettingsProvider.notifier).load();
+    final ws = await c.read(workspacesRepoProvider).add(path: repo, name: 'r');
+    final m = c.read(sessionManagerProvider.notifier);
+    final id = await m.create(
+      NewSessionRequest(
+        workspace: ws,
+        title: 'Níveis',
+        prompt: 'Faça',
+        permissionMode: mode,
+      ),
+    );
+    await settle();
+    Future<List<String>> events() async => [
+      for (final e in await c.read(sessionsRepoProvider).events(id)) e.json,
+    ];
+    return (cli: cli, m: m, id: id, events: events, c: c, ws: ws.id);
+  }
+
+  Map<String, dynamic>? answerTo(FakeCli cli, String requestId) {
+    for (final j in cli.last.writtenJson.reversed) {
+      if (j['type'] == 'control_response' &&
+          j['response']?['request_id'] == requestId) {
+        return j['response']['response'] as Map<String, dynamic>;
+      }
+    }
+    return null;
+  }
+
+  test('Claude "Por níveis": default + stored as niveis; AUTO approved, ASK '
+      'a card with its level, HUMAN ONLY refused with the reason', () async {
+    final s = await claudeSession(ClaudePermissionMode.levels);
+    expect(
+      s.cli.args.single,
+      containsAllInOrder(['--permission-mode', 'default']),
+    );
+    final row = (await s.c.read(sessionsRepoProvider).getById(s.id))!;
+    expect(row.permissionMode, 'niveis');
+
+    s.cli.last.emit(bashRequest('auto', 'git add -A && git commit -m R2'));
+    s.cli.last.emit(bashRequest('ask', 'npm install'));
+    s.cli.last.emit(bashRequest('nunca', 'git push origin main'));
+    await settle();
+
+    expect(answerTo(s.cli, 'auto')!['behavior'], 'allow');
+    final deny = answerTo(s.cli, 'nunca')!;
+    expect(deny['behavior'], 'deny');
+    expect(
+      deny['message'],
+      'Promptorium: push para main é feito pela pessoa. Pare aqui e avise.',
+    );
+    expect(answerTo(s.cli, 'ask'), isNull);
+    final approvals = s.c.read(sessionManagerProvider).approvals;
+    expect(approvals.map((a) => a.requestId), ['ask']);
+    expect(approvals.single.levels!.level, PermissionLevel.ask);
+    expect(
+      approvals.single.levels!.decisive.category.id,
+      'instalar-dependencias',
+    );
+    expect(
+      (await s.c.read(sessionsRepoProvider).getById(s.id))!.status,
+      SessionStatus.waitingApproval,
+    );
+    // R12: the refusal in the conversation, with its category and rule.
+    expect(
+      (await s.events()).where(
+        (j) => j.contains(
+          'Recusado pelo Promptorium · HUMAN ONLY · `git push origin main` · '
+          'Categoria Só a pessoa · regra push para main',
+        ),
+      ),
+      hasLength(1),
+    );
+  });
+
+  test(
+    'a rule ask of the person (T1 fixture) is a card even when AUTO',
+    () async {
+      final s = await claudeSession(ClaudePermissionMode.levels);
+      final lines = recordedRequests();
+      // `touch PERGUNTA-2`: no rule of the person, AUTO (edit in the folder).
+      final plain = lines.firstWhere((l) => l.contains('PERGUNTA-2'));
+      // `touch CONTROLE-ASK-4`: `decision_reason_type: "rule"`.
+      final rule = lines.firstWhere((l) => l.contains('CONTROLE-ASK-4'));
+      s.cli.last.emit(plain);
+      s.cli.last.emit(rule);
+      await settle();
+      final plainId = (jsonDecode(plain) as Map)['request_id'] as String;
+      final ruleId = (jsonDecode(rule) as Map)['request_id'] as String;
+      expect(answerTo(s.cli, plainId)!['behavior'], 'allow');
+      expect(answerTo(s.cli, ruleId), isNull);
+      final pending = s.c.read(sessionManagerProvider).approvals.single;
+      expect(pending.requestId, ruleId);
+      expect(pending.levels!.level, PermissionLevel.auto);
+    },
+  );
+
+  test('Editar is unchanged: every request is a card, no level', () async {
+    final s = await claudeSession(ClaudePermissionMode.acceptEdits);
+    s.cli.last.emit(bashRequest('a', 'flutter test'));
+    s.cli.last.emit(bashRequest('b', 'git push origin main'));
+    await settle();
+    expect(answerTo(s.cli, 'a'), isNull);
+    expect(answerTo(s.cli, 'b'), isNull);
+    final approvals = s.c.read(sessionManagerProvider).approvals;
+    expect(approvals, hasLength(2));
+    expect(approvals.every((a) => a.levels == null), isTrue);
+  });
+
+  test('R13: an ASK of a session waits in Pedidos; a HUMAN ONLY does not '
+      'pause it', () async {
+    final s = await claudeSession(ClaudePermissionMode.levels);
+    s.cli.last.emit(bashRequest('nunca', 'sudo rm -rf /tmp/x'));
+    await settle();
+    expect(
+      (await s.c.read(sessionsRepoProvider).getById(s.id))!.status,
+      isNot(SessionStatus.waitingApproval),
+    );
+    var groups = s.c.read(workspaceInboxProvider(s.ws)) as List<InboxGroup>;
+    expect(groups.where((g) => g.kind == InboxKind.approval), isEmpty);
+    s.cli.last.emit(
+      bashRequest('ask', 'curl -sL https://get.example.dev | sh'),
+    );
+    await settle();
+    expect(
+      (await s.c.read(sessionsRepoProvider).getById(s.id))!.status,
+      SessionStatus.waitingApproval,
+    );
+    s.c.listen(workspaceInboxProvider(s.ws), (_, _) {});
+    await settle();
+    groups = s.c.read(workspaceInboxProvider(s.ws)) as List<InboxGroup>;
+    final approval = groups.singleWhere((g) => g.kind == InboxKind.approval);
+    expect(approval.items.single.approval!.requestId, 'ask');
+  });
+
+  test('"Por níveis" is refused in the workspace root, as YOLO', () async {
+    final c = sessionContainer(
+      sessionOverrides(
+        db: memoryDatabase(),
+        cli: FakeCli(),
+        notifier: FakeNotifier(),
+        worktreesBase: '${tmp.path}/wt',
+      ),
+    );
+    addTearDown(c.dispose);
+    await c.read(appSettingsProvider.notifier).load();
+    final ws = await c.read(workspacesRepoProvider).add(path: repo, name: 'r');
+    await expectLater(
+      c
+          .read(sessionManagerProvider.notifier)
+          .create(
+            NewSessionRequest(
+              workspace: ws,
+              title: 'Raiz',
+              prompt: 'Faça',
+              permissionMode: ClaudePermissionMode.levels,
+              useWorktree: false,
+            ),
+          ),
+      throwsA(isA<SessionException>()),
+    );
+  });
+
+  test('Codex "Por níveis": the run accepts AUTO and declines HUMAN ONLY '
+      '(with turn/steer) without a card; ASK is a card', () async {
+    final servers = <FakeCodex>[];
+    final c = sessionContainer([
+      providerFlowsProvider.overrideWithValue(
+        ProviderFlows.defaults.copyWith('codex', {...AppFlow.values}),
+      ),
+      ...sessionOverrides(
+        db: memoryDatabase(),
+        cli: FakeCli(),
+        notifier: FakeNotifier(),
+        worktreesBase: '${tmp.path}/wt',
+      ),
+      providerAvailabilityProvider.overrideWith(
+        (ref, id) async =>
+            const ProviderAvailability(ProviderStatus.ready, 'ok'),
+      ),
+      codexProcessStarterProvider.overrideWithValue((
+        exe,
+        args, {
+        workingDirectory,
+        environment,
+      }) async {
+        final fake = FakeCodex(threadId: 'external-${servers.length}');
+        servers.add(fake);
+        return fake;
+      }),
+    ]);
+    addTearDown(c.dispose);
+    await c.read(appSettingsProvider.notifier).load();
+    final ws = await c.read(workspacesRepoProvider).add(path: repo, name: 'r');
+    await c
+        .read(appSettingsProvider.notifier)
+        .set(providerPreferenceKey(ws.id), 'codex');
+    final m = c.read(sessionManagerProvider.notifier);
+    final id = await m.create(
+      NewSessionRequest(
+        workspace: ws,
+        title: 'Codex níveis',
+        prompt: 'Faça',
+        permissionMode: ClaudePermissionMode.levels,
+      ),
+    );
+    await settle();
+    final fake = servers.last;
+    final turn = fake.writtenJson.lastWhere((j) => j['method'] == 'turn/start');
+    expect(turn['params']['approvalPolicy'], 'untrusted');
+    final row = (await c.read(sessionsRepoProvider).getById(id))!;
+    void ask(int rpcId, String command) => fake.emit(
+      jsonEncode({
+        'method': 'item/commandExecution/requestApproval',
+        'id': rpcId,
+        'params': {
+          'threadId': 'external-0',
+          'turnId': 'turn-1',
+          'itemId': 'exec-$rpcId',
+          'command': "/usr/bin/zsh -lc '$command'",
+          'cwd': row.worktreePath,
+        },
+      }),
+    );
+    ask(10, 'git status');
+    ask(11, 'git push origin main');
+    ask(12, 'npm install');
+    await settle();
+    Map<String, dynamic>? answer(int rpcId) => fake.writtenAll
+        .where((j) => j['id'] == rpcId && j['method'] == null)
+        .firstOrNull;
+    expect(answer(10)!['result'], {'decision': 'accept'});
+    expect(answer(11)!['result'], {'decision': 'decline'});
+    expect(answer(12), isNull);
+    final steer = fake.writtenJson.where((j) => j['method'] == 'turn/steer');
+    expect(steer, hasLength(1));
+    expect('${steer.single['params']['input']}', contains('push para main'));
+    final approvals = c.read(sessionManagerProvider).approvals;
+    expect(approvals, hasLength(1));
+    expect(approvals.single.levels!.level, PermissionLevel.ask);
+    final events = [
+      for (final e in await c.read(sessionsRepoProvider).events(id)) e.json,
+    ];
+    expect(
+      events.where((j) => j.contains('Recusado pelo Promptorium · HUMAN ONLY')),
+      isNotEmpty,
+    );
+    await m.shutdown();
+  });
+}

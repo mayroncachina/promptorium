@@ -447,6 +447,7 @@ CodexAgentPlan codexAgentPlan(
     AgentAccess.edit => '${policy.sandbox} · confirma edições',
     AgentAccess.refine => '${policy.sandbox} · cada comando pede aprovação',
     AgentAccess.yolo => '${policy.sandbox} · YOLO, só em worktree',
+    AgentAccess.levels => '${policy.sandbox} · por níveis, só em worktree',
   };
   if (agent.has('tools') || agent.has('disallowedTools')) {
     final listed = [
@@ -589,6 +590,7 @@ AgentStartOptions withCodexAgent(AgentStartOptions o, CodexAgentPlan plan) {
     workingDirectory: o.workingDirectory,
     mode: o.mode,
     yolo: o.yolo,
+    levels: o.levels,
     sessionId: o.sessionId,
     resumeId: o.resumeId,
     forkSession: o.forkSession,

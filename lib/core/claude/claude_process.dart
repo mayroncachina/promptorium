@@ -216,7 +216,7 @@ class ClaudeProcess {
   Future<void> setPermissionMode(ClaudePermissionMode mode) => _write({
     'type': 'control_request',
     'request_id': 'promptorium-mode-${++_controlSeq}',
-    'request': {'subtype': 'set_permission_mode', 'mode': mode.cliValue},
+    'request': {'subtype': 'set_permission_mode', 'mode': mode.cliFlag},
   });
 
   /// Asks for the context usage (`get_context_usage`, `detail: summary`):
