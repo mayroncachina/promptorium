@@ -3435,9 +3435,10 @@ class SpecRunner {
   }
 
   /// "Corrigir e verificar": the steps the last gate refused go back to
-  /// their session (resumed when it has no process) with the failure; its
-  /// `ETAPA CONCLUÍDA` runs the gate again, with the attempts restarted, and
-  /// a pass goes on as usual (next step, Review, autopilot).
+  /// their session (resumed when it has no process) with the failure; the
+  /// end of its turn (with `ETAPA CONCLUÍDA` or not, as the ladder's
+  /// `corrigir`) runs the gate again, with the attempts restarted, and a
+  /// pass goes on as usual (next step, Review, autopilot).
   Future<void> fixGate(int specId) async {
     if (_ref.read(gateRunningProvider).contains(specId)) {
       throw const SpecRunException('A verificação ainda está rodando.');
@@ -3460,6 +3461,9 @@ class SpecRunner {
       throw const SpecRunException('Nenhuma etapa aguardando verificação.');
     }
     await repo.setGate(specId, steps, report: raw, attempts: 0);
+    // As the ladder's `corrigir`: the end of this turn runs the gate even
+    // without `ETAPA CONCLUÍDA`, or the step would wait in silence.
+    (await _trailOf(specId, steps.first, 0)).awaiting = [...steps];
     await _manager.send(s.id, gateRetryMessage(report, steps));
   }
 
@@ -3494,6 +3498,7 @@ class SpecRunner {
     await repo.setWaived(specId, [step], report: null);
     await repo.setGate(specId, [step], report: raw, attempts: 0);
     await repo.set(specId, step, StepStatus.needsInput, sessionId: s.id);
+    (await _trailOf(specId, step, 0)).awaiting = [step];
     await _manager.send(s.id, gateRetryMessage(report, [step]));
   }
 

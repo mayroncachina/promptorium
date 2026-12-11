@@ -404,6 +404,41 @@ void main() {
     );
   });
 
+  test('"Corrigir e verificar" answered without the marker: the gate runs '
+      'anyway, as the ladder\'s corrigir', () async {
+    f = await OrchestratorFixture.create(
+      config:
+          'testes: "false"\n'
+          'verificacao:\n'
+          '  quando-falhar:\n'
+          '    testes: [parar]\n',
+    );
+    final runner = f.c.read(specRunnerProvider);
+    await runner.runNext(f.spec.id);
+    await settle();
+    await finishR1();
+    await waitFor(
+      () async => (await f.states())['R1'] == StepStatus.needsInput,
+    );
+    await settle();
+    final before = GateReport.decode((await f.row('R1')).gateReport)!.at;
+
+    await runner.fixGate(f.spec.id);
+    await waitFor(() async => f.cli.last.writtenJson.length == 2);
+    f.cli.last.emit(resultLine('Tentei, mas não sei se resolveu.'));
+    await waitFor(
+      () async =>
+          GateReport.decode((await f.row('R1')).gateReport)!.at != before,
+    );
+    await waitFor(
+      () async => (await f.states())['R1'] == StepStatus.needsInput,
+    );
+    expect(
+      await allNotes(),
+      contains('Sem ETAPA CONCLUÍDA na correção de R1: verifica mesmo assim.'),
+    );
+  });
+
   test('seguir em lint: the step is done with the failure kept, and the '
       'next one starts', () async {
     f = await OrchestratorFixture.create(
