@@ -31,6 +31,8 @@ No Windows, o servidor MCP do próprio app fica desligado sem aviso, servidores 
 - R5 · **Clone sem CRLF.** O clone e o sync do catálogo passam `-c core.autocrlf=false`, para os scripts das skills rodarem.
 - R6 · **Sync que não trava.** O sync roda com `GCM_INTERACTIVE=never` e `GIT_TERMINAL_PROMPT=0`, e com o tempo limite da SPEC-128. Se pedir login, o app diz que o repositório precisa de credencial.
 
+- R7 · **Ligar skill ao Codex sem junction.** `workspace_assets.dart:757` cria `.agents/skills/<nome>` com `Link.create('../../.claude/skills/<nome>')`. No Windows o Dart cria uma *junction*, que sempre guarda o caminho absoluto (testado: o alvo virou `C:\Users\…`). O Git for Windows, sem symlinks, vê uma pasta comum e faz commit da cópia inteira, que deixa de acompanhar `.claude/skills` para quem usa Linux. No Windows, o app grava o link relativo direto no índice do git (`git update-index --cacheinfo 120000,…`) e uma cópia marcada como gerada no disco; no Linux continua o symlink relativo.
+
 ## Decisões
 
 - D1 · **`cmd /c` invisível na lista**, visível na prévia: a pessoa reconhece o servidor pelo que digitou, e a prévia mostra o que roda de fato.
@@ -67,3 +69,4 @@ Mock em `docs/mockups/spec-138/` (HTML em `mock.html`):
 - [ ] Servidores com `npx` sobem no Windows, no Claude Code e no Codex.
 - [ ] O catálogo mostra os nomes certos das skills, sem `.github`.
 - [ ] O sync de skills nunca fica esperando login.
+- [ ] Ligar uma skill ao Codex no Windows não grava no repositório um caminho absoluto nem uma cópia que se desatualiza.
