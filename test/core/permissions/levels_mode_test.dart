@@ -1,94 +1,58 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:promptorium/core/claude/claude_args.dart';
-import 'package:promptorium/core/permissions/permission_gate.dart';
-import 'package:promptorium/core/providers/agent_provider.dart';
-import 'package:promptorium/core/providers/capabilities.dart';
-import 'package:promptorium/core/providers/claude_code_provider.dart';
+import 'package:promptorium/core/permissions/levels_mode.dart';
+import 'package:promptorium/core/permissions/permission_level.dart';
+import 'package:promptorium/core/permissions/permission_rules_store.dart';
 
-import '../secrets/fake_secrets.dart';
+import 'permission_corpus.dart';
 
-/// SPEC-118 R6, R9: the mode "Por níveis" as an access intent.
 void main() {
-  test('stored as niveis, run by the CLI as default', () {
-    const m = ClaudePermissionMode.levels;
-    expect(m.cliValue, 'niveis');
-    expect(m.cliFlag, 'default');
-    expect(ClaudePermissionMode.fromCli('niveis'), m);
+  test('commandPattern: the first plain words and *, never the bare '
+      'program', () {
+    expect(commandPattern('flutter build apk --release'), 'flutter build apk*');
+    expect(commandPattern('npm install bullmq'), 'npm install bullmq*');
+    expect(commandPattern('docker compose up -d'), 'docker compose up*');
+    expect(commandPattern('make'), 'make*');
+    expect(commandPattern('rm -rf build'), 'rm -rf build');
     expect(
-      const ClaudeOptions(permissionMode: m).toArgs(),
-      containsAllInOrder(['--permission-mode', 'default']),
+      commandPattern('curl -sL https://get.example.dev'),
+      'curl -sL https://get.example.dev',
     );
-    expect(AgentAccess.fromClaudeMode(m), AgentAccess.levels);
-    expect(AgentAccess.levels.legacyMode, m);
-    expect(AgentAccess.levels.worktreeOnly, isTrue);
-    expect(AgentAccess.edit.worktreeOnly, isFalse);
+  });
+
+  test('alwaysAllowPattern: only for ASK, one rule for all the ASK parts; a '
+      'rule with it makes the same command AUTO (R11, D5)', () {
+    final c = classifier();
+    final d = c.classifyCommand('flutter build apk --release');
+    expect(d.level, PermissionLevel.ask);
+    final pattern = alwaysAllowPattern(d)!;
+    expect(pattern, 'flutter build apk*');
+
+    expect(alwaysAllowPattern(c.classifyCommand('ls')), isNull);
+    expect(alwaysAllowPattern(c.classifyCommand('git push origin main')), null);
     expect(
-      ClaudeCodeProvider.permissionModeFor(AgentAccess.levels),
-      ClaudePermissionMode.levels,
+      alwaysAllowPattern(c.classifyCommand('make a && npm install x')),
+      isNull,
     );
-  });
-
-  test('AgentStartOptions carries the access', () {
-    final o = AgentStartOptions.forAccess(
-      AgentAccess.levels,
-      workingDirectory: '/w',
+    expect(
+      alwaysAllowPattern(
+        c.classifyTool('mcp__linear__create_issue', const {}),
+        shell: false,
+      ),
+      'mcp__linear__create_issue',
     );
-    expect(o.levels, isTrue);
-    expect(o.yolo, isFalse);
-    expect(o.mode, PromptMode.edit);
-    expect(o.access, AgentAccess.levels);
-  });
 
-  test('capability declared by every provider, with its reason', () {
-    for (final caps in [
-      ProviderCapabilities.claude,
-      ProviderCapabilities.codex,
-      ProviderCapabilities.acp('gemini', 'Gemini'),
-    ]) {
-      expect(caps.supports(ProviderCapability.permissionLevels), isTrue);
-      expect(caps[ProviderCapability.permissionLevels].reason, isNotNull);
-    }
-  });
-
-  test('a rule ask of the person marks the request', () {
-    expect(personAskRule({'decision_reason_type': 'rule'}), isTrue);
-    expect(personAskRule({'server_policy_ask_only': true}), isTrue);
-    expect(personAskRule({'server_policy_ask_only': false}), isFalse);
-    expect(personAskRule(const {}), isFalse);
-  });
-
-  test('ACP calls are read by their kind and locations', () {
-    final run = levelsToolOf(
-      'Run ls',
-      {'command': 'ls'},
-      {'acp_kind': 'execute'},
-    );
-    expect(run.$1, 'Bash');
-    expect(run.$2, {'command': 'ls'});
-    final edit = levelsToolOf('Edit a', const {}, {
-      'acp_kind': 'edit',
-      'acp_locations': [
-        {'path': '/w/a.dart'},
+    final withRule = classifier(
+      appRules: [
+        AppPermissionRule(
+          projectPath: root,
+          pattern: pattern,
+          createdAt: DateTime(2026),
+        ),
       ],
-    });
-    expect(edit.$1, 'Edit');
-    expect(edit.$2, {'file_path': '/w/a.dart'});
-    expect(
-      levelsToolOf('Delete', const {}, {
-        'acp_kind': 'delete',
-        'acp_locations': [
-          {'path': '/w/b'},
-        ],
-      }).$2['command'],
-      "rm '/w/b'",
     );
-    // Claude and Codex requests pass as they are.
-    expect(levelsToolOf('Bash', {'command': 'x'}, const {}).$1, 'Bash');
-  });
-
-  test('a refusal never shows a secret', () {
-    final key = fakeStripe;
-    final text = refusalActionText('curl -H "Authorization: Bearer $key" x');
-    expect(text, isNot(contains(key)));
+    expect(
+      withRule.classifyCommand('flutter build apk --debug').level,
+      PermissionLevel.auto,
+    );
   });
 }

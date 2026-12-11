@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../settings/settings_sections.dart';
 import '../../../core/claude/claude_args.dart';
 import '../../../core/permissions/permission_rules_store.dart';
 import '../../../core/providers/capabilities.dart';
@@ -90,7 +91,9 @@ class _LevelsModePanelState extends ConsumerState<LevelsModePanel> {
     if (widget.onOpenPermissions != null) return widget.onOpenPermissions!();
     final container = ProviderScope.containerOf(context, listen: false);
     Navigator.of(context).maybePop();
-    // T4: select SettingsSection.permissions when the section exists.
+    container
+        .read(selectedSettingsSectionProvider.notifier)
+        .select(SettingsSection.permissions);
     container.read(navigationProvider.notifier).go(AppSection.settings);
   }
 

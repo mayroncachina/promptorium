@@ -7,6 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../notifications/alert_target.dart' show AlertSpotlight;
 
 import '../../../core/codex/codex_provider.dart' show codexSessionSuggestion;
+import '../../../core/permissions/action_category.dart'
+    show permissionToolGroups;
+import '../../../core/permissions/action_classifier.dart';
+import '../../../core/permissions/levels_mode.dart';
+import '../../../core/permissions/permission_rules_store.dart';
 import '../../../core/providers/agent_event.dart' show PermissionRequest;
 import '../../../data/providers.dart';
 import '../../../ui/shell/footer_stats.dart' show formatTokens;
@@ -15,6 +20,8 @@ import '../../../ui/providers/provider_logos.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../../review/review_service.dart' show selectedReviewProvider;
+import '../../settings/permissions_view.dart';
+import '../../settings/settings_sections.dart';
 import '../session_changes.dart';
 import '../handoff/continue_link.dart';
 import '../session_manager.dart';
@@ -112,6 +119,79 @@ String? alwaysAllowLabel(List<Map<String, dynamic>> suggestions) {
     return 'Mudar para o modo ${s['mode']}$where';
   }
   return 'Sempre permitir$where';
+}
+
+/// What the permission levels say about one request (SPEC-118 R11), only
+/// for a session in the "Por níveis" mode: the decision and the pattern
+/// of "Sempre permitir neste projeto" (null = not offered: HUMAN ONLY, or
+/// parts that would need different rules).
+class _LevelsView {
+  const _LevelsView(this.perms, this.decision, this.pattern);
+
+  final SessionPermissions perms;
+  final PermissionDecision decision;
+  final String? pattern;
+}
+
+/// "Rede que executa ou envia [ASK]" and "Nível do perfil Equilibrado.
+/// Regra: curl … | sh." (screen 4).
+class ApprovalLevelInfo extends StatelessWidget {
+  const ApprovalLevelInfo({
+    super.key,
+    required this.decision,
+    required this.settings,
+  });
+
+  final PermissionDecision decision;
+  final PermissionSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = decision.decisive;
+    final factory = p.source == RuleSource.factory;
+    final rule = factory || p.rule.isEmpty
+        ? p.rule
+        : '${p.rule[0].toUpperCase()}${p.rule.substring(1)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                p.category.label,
+                key: const ValueKey('approval-category'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppColors.text),
+              ),
+            ),
+            const SizedBox(width: 8),
+            LevelBadge(decision.level, key: const ValueKey('approval-level')),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text.rich(
+          TextSpan(
+            children: [
+              if (factory)
+                TextSpan(text: 'Nível do perfil ${settings.title}. Regra: '),
+              TextSpan(
+                text: rule,
+                style: factory
+                    ? const TextStyle(fontFamily: AppFonts.mono)
+                    : null,
+              ),
+              const TextSpan(text: '.'),
+            ],
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
 }
 
 /// One pending approval. Answers go to [SessionManager] unless [onApprove] /
@@ -213,9 +293,167 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
     }
   }
 
+  /// The levels of [a] when its session runs "Por níveis"; null otherwise
+  /// (the card stays as in the other modes).
+  _LevelsView? _levels(PendingApproval a) {
+    if (a.levels == null &&
+        !ref.watch(usesPermissionLevelsProvider(a.sessionId))) {
+      return null;
+    }
+    final perms = ref.watch(sessionPermissionsProvider(a.sessionId)).value;
+    if (perms == null) return null;
+    final r = a.request;
+    final d = perms.classifier.classifyTool(r.toolName, r.input);
+    final shell =
+        permissionToolGroups['shell']!.contains(r.toolName) ||
+        r.input['command'] != null ||
+        r.input['cmd'] != null;
+    return _LevelsView(perms, d, alwaysAllowPattern(d, shell: shell));
+  }
+
+  /// "Sempre permitir neste projeto" (R11, D5): an AUTO rule of the app
+  /// for the project and [lv]'s pattern, never handed to the provider;
+  /// this request is approved once, and "Regra criada · Desfazer" shows.
+  Future<void> _allowInProject(PendingApproval a, _LevelsView lv) async {
+    final pattern = lv.pattern;
+    if (pattern == null || _busy) return;
+    final store = ref.read(permissionRulesStoreProvider);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final nav = ref.read(navigationProvider.notifier);
+    final section = ref.read(selectedSettingsSectionProvider.notifier);
+    final page = ref.read(permissionsPageProvider.notifier);
+    final session = lv.perms.session;
+    var where = 'sessão “${a.sessionTitle}”';
+    if (session.specId != null) {
+      final spec = await ref.read(specsRepoProvider).getById(session.specId!);
+      if (spec != null) where = spec.code;
+    }
+    final d = lv.decision;
+    final rule = await store.addRule(
+      AppPermissionRule(
+        projectPath: lv.perms.projectPath,
+        pattern: pattern,
+        createdAt: DateTime.now(),
+        where: where,
+        before: '${d.level.label} (${d.decisive.category.label})',
+      ),
+    );
+    messenger?.showAppToast(
+      SnackBar(
+        key: const ValueKey('rule-created'),
+        duration: const Duration(seconds: 8),
+        width: 680,
+        content: Row(
+          children: [
+            const Icon(Icons.check, size: 16, color: AppColors.teal),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Regra criada · '),
+                    TextSpan(
+                      text: pattern,
+                      style: const TextStyle(
+                        fontFamily: AppFonts.mono,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const TextSpan(text: ' é AUTO neste projeto'),
+                  ],
+                ),
+                style: const TextStyle(
+                  fontFamily: AppFonts.sans,
+                  fontSize: 13,
+                  color: AppColors.text,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 10),
+            SmallButton(
+              key: const ValueKey('rule-created-undo'),
+              label: 'Desfazer',
+              height: 26,
+              color: AppColors.teal,
+              border: SessionColors.runningToolBorder,
+              onTap: () {
+                messenger.hideCurrentSnackBar();
+                if (rule.id != null) store.removeRule(rule.id!);
+              },
+            ),
+            const SizedBox(width: 6),
+            SmallButton(
+              key: const ValueKey('rule-created-open'),
+              label: 'Ver em Permissões',
+              height: 26,
+              onTap: () {
+                messenger.hideCurrentSnackBar();
+                section.select(SettingsSection.permissions);
+                page.go(PermissionsPage.rules);
+                nav.request(AppSection.settings);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+    await _approve(always: false);
+  }
+
+  /// The level lines of the card and its "Sempre permitir neste projeto".
+  List<Widget> _levelWidgets(PendingApproval a, _LevelsView lv) => [
+    const SizedBox(height: 8),
+    ApprovalLevelInfo(
+      decision: lv.decision,
+      settings:
+          ref.watch(permissionSettingsProvider).value ??
+          const PermissionSettings(),
+    ),
+  ];
+
+  Widget? _alwaysInProject(PendingApproval a, _LevelsView lv) {
+    final pattern = lv.pattern;
+    if (pattern == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          SmallButton(
+            key: ValueKey('always-${a.requestId}'),
+            label: 'Sempre permitir neste projeto',
+            height: 26,
+            fontSize: 11.5,
+            onTap: _busy ? null : () => _allowInProject(a, lv),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              pattern,
+              key: ValueKey('always-pattern-${a.requestId}'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: AppFonts.mono,
+                fontSize: 11.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Edit of a file (SPEC-026 R1, R10, R11): title, tool, file and
   /// section, "+N −M" and the diff in a box that scrolls by itself.
-  Widget _editCard(PendingApproval a, PermissionRequest r, String? always) {
+  Widget _editCard(
+    PendingApproval a,
+    PermissionRequest r,
+    String? always,
+    _LevelsView? lv,
+  ) {
     final info = widget.edit;
     final diff =
         info?.diff ??
@@ -383,6 +621,7 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
               ),
             ),
           ],
+          if (lv != null) ..._levelWidgets(a, lv),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
@@ -403,6 +642,7 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
               ),
             ],
           ),
+          if (lv != null) ?_alwaysInProject(a, lv),
           if (always != null) ...[
             const SizedBox(height: 6),
             Align(
@@ -444,7 +684,12 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
     final a = widget.approval;
     final r = a.request;
     final stats = editStats(r.toolName, r.input);
-    final always = alwaysAllowLabel(r.permissionSuggestions);
+    final lv = _levels(a);
+    // SPEC-118 R11: in "Por níveis" the provider's "Sempre permitir" gives
+    // way to the app rule of the project.
+    final always = lv == null
+        ? alwaysAllowLabel(r.permissionSuggestions)
+        : null;
     final questions = r.toolName == 'AskUserQuestion'
         ? parseAskQuestions(r.input)
         : null;
@@ -490,14 +735,14 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
         ),
       );
     }
-    if (isEditTool(r.toolName)) return _editCard(a, r, always);
+    if (isEditTool(r.toolName)) return _editCard(a, r, always, lv);
     // SPEC-052 R4: a spec the agent wants to create, with its preview.
     if (agentSpecRequest(r) case final spec?) {
       return AgentSpecApprovalCard(
         approval: a,
         request: spec,
         busy: _busy,
-        canAlways: r.permissionSuggestions.isNotEmpty,
+        canAlways: lv == null && r.permissionSuggestions.isNotEmpty,
         onApprove: ({required bool always}) => _approve(always: always),
         onDeny: _deny,
         onOpen:
@@ -569,6 +814,7 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
               ),
             ),
           ],
+          if (lv != null) ..._levelWidgets(a, lv),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -592,6 +838,7 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
               ),
             ],
           ),
+          if (lv != null) ?_alwaysInProject(a, lv),
           if (always != null) ...[
             const SizedBox(height: 6),
             Align(
