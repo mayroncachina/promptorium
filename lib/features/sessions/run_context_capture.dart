@@ -40,12 +40,26 @@ int? compactLimitOf(String? autocompact) {
   };
 }
 
+/// How many of [tools] (`mcp__<server>__<tool>`) each of [servers] brought;
+/// the Claude Code writes the server name with `_` for what is not a
+/// letter, digit, `_` or `-`. A server without tools is left out.
+Map<String, int> mcpToolCounts(Iterable<String> servers, List<String> tools) {
+  final out = <String, int>{};
+  for (final name in servers) {
+    final prefix = 'mcp__${name.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}__';
+    final n = tools.where((t) => t.startsWith(prefix)).length;
+    if (n > 0) out[name] = n;
+  }
+  return out;
+}
+
 /// The proof of the Claude Code's `system/init` (D2): servers, skills, the
 /// effective model and the CLI version.
 RunContext withSystemInit(RunContext ctx, SystemInit e) {
   var out = ctx.withClaudeInit(
     mcpServers: {for (final s in e.mcpServers) s.name: s.status},
     skills: e.skills,
+    mcpTools: mcpToolCounts(e.mcpServers.map((s) => s.name), e.tools),
   );
   if (e.model.isNotEmpty) out = out.withEffectiveModel(e.model);
   final version = e.claudeCodeVersion;

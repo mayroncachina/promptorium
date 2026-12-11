@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/context/run_context.dart';
 import 'package:promptorium/features/context/run_context_collector.dart';
 import 'package:promptorium/features/mcp/mcp_rules.dart';
+import 'package:promptorium/features/sessions/run_context_capture.dart'
+    show mcpToolCounts;
 
 Future<void> git(String dir, List<String> args) async {
   final r = await Process.run('git', ['-C', dir, ...args]);
@@ -334,6 +336,97 @@ void main() {
       c.withEffectiveModel('sonnet').exec(RunExecKeys.effectiveModel),
       'sonnet',
     );
+  });
+
+  test('E2E B4: collectRunContextAt lê os arquivos como o commit da etapa '
+      'os tem, sem mexer no worktree', () async {
+    final start = (await Process.run('git', [
+      '-C',
+      root,
+      'rev-parse',
+      'HEAD',
+    ])).stdout.toString().trim();
+    final before = await collectRunContext(input(cwd: '$root/app'));
+    // What the attempts committed after the start: another AGENTS.md, the
+    // skill removed. An ignored skill stays (the reset keeps it).
+    write('$root/AGENTS.md', '# Instruções\nenxuto\n');
+    File('$root/.claude/skills/flutter-dev/SKILL.md').deleteSync();
+    write('$root/.gitignore', '.claude/skills/local/\n');
+    write(
+      '$root/.claude/skills/local/SKILL.md',
+      '---\nname: local\ndescription: d\n---\ncorpo\n',
+    );
+    await git(root, ['add', '-A']);
+    await git(root, ['commit', '-qm', 'tentativa']);
+    final now = await collectRunContext(input());
+    expect(
+      now.item(RunContextGroup.instructions, 'AGENTS.md')!.blob,
+      isNot(before.item(RunContextGroup.instructions, 'AGENTS.md')!.blob),
+    );
+    expect(now.item(RunContextGroup.skills, 'flutter-dev'), isNull);
+
+    final at = await collectRunContextAt(input(cwd: '$root/app'), start);
+    final agents = at.item(RunContextGroup.instructions, 'AGENTS.md')!;
+    final was = before.item(RunContextGroup.instructions, 'AGENTS.md')!;
+    expect(agents.blob, was.blob);
+    expect(agents.sha256, was.sha256);
+    expect(agents.path, was.path);
+    expect(at.item(RunContextGroup.skills, 'flutter-dev'), isNotNull);
+    expect(at.item(RunContextGroup.skills, 'local'), isNotNull);
+    // The nested instructions of the cwd come along.
+    expect(at.item(RunContextGroup.instructions, 'app/AGENTS.md'), isNotNull);
+    expect(at.exec(RunExecKeys.model), 'opus');
+    // The checkout, its index and its worktrees are as they were.
+    expect(File('$root/AGENTS.md').readAsStringSync(), contains('enxuto'));
+    final status = await Process.run('git', [
+      '-C',
+      root,
+      'status',
+      '--porcelain',
+    ]);
+    expect('${status.stdout}'.trim(), isEmpty);
+    final worktrees = await Process.run('git', [
+      '-C',
+      root,
+      'worktree',
+      'list',
+    ]);
+    expect('${worktrees.stdout}'.trim().split('\n'), hasLength(1));
+  });
+
+  test('MCP: transporte e número de ferramentas no Contexto (R6)', () {
+    expect(
+      mcpToolCounts(
+        ['github', 'my.server', 'vazio'],
+        [
+          'Read',
+          'mcp__github__list',
+          'mcp__github__get',
+          'mcp__my_server__ping',
+        ],
+      ),
+      {'github': 2, 'my.server': 1},
+    );
+    final c =
+        RunContext(
+          at: DateTime.utc(2026, 12, 10),
+          items: const [
+            RunContextItem(
+              group: RunContextGroup.mcp,
+              key: 'github',
+              label: 'github',
+              attrs: {'transporte': 'stdio'},
+            ),
+          ],
+        ).withClaudeInit(
+          mcpServers: {'github': 'connected'},
+          mcpTools: {'github': 12},
+        );
+    expect(c.item(RunContextGroup.mcp, 'github')!.attrs, {
+      'transporte': 'stdio',
+      'estado': 'connected',
+      'ferramentas': '12',
+    });
   });
 
   test('sem git: sem blob, sem HEAD, sem erro', () async {
