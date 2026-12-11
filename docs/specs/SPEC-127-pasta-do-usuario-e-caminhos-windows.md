@@ -41,6 +41,11 @@ No Windows, o app não sabe onde fica a pasta do usuário e monta caminhos que s
   - `gitleaks.dart:106`: o prefixo `'${tmp.path}/src/'` não casa com o caminho que o gitleaks devolve (`C:\…\src\…`), o caminho fica absoluto, com a pasta temporária aleatória dentro do fingerprint (`:62`), e **a dispensa de um achado nunca vale**: o achado bloqueante volta em toda rodada.
   - `repo_setup.dart:157`: `endsWith('/config.yml')` não reconhece a sobra de uma criação que falhou, e repetir a criação diz que a pasta "não está vazia".
   - Só na tela: instruções aninhadas aparecem como `sub\CLAUDE.md` (`workspace_assets.dart:241`), fontes do Codex com caminho absoluto (`codex_provider.dart:231`, `context_sources.dart:343`), e Dockerfile e Makefile sem detecção de linguagem (`code_language.dart:85`, `split('/').last`).
+  - `git_root.dart:69` (`folderName` com `split('/')`): com o `repoRoot` vindo com `\`, `addWorktree` monta `…\wt/D:\…\repo-spec-…` e falha (errno 123). Acontece onde o `GitService` é criado com caminho do Dart (`repo_setup.dart:44`, `:100`, `:127`, `:167`, `worktree_files`, `bug_scope_files`).
+  - Aba Código › Busca: o `rg` devolve `.\lib\a.dart` e `normalizeRelative` recusa (`code_panels.dart:568`, `:593`); nenhum resultado abre. Usar `--path-separator /`.
+  - Aba Código › Problemas: `lib\a.dart:12:5` não abre e `D:\…:12:5` (eslint, tsc) some, porque a regex corta no `D:` (`code_panels.dart:43` a `:86`).
+  - Handoff e Comparar levam caminhos absolutos, inclusive de fora do repositório (`@D:\ws\lib\a.dart`, `C:\Users\…\.claude\plans`), porque o teste é `startsWith('/')` (`compare_handoff.dart:163`, `session_summary.dart:78`).
+  - Bug finder aceita `D:/ws/…` como caminho relativo (`bug_scan_service.dart:304`); o achado não abre nem casa com débitos.
 - R5 · **Caminho da saída do git.** Caminhos que o git devolve (`rev-parse --show-toplevel`, `worktree list`, `parseWorktreeList` e `pruneDryRun` em `git_service.dart:488` e `:514`) são convertidos com `p.normalize` antes de comparar com caminhos do app.
 - R6 · **Cache e dados.** No Windows, os caches que hoje usam `$XDG_CACHE_HOME` ou `~/.cache` (`prototype_thumbnails.dart`, `preview_browser.dart`) passam para `%LOCALAPPDATA%\promptorium`.
 - R7 · **`~` na tela.** `tildePath` mostra `~\...` no Windows, com a barra do sistema.

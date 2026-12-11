@@ -35,6 +35,9 @@ No Windows, os pontos em que o app conversa com o sistema não funcionam: abrir 
 - R6 · **Bandeja.** O ícone da bandeja e o radar (SPEC-020, SPEC-041) ligam também no Windows, com ícone `.ico` (`main.dart`, `tray_service.dart`).
 - R7 · **Identificador e pasta `windows/`.** Hoje a janela e a barra de tarefas mostram o ícone do Flutter e o `.exe` diz `CompanyName "com.example"`. A pasta `windows/` passa a ser versionada, com nome da empresa, produto, ícone e versão do Promptorium no `Runner.rc`. O banco vai para `%APPDATA%\promptorium` (ou o identificador escolhido), e o CI (`build-windows`) deixa de rodar o `flutter create`.
 
+- R8 · **Pacote completo.** `promptorium.exe` e os plugins (`window_manager`, `file_selector`, `desktop_drop`, `screen_retriever`, `flutter_pty`) dependem de `MSVCP140.dll`, `VCRUNTIME140.dll` e `VCRUNTIME140_1.dll` (`dumpbin /dependents`, 11/12). O `build-windows` (`action.yml:56`) só compacta a pasta Release, sem elas: num Windows sem o Visual C++ Redistributable, o app nem abre. O CI copia as três DLLs de `Microsoft.VC143.CRT` para o `.zip`.
+- R9 · **Pasta de dados explícita.** A pasta do banco vem do `path_provider` e depende do `CompanyName` (`app_database.dart:1897`): corrigir o `com.example` (R7) mudaria a pasta sem aviso e pareceria perda de dados. No Windows, a pasta passa a ser explícita (`%APPDATA%\promptorium`), com migração única da pasta antiga na abertura (resolve a P2).
+
 ## Decisões
 
 - D1 · **`rundll32 url.dll,FileProtocolHandler` para URLs**: não passa pelo `cmd`, então `&` na URL não quebra.
@@ -76,4 +79,6 @@ Sem canvas: as telas não mudam. O PR leva prints no Windows da notificação, d
 - [ ] Notificação de "precisa de você" aparece no Windows e abre a sessão ao clicar.
 - [ ] O ícone da bandeja aparece no Windows com o radar.
 - [ ] O banco não fica mais em `com.example`, e o CI compila sem gerar `windows/`.
+- [ ] O `.zip` abre num Windows limpo, sem o Visual C++ Redistributable.
+- [ ] Depois de trocar o identificador, os dados da versão anterior aparecem.
 - [ ] No Linux, nada muda.
