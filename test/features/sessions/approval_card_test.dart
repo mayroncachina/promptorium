@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/claude/claude_event.dart';
 import 'package:promptorium/core/mcp/app_mcp_tools.dart';
+import 'package:promptorium/core/permissions/levels_mode.dart';
 import 'package:promptorium/features/sessions/edit_diff.dart';
 import 'package:promptorium/features/sessions/session_manager.dart';
 import 'package:promptorium/features/sessions/widgets/agent_spec_approval.dart';
@@ -50,6 +51,11 @@ Future<({List<String> calls})> _pump(
   final calls = <String>[];
   await tester.pumpWidget(
     ProviderScope(
+      // SPEC-118: the card asks whether the session runs by levels; no
+      // database here.
+      overrides: [
+        sessionPermissionsProvider.overrideWith((ref, id) async => null),
+      ],
       child: MaterialApp(
         theme: AppTheme.dark(),
         home: Scaffold(
@@ -200,6 +206,11 @@ void main() {
       final calls = <String>[];
       await tester.pumpWidget(
         ProviderScope(
+          // SPEC-118: the card asks whether the session runs by levels; no
+          // database here.
+          overrides: [
+            sessionPermissionsProvider.overrideWith((ref, id) async => null),
+          ],
           child: MaterialApp(
             theme: AppTheme.dark(),
             home: Scaffold(
