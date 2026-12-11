@@ -36,8 +36,9 @@ No Windows, o app chama comandos que só existem no Linux e não acha CLIs insta
 ### Shell
 
 - R3a · **Limite do `cmd`.** Pelo `cmd.exe`, a linha de comando tem limite de 8.191 caracteres; argumentos longos para os CLIs vão por arquivo ou stdin (SPEC-137).
-- R4 · **Comandos do usuário.** Gates, testes, scripts de preparo do worktree e o dev server rodam num shell da plataforma: `bash -c` no Linux; no Windows, Git Bash se existir (`<git>\bin\bash.exe`, achado pela pasta do `git.exe`), senão `cmd.exe /d /s /c`. **Nunca o `bash` do PATH**: com o WSL instalado, `bash` resolve para `C:\Windows\System32\bash.exe` e o comando roda dentro do Linux do WSL, com outros caminhos e outro git. O shell escolhido aparece no log da etapa (`shell_runner.dart`, `review_service.dart`, `dev_server.dart`).
-- R5 · **Variáveis de ambiente.** As variáveis passadas a scripts (porta do dev server, `GIT_INDEX_FILE`) vão pelo parâmetro `environment` do `Process`, nunca por `env VAR=... cmd` (`git_service.dart:307`).
+- R4 · **Comandos do usuário.** Gates, testes, scripts de preparo do worktree e o dev server rodam num shell da plataforma: `bash -c` no Linux; no Windows, Git Bash se existir (`<git>\bin\bash.exe`, achado a partir de `git --exec-path` ou da pasta do `git.exe`), senão `cmd.exe /d /s /c`. **Nunca o `bash` do PATH**: com o WSL instalado, `bash` resolve para `C:\Windows\System32\bash.exe` e o comando roda dentro do Linux do WSL, com outros caminhos e outro git. O shell escolhido aparece no log da etapa (`shell_runner.dart`, `review_service.dart`, `dev_server.dart`).
+- R4a · **Aspas nos caminhos.** Caminhos montados dentro de comandos de shell vão sempre entre aspas e com `/`. Hoje os prints de antes/depois do Vibe (`vibe_service.dart:349` e `:366`) põem `{saida}` sem aspas: no Windows vira `C:UsersMayron…/antes.png: No such file`, e no Linux quebra com espaço no caminho.
+- R5 · **Variáveis de ambiente.** As variáveis passadas a scripts (porta do dev server, `GIT_INDEX_FILE`) vão pelo parâmetro `environment` do `Process`, nunca por `env VAR=... cmd` (`git_service.dart:307`). Hoje isso derruba os pontos de restauração no Windows: só o primeiro é gravado ("git não encontrado (git read-tree HEAD)") e "Desfazer turno" e "Voltar a antes deste turno" não funcionam.
 
 ### Encerrar
 
@@ -94,6 +95,7 @@ Sem canvas. Muda só o texto do aviso de Python (R9) e, se P2 for aceita, uma li
 - [ ] No timeout, a árvore de processos é encerrada e nenhum filho fica vivo.
 - [ ] Nenhum `ProcessException` de `chmod`, `which`, `setsid`, `kill`, `env`, `du` ou `sh` no `flutter test` do Windows.
 - [ ] Com Python instalado como `python` ou `py`, os hooks ficam ligados.
+- [ ] "Desfazer turno" funciona no Windows (um ponto de restauração por turno).
 - [ ] Sem Python válido, os hooks não são registrados e o app avisa; nenhum hook quebrado libera um commit com segredo.
 - [ ] Com o WSL instalado, os gates rodam no Git Bash (ou `cmd`), nunca no WSL.
 - [ ] "Criar projeto novo" aceita uma pasta gravável no Windows.

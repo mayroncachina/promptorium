@@ -46,11 +46,25 @@ Três limites do sistema de arquivos do Windows quebram o ciclo de vida dos work
 
 - R6 · **Ler sem `\r`.** Os arquivos do projeto lidos pelo app (specs, `CLAUDE.md`, `AGENTS.md`, `config.yml`, skills, agentes, notas) passam por uma função `readTextNormalized` que troca `\r\n` por `\n` para análise. As posições usadas para editar continuam valendo no texto original.
 - R7 · **Escrever do jeito que estava.** Ao editar um arquivo (status da spec, `depende-de`, issue), o app mantém o fim de linha que o arquivo já usa. Arquivo novo usa `\n`.
+- R7a · **Conflitos com CRLF.** As regex de marcador de conflito (`RegExp(r'^={7}$')` e as outras três, em `conflict_resolution.dart:323` e `restack.dart:176`) aceitam `\r?` antes do fim. Hoje, no Windows, todo conflito tem CRLF e o painel de conflito fica vazio.
+- R7b · **Replay com CRLF.** Em "Arquivo neste ponto" (`edit_diff.dart:268`), o `old_string` do Claude vem com `\n` e o arquivo com `\r\n` ("o trecho antigo não está no arquivo"). A edição é aplicada no texto normalizado e o CRLF volta depois.
 - R8 · **Saída de processos.** Saídas de CLIs são divididas com `LineSplitter` (que aceita `\r\n`), não `split('\n')`.
+
+### Restaurar sem mudar os bytes
+
+- R8a · **Pontos de restauração e fork com `core.autocrlf=false`.** Desfazer, refazer e o fork da sessão usam `read-tree -u --reset`, `reset --hard` e `stash apply`. Com o `core.autocrlf=true` do Git for Windows, o arquivo da pessoa volta com outros fins de linha: `'turno 1\n'` vira `'turno 1\r\n'` (`restore_service_test.dart:781`, `:841`, `:864`; fork em `session_manager.dart:1283` e `:1293`). Os comandos de captura e restauração passam `-c core.autocrlf=false` (e `core.safecrlf=false`), nos dois sistemas: o arquivo volta byte a byte como estava.
+
+### Maiúsculas no NTFS
+
+- R8b · **Renomear só a caixa não apaga o arquivo.** Em `restorePaths` (`git_service.dart:1011`), `Foo.dart` → `foo.dart` chega como "apagado + adicionado". O restore grava o arquivo e depois apaga o "ausente", que no NTFS é o mesmo arquivo: **o arquivo some**. O app apaga antes de restaurar e compara caminhos sem diferenciar maiúsculas no Windows.
 
 ### Nomes de branch
 
 - R9 · **Maiúsculas.** No Windows, o git recusa `spec-1` se já existe `Spec-1` (testado: "a branch named 'spec-1' already exists"). Todo nome de branch gerado pelo app sai em minúsculas, e as comparações de branch ignoram maiúsculas no Windows.
+
+### Corrida no SpecRunner
+
+- R10 · **Ref descartado.** O `catch` de `_advance` (`spec_runner.dart:3636`) usa o `ref` depois de o provider ser descartado ("Cannot use the Ref of Provider<SpecRunner> after it has been disposed"). Aparece no Windows porque o git é mais lento, mas vale para os dois sistemas: checar `ref.mounted` antes de usar.
 
 ## Decisões
 
@@ -89,5 +103,8 @@ Sem canvas. O erro de remoção ganha o motivo e "Tentar de novo" no cartão que
 - [ ] No Windows, worktrees com caminhos acima de 260 caracteres são criados.
 - [ ] Remover um worktree com o terminal do app aberto nele funciona sem sobrar worktree fantasma.
 - [ ] Specs, `CLAUDE.md` e `config.yml` com CRLF são lidos como os com LF.
+- [ ] O painel de conflito mostra os blocos em arquivos CRLF.
+- [ ] Restaurar um arquivo renomeado só na caixa mantém o arquivo.
+- [ ] Desfazer, refazer e fork devolvem os arquivos com os mesmos bytes no Windows.
 - [ ] Editar uma spec CRLF pelo app não troca os fins de linha do arquivo.
 - [ ] No Linux, nada muda.

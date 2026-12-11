@@ -32,7 +32,13 @@ No Windows, o app não sabe onde fica a pasta do usuário e monta caminhos que s
 - R3 · **Montar caminhos com `package:path`.** Caminhos de arquivos locais (worktrees, run, cache, `.claude`, `.codex`, `.promptorium`) são montados com `p.join`. Caminhos que vão para o git, URLs ou chaves do banco continuam com `/`.
 - R4 · **Comparar caminhos normalizados.** Toda comparação de prefixo ou igualdade entre caminhos locais usa `p.isWithin`, `p.equals` ou `p.normalize` (e, no Windows, sem diferenciar maiúsculas). Vale para `tildePath`, para "Caminho fora do worktree" e para a associação de arquivos a worktrees.
 - R4a · **Editor de código.** A guarda de `worktree_files.dart:258` e `:268`, que compara com `'$realRoot/'`, passa a usar `p.isWithin` com os caminhos resolvidos. Hoje, no Windows, todo arquivo dá "Caminho fora do worktree" e o editor não abre nem salva (o teste recebe `NotOpened`).
-- R5 · **Caminho da saída do git.** Caminhos que o git devolve (`rev-parse --show-toplevel`, `worktree list`) são convertidos com `p.normalize` antes de comparar com caminhos do app.
+- R4b · **Comparações de worktree que já quebram fluxos.** Achados no teste do Windows (11/12/2026), todos pela mesma causa (`C:/...` do git contra `C:\...` do app):
+  - `spec_runner.dart:1914`: a etapa 2 de uma spec não acha o worktree da etapa 1 e tenta criá-lo de novo ("o diretório do worktree já existe"). **No Windows, toda spec com mais de uma etapa trava na segunda.**
+  - `orchestrator/quota_diverter.dart`: "não é a raiz de um worktree".
+  - `hygiene_scan.dart:518` (`samePath`, `:332`): o worktree de uma sessão viva aparece como órfão e a Higiene oferece limpá-lo.
+  - `dir_watcher.dart:38`: o observador repassa o caminho com `\` e quem chama compara com `'$dir/'`, então specs, grafo e skills não se atualizam sozinhos no Windows.
+  - `spec_verifier.dart:331`: `startsWith('$root/')` faz toda evidência virar "não verificável", e a verificação de spec nunca fecha.
+- R5 · **Caminho da saída do git.** Caminhos que o git devolve (`rev-parse --show-toplevel`, `worktree list`, `parseWorktreeList` e `pruneDryRun` em `git_service.dart:488` e `:514`) são convertidos com `p.normalize` antes de comparar com caminhos do app.
 - R6 · **Cache e dados.** No Windows, os caches que hoje usam `$XDG_CACHE_HOME` ou `~/.cache` (`prototype_thumbnails.dart`, `preview_browser.dart`) passam para `%LOCALAPPDATA%\promptorium`.
 - R7 · **`~` na tela.** `tildePath` mostra `~\...` no Windows, com a barra do sistema.
 - R7a · **Nomes de pasta válidos nos dois sistemas.** `projectNamePattern` (`project_service.dart:32`) passa a recusar os nomes reservados do Windows (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`, com ou sem extensão) e nomes terminados em ponto ou espaço, também no Linux, para um projeto criado num sistema abrir no outro. Testado no Windows: `nul` falha ao criar a pasta e `loja.` vira `loja` sem aviso.
@@ -73,6 +79,10 @@ Sem canvas: nenhuma tela muda. O PR leva prints do app no Windows mostrando o wo
 ## Critérios de aceite
 
 - [ ] Com o app aberto pelo Explorer (sem `HOME`), o worktree é criado em `%USERPROFILE%\.promptorium\worktrees`.
+- [ ] No Windows, uma spec de várias etapas reaproveita o worktree da etapa anterior.
+- [ ] A Higiene nunca lista o worktree de uma sessão viva como órfão.
+- [ ] Specs, grafo e skills se atualizam sozinhos no Windows ao mudar arquivos.
+- [ ] A verificação de spec fecha no Windows.
 - [ ] O editor de código abre e salva arquivos do worktree no Windows.
 - [ ] Nenhuma pasta `.promptorium` aparece na raiz de `C:\` ou `D:\`.
 - [ ] O app acha os transcripts em `%USERPROFILE%\.claude`.

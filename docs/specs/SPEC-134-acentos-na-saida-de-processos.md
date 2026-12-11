@@ -30,6 +30,7 @@ No Windows, textos com acento que vêm do git e de outros CLIs podem aparecer qu
 - R1 · **UTF-8 em toda saída.** Toda chamada a `Process.run`, `Process.start` e `runKillingOnTimeout` lê stdout e stderr com `lenientUtf8`. As chamadas sem encoding que leem texto (git, `rg`, skills, `codex`, `gitleaks`) passam a usar o runner padrão; as que só disparam algo (`kill`, `chmod`, abrir link) saem com a camada de plataforma da SPEC-128.
 - R2 · **Regra no lint.** Um teste (ou regra de análise) falha se aparecer `Process.run(` sem `stdoutEncoding` fora da camada de plataforma, para o problema não voltar.
 - R3 · **Git sem escapes.** As chamadas ao git passam `-c core.quotepath=false`, para os caminhos com acento virem como texto.
+- R3a · **Listas de arquivos com `-z`.** `--name-only` e `--diff-filter=U` (`review_service.dart:2086`, `:2157`, `:3340`, `:3360`; `restack.dart:89`) passam a usar `-z`, para nomes com acento, espaço ou aspas virem exatos. Hoje voltam como `"a\303\247\303\243o.dart"` e o arquivo não é achado, nos dois sistemas.
 - R4 · **Saída de CLIs no Windows.** Ao iniciar processos no Windows, o app define `PYTHONIOENCODING=utf-8` e, para comandos do usuário pelo `cmd` (SPEC-128), `chcp 65001`, para os gates mostrarem acentos certos no log.
 - R5 · **Entrada.** Texto enviado ao stdin dos CLIs (prompts, stream-json) é sempre codificado em UTF-8 (conferir `claude_process.dart` e `codex_rpc.dart`).
 
