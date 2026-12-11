@@ -575,24 +575,45 @@ GateDecision nextReaction({
 ///
 /// [spentTokens] sums the step's automatic attempts (not the first run).
 /// [quotaPercent] is the 5 h window of the provider about to run (null = no
-/// reading: only the cap applies).
+/// reading: only the cap applies); [resetsAt], its renewal.
+GateStop? gateBudgetStopOf({
+  required GateReaction next,
+  required int spentTokens,
+  required int stepTokenCap,
+  required int quotaMax,
+  int? quotaPercent,
+  DateTime? resetsAt,
+}) {
+  if (!next.callsAgent) return null;
+  if (stepTokenCap > 0 && spentTokens > stepTokenCap) {
+    return GateStop(GateStopKind.cap, spent: spentTokens, cap: stepTokenCap);
+  }
+  if (quotaMax > 0 && quotaPercent != null && quotaPercent >= quotaMax) {
+    return GateStop(
+      GateStopKind.quota,
+      percent: quotaPercent,
+      limit: quotaMax,
+      resetsAt: resetsAt,
+    );
+  }
+  return null;
+}
+
+/// The text of [gateBudgetStopOf] ("teto de 400 mil tokens da etapa (412
+/// mil gastos)"); null = go.
 String? gateBudgetStop({
   required GateReaction next,
   required int spentTokens,
   required int stepTokenCap,
   required int quotaMax,
   int? quotaPercent,
-}) {
-  if (!next.callsAgent) return null;
-  if (stepTokenCap > 0 && spentTokens > stepTokenCap) {
-    return 'teto de ${_thousands(stepTokenCap)} tokens da etapa '
-        '(${_thousands(spentTokens)} gastos)';
-  }
-  if (quotaMax > 0 && quotaPercent != null && quotaPercent >= quotaMax) {
-    return 'janela de 5 h em $quotaPercent% (limite $quotaMax%)';
-  }
-  return null;
-}
+}) => gateBudgetStopOf(
+  next: next,
+  spentTokens: spentTokens,
+  stepTokenCap: stepTokenCap,
+  quotaMax: quotaMax,
+  quotaPercent: quotaPercent,
+)?.why;
 
 /// "rerodou 1×, corrigiu 2×, refez 1×; a falha de `testes` não mudou"
 /// (R13): what the ladder tried in a step, for the stop note and the modal.
@@ -624,8 +645,6 @@ String gateTrailSummary(
     if (tail.isNotEmpty && parts.isNotEmpty) tail,
   ].join('; ');
 }
-
-String _thousands(int n) => n >= 1000 ? '${(n / 1000).round()} mil' : '$n';
 
 final _noise = [
   // ISO dates and times, clock times, durations.
