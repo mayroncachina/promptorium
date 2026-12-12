@@ -12,7 +12,9 @@ import 'package:promptorium/features/activities/activities_state.dart';
 import 'package:promptorium/features/activities/activity.dart';
 import 'package:promptorium/features/activities/automation_pause.dart';
 import 'package:promptorium/features/activities/quota_forecast.dart';
-import 'package:promptorium/features/home/home_inbox.dart';
+import 'package:promptorium/features/home/needs_me.dart';
+import 'package:promptorium/features/home/need_readers.dart';
+import 'package:promptorium/features/notifications/alert_target.dart';
 import 'package:promptorium/features/review/pr_babysitter.dart';
 import 'package:promptorium/features/sessions/session_manager.dart';
 import 'package:promptorium/ui/shell/navigation.dart';
@@ -173,6 +175,7 @@ Future<ProviderContainer> pumpScreen(
   WidgetTester tester, {
   List<Activity>? items,
   bool reduce = true,
+  Set<String>? forYou,
 }) async {
   tester.view.physicalSize = const Size(1366, 768);
   tester.view.devicePixelRatio = 1;
@@ -195,6 +198,15 @@ Future<ProviderContainer> pumpScreen(
         quotaSamplesProvider.overrideWith(_Samples.new),
         prBabysitterProvider.overrideWith(() => sitter),
         sessionManagerProvider.overrideWith(() => manager),
+        // The box lights what needs you (SPEC-123 R15), unless a test says
+        // otherwise (a snoozed item).
+        activitiesForYouProvider.overrideWithValue(
+          forYou ??
+              {
+                for (final a in all)
+                  if (a.needsYou) a.id,
+              },
+        ),
       ],
       child: MaterialApp(
         theme: AppTheme.dark(),
@@ -268,7 +280,7 @@ void main() {
         .widget<Text>(find.byKey(ValueKey('activities-count-$tab')))
         .data!;
     expect(count('all'), '6');
-    expect(count('needsYou'), '2');
+    expect(count('forYou'), '2');
     expect(count('backlog'), '1');
     expect(count('running'), '3');
     expect(count('review'), '2');
@@ -281,7 +293,7 @@ void main() {
     tester,
   ) async {
     await pumpScreen(tester);
-    await tester.tap(find.byKey(const ValueKey('activities-tab-needsYou')));
+    await tester.tap(find.byKey(const ValueKey('activities-tab-forYou')));
     await tester.pump();
     expect(rowIds(tester), ['session:b', 'session:e']);
     await tester.tap(find.byKey(const ValueKey('activities-tab-backlog')));
@@ -393,11 +405,52 @@ void main() {
     expect(find.byKey(const ValueKey('activity-panel-pr:c')), findsOneWidget);
   });
 
-  test('the menu badge counts what needs you in every workspace (R15)', () {
+  testWidgets('SPEC-123 R15: the tab is "Para você" and leaves out what '
+      'the box snoozed', (tester) async {
+    await pumpScreen(tester, forYou: {'session:b'});
+    expect(find.byKey(const ValueKey('activities-tab-forYou')), findsOneWidget);
+    expect(find.text('Para você'), findsOneWidget);
+    expect(find.text('Precisa de você'), findsNothing);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('activities-count-forYou')))
+          .data,
+      '1',
+    );
+    await tester.tap(find.byKey(const ValueKey('activities-tab-forYou')));
+    await tester.pump();
+    // session:e still needs you, but its item is snoozed in the box.
+    expect(rowIds(tester), ['session:b']);
+  });
+
+  test('the menu badge counts the band 1 of the box, every workspace (R15, '
+      'SPEC-123 R13)', () {
     final c = ProviderContainer(
       overrides: [
         databaseOverride(memoryDatabase()),
         activitiesProvider.overrideWith((ref) => sample),
+        // The box: one band-1 item per activity that needs you.
+        needsMeProvider.overrideWith(
+          (ref) => [
+            for (final a in sample)
+              if (a.needsYou)
+                NeedItem(
+                  key: 'activity:${a.id}',
+                  kind: NeedKind.approval,
+                  workspaceId: a.workspaceId,
+                  workspaceName: a.workspaceName,
+                  ref: a.title,
+                  title: a.title,
+                  reason: a.status,
+                  since: t0,
+                  target: AlertTarget(
+                    workspaceId: a.workspaceId,
+                    kind: AlertKind.approval,
+                  ),
+                  activityId: a.id,
+                ),
+          ],
+        ),
         activeWorkspaceProvider.overrideWithValue(
           Workspace(id: 1, path: '/r', name: 'r', createdAt: DateTime(2026)),
         ),

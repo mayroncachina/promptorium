@@ -427,8 +427,8 @@ List<PaletteCommand> paletteCommands(
       label: 'Para você',
       detail: 'também: o que precisa de mim',
       searchText: 'o que precisa de mim caixa pendências',
-      // The count only when the box is already loaded (the Início or the
-      // shell watches it): reading it cold would start the registry here.
+      // The count of the box the sidebar keeps loaded (SPEC-123 R13); the
+      // palette alone (its tests) does not start the registry.
       meta: switch (ref.exists(needsMeProvider)
           ? ref.read(needsMeCountsProvider).total
           : 0) {

@@ -9,6 +9,7 @@ import '../activities/activity.dart';
 import '../activities/widgets/robot_avatar.dart' show RobotIdentity;
 import '../activities/widgets/robot_snapshot.dart';
 import '../home/home_inbox.dart' show approvalVerb;
+import '../home/need_readers.dart' show needHiddenAlertKeysProvider;
 import '../prompt/conversation_manager.dart';
 import '../sessions/app_notifier.dart';
 import '../sessions/session_manager.dart';
@@ -480,12 +481,27 @@ List<AgentRequest> agentRequests(
   return out;
 }
 
-/// What waits now, in every workspace.
+/// [requests] without the ones whose item the box hides (SPEC-123 R16):
+/// a snoozed or dismissed item does not notify.
+List<AgentRequest> withoutHiddenRequests(
+  List<AgentRequest> requests,
+  Set<String> hiddenKeys,
+) => hiddenKeys.isEmpty
+    ? requests
+    : [
+        for (final r in requests)
+          if (!hiddenKeys.contains(r.key)) r,
+      ];
+
+/// What waits now, in every workspace, without what the box hides.
 final agentRequestsProvider = Provider.autoDispose<List<AgentRequest>>(
-  (ref) => agentRequests(
-    ref.watch(activitiesProvider),
-    sessions: ref.watch(sessionManagerProvider),
-    conversations: ref.watch(conversationManagerProvider),
+  (ref) => withoutHiddenRequests(
+    agentRequests(
+      ref.watch(activitiesProvider),
+      sessions: ref.watch(sessionManagerProvider),
+      conversations: ref.watch(conversationManagerProvider),
+    ),
+    ref.watch(needHiddenAlertKeysProvider),
   ),
 );
 
