@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/claude/managed_hooks.dart';
 import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/core/permissions/command_checker.dart';
+import 'package:promptorium/core/permissions/permission_log.dart';
 import 'package:promptorium/core/permissions/permission_level.dart';
 import 'package:promptorium/core/providers/agent_provider.dart';
 import 'package:promptorium/data/providers.dart';
@@ -49,7 +50,10 @@ void main() {
           (root) => GitService(root, worktreesBase: '${tmp.path}/wt'),
         ),
         if (hooks != null) managedHooksProvider.overrideWithValue(hooks),
-        if (checker != null) commandCheckerProvider.overrideWithValue(checker),
+        // No real conferente in the tests: one not given never answers.
+        commandCheckerProvider.overrideWithValue(
+          checker ?? const UnavailableCommandChecker(),
+        ),
       ],
     );
     addTearDown(c.dispose);
@@ -86,6 +90,37 @@ void main() {
     final live = c.read(conversationManagerProvider).live[r.conversationId]!;
     expect(live.approvals.map((a) => a.requestId), ['a', 'b']);
     expect(live.approvals.every((a) => a.levels == null), isTrue);
+  });
+
+  test('SPEC-126 R11: the decisions of a VIBE go to the record, under its '
+      'conversation, and leave with it', () async {
+    await boot();
+    await c.read(appSettingsProvider.notifier).set(levelsDefaultKey, '1');
+    final r = await c.read(vibeServiceProvider).start(ws, 'Botão verde');
+    final run = provider.last;
+    run.emit(bashAsk('auto', 'git add -A && git commit -m R1'));
+    run.emit(bashAsk('ask', 'npm install'));
+    run.emit(bashAsk('nunca', 'git push origin main'));
+    await settle();
+    await c
+        .read(conversationManagerProvider.notifier)
+        .approve(r.conversationId, 'ask');
+    await settle();
+    final log = await c.read(permissionDecisionsRepoProvider).recent();
+    final byTool = {for (final e in log) e.toolUseId: e};
+    expect(byTool['toolu_auto']!.decidedBy, DecidedBy.rule);
+    expect(byTool['toolu_ask']!.decidedBy, DecidedBy.person);
+    expect(byTool['toolu_ask']!.outcome, DecisionOutcome.approved);
+    expect(byTool['toolu_ask']!.verdict, CheckVerdict.unavailable);
+    expect(
+      log.where((e) => e.outcome == DecisionOutcome.refused),
+      hasLength(1),
+    );
+    expect(log.every((e) => e.conversationId == r.conversationId), isTrue);
+    expect(log.every((e) => e.projectPath == ws.path), isTrue);
+    expect(log.first.sessionTitle, startsWith('VIBE-'));
+    await c.read(conversationsRepoProvider).delete(r.conversationId);
+    expect(await c.read(permissionDecisionsRepoProvider).recent(), isEmpty);
   });
 
   test('with "Por níveis" as the default (D3) a VIBE starts in it: AUTO '

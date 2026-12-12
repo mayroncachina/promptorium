@@ -22,6 +22,9 @@ import '../../core/permissions/action_classifier.dart';
 import '../../core/permissions/command_checker.dart';
 import '../../core/permissions/levels_mode.dart' show loadPermissionContext;
 import '../../core/permissions/permission_gate.dart';
+import '../../core/permissions/permission_log.dart';
+import '../../core/permissions/command_checker_run.dart'
+    show commandCheckCacheProvider;
 import '../../core/permissions/permission_rules_store.dart'
     show permissionRulesStoreProvider;
 import '../../core/providers/permission_policy.dart' show levelsWorktreeHint;
@@ -559,6 +562,7 @@ class ConversationManager extends Notifier<ConversationManagerState> {
     Map<String, dynamic>? updatedInput,
   }) async {
     final r = _runs[id];
+    final levels = r?.pendingLevels[requestId];
     final req = _take(id, requestId);
     if (r == null || req == null) return;
     // SPEC-052 R4: criar_* only ever "nesta sessão".
@@ -568,6 +572,21 @@ class ConversationManager extends Notifier<ConversationManagerState> {
       updatedPermissions: always && s.isNotEmpty ? [s.first] : null,
       updatedInput: updatedInput,
     );
+    // SPEC-126 R11: the person decided the card.
+    if (levels != null) {
+      unawaited(
+        _logDecision(
+          id,
+          r,
+          permissionLogEntry(
+            req,
+            levels,
+            by: DecidedBy.person,
+            outcome: DecisionOutcome.approved,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> deny(
@@ -576,8 +595,23 @@ class ConversationManager extends Notifier<ConversationManagerState> {
     String message = AppEventTypes.deniedMessage,
   }) async {
     final r = _runs[id];
+    final levels = r?.pendingLevels[requestId];
     final req = _take(id, requestId);
     if (r == null || req == null) return;
+    if (levels != null) {
+      unawaited(
+        _logDecision(
+          id,
+          r,
+          permissionLogEntry(
+            req,
+            levels,
+            by: DecidedBy.person,
+            outcome: DecisionOutcome.denied,
+          ),
+        ),
+      );
+    }
     // SPEC-026 R4: the denied edit stays in the conversation, marked.
     final toolUseId = req.toolUseId;
     if (toolUseId != null) {
@@ -902,9 +936,13 @@ class ConversationManager extends Notifier<ConversationManagerState> {
             );
           }
           if (answer == LevelAnswer.conferred) {
-            // SPEC-126 R3: the "conferido" seal (T3), by tool call.
+            // SPEC-126 R3: the "conferido" seal, by tool call.
             r.conferred[e.toolUseId ?? e.requestId] = levels;
           }
+          // SPEC-126 R11: AUTO and conferido (HUMAN ONLY in _levelRefused).
+          unawaited(
+            _logDecision(id, r, levelAnswerLogEntry(e, levels, answer)),
+          );
           if (answer != LevelAnswer.card) break;
           r.pendingLevels[e.requestId] = levels;
         }
@@ -993,7 +1031,13 @@ class ConversationManager extends Notifier<ConversationManagerState> {
   Future<void> _onExit(int id, _Run r) async {
     await r.logSub?.cancel();
     final code = await r.run.exitCode;
-    if (identical(_runs[id], r)) _runs.remove(id);
+    if (identical(_runs[id], r)) {
+      _runs.remove(id);
+      // SPEC-126 R6: the verdicts of the conversation go with its process.
+      if (ref.mounted) {
+        ref.read(commandCheckCacheProvider).forget('conversa-$id');
+      }
+    }
     // SPEC-052 R2: the token dies with the process.
     await closeMcpRun(r.mcpServer, r.mcp);
     if (r.hookKey case final key?) {
@@ -1157,6 +1201,30 @@ class ConversationManager extends Notifier<ConversationManagerState> {
             provider: provider,
           ),
         );
+    // SPEC-126 R11: every HUMAN ONLY refusal, whoever declined it.
+    unawaited(_logDecision(id, _runs[id], refusalLogEntry(text)));
+  }
+
+  /// SPEC-126 R11: keeps [entry] in the record, as the VIBE's decision
+  /// (its conversation, title and project). Never fails the run.
+  Future<void> _logDecision(int id, _Run? r, PermissionLogEntry? entry) async {
+    if (entry == null || !ref.mounted) return;
+    try {
+      final conv = await _repo.getById(id);
+      await ref
+          .read(permissionDecisionsRepoProvider)
+          .add(
+            entry.copyWith(
+              conversationId: id,
+              sessionTitle: r?.levelsWhere == null
+                  ? (r?.title ?? conv?.title ?? '')
+                  : '${r!.levelsWhere} · ${r.title}',
+              projectPath: r?.levelsProject,
+            ),
+          );
+    } catch (err) {
+      debugPrint('conversa $id: decisão não registrada — $err');
+    }
   }
 
   /// The refusals the levels hook wrote since the last read (R12).
@@ -1170,6 +1238,8 @@ class ConversationManager extends Notifier<ConversationManagerState> {
       for (final a in items) {
         await _note(id, a.text, error: a.error);
         if (ref.mounted) ref.read(hookActivityProvider.notifier).add(a);
+        // SPEC-126 R11: a HUMAN ONLY the levels hook refused.
+        unawaited(_logDecision(id, r, refusalLogEntry(a.text)));
       }
     } catch (e) {
       debugPrint('conversa $id: log de hooks não lido — $e');

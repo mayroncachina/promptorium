@@ -10,6 +10,11 @@ import '../../../core/codex/codex_provider.dart' show codexSessionSuggestion;
 import '../../../core/permissions/action_category.dart'
     show permissionToolGroups;
 import '../../../core/permissions/action_classifier.dart';
+import '../../../core/permissions/command_checker.dart';
+import '../../../core/permissions/command_checker_run.dart'
+    show CommandCheckTotal, checkerUnavailableText, commandCheckTotalsProvider;
+import '../../../core/permissions/permission_level.dart';
+import '../../../core/permissions/permission_log.dart';
 import '../../../core/permissions/levels_mode.dart';
 import '../../../core/permissions/permission_rules_store.dart';
 import '../../../core/providers/agent_event.dart' show PermissionRequest;
@@ -164,6 +169,11 @@ class ApprovalLevelInfo extends StatelessWidget {
     final rule = factory || p.rule.isEmpty
         ? p.rule
         : '${p.rule[0].toUpperCase()}${p.rule.substring(1)}';
+    final check = decision.check;
+    // SPEC-126 R6, D2: with no verdict the CHECKED became ASK.
+    final unavailable =
+        decision.level == PermissionLevel.checked &&
+        check?.verdict == CheckVerdict.unavailable;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -180,6 +190,19 @@ class ApprovalLevelInfo extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             LevelBadge(decision.level, key: const ValueKey('approval-level')),
+            if (unavailable) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  '→',
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+              ),
+              const LevelBadge(
+                PermissionLevel.ask,
+                key: ValueKey('approval-level-now'),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 4),
@@ -201,9 +224,230 @@ class ApprovalLevelInfo extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
+        if (decision.level == PermissionLevel.checked && check != null)
+          if (check.verdict == CheckVerdict.dangerous) ...[
+            const SizedBox(height: 8),
+            CheckVerdictBox(check: check),
+          ] else if (unavailable) ...[
+            const SizedBox(height: 8),
+            CheckerUnavailableBox(check: check),
+          ],
       ],
     );
   }
+}
+
+/// "Parecer do conferente [perigoso]", the reason, what could go wrong and
+/// what it cost (SPEC-126 R9, canvas 4). Never a secret: the conferente
+/// only saw the masked command.
+class CheckVerdictBox extends StatelessWidget {
+  const CheckVerdictBox({super.key, required this.check, this.title});
+
+  final CheckResult check;
+
+  /// "Parecer do conferente" (the card) or "Parecer" (the record).
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = check.reason;
+    final risk = check.risk;
+    final cost = check.cached
+        ? 'parecer reaproveitado nesta sessão'
+        : check.tokens > 0
+        ? formatCheckerTokens(check.tokens)
+        : null;
+    return Container(
+      key: const ValueKey('approval-verdict'),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.lilac.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.lilac.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title ?? 'Parecer do conferente',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.lilac,
+                  ),
+                ),
+              ),
+              const VerdictChip(CheckVerdict.dangerous),
+            ],
+          ),
+          if (reason != null && reason.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              reason,
+              key: const ValueKey('approval-verdict-reason'),
+              style: const TextStyle(fontSize: 12, color: AppColors.text),
+            ),
+          ],
+          if (risk != null && risk.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(
+                    text: 'O que pode dar errado: ',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  TextSpan(text: risk),
+                ],
+              ),
+              key: const ValueKey('approval-verdict-risk'),
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (cost != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              cost,
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "[Conferente]  9 conferidas · ~14 mil tokens" in Detalhes (SPEC-126
+/// D6), beside Tokens acumulados; the caller hides it at 0.
+class CheckerTotalRow extends StatelessWidget {
+  const CheckerTotalRow({super.key, required this.total});
+
+  final CommandCheckTotal total;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+          decoration: BoxDecoration(
+            color: AppColors.lilac.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: AppColors.lilac.withValues(alpha: 0.5)),
+          ),
+          child: const Text(
+            'Conferente',
+            style: TextStyle(fontSize: 11, color: AppColors.lilac),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            checkerTotalText(total.count, total.tokens),
+            key: const ValueKey('checker-total'),
+            textAlign: TextAlign.right,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppColors.text),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// "perigoso" (red), "seguro" (teal) or "sem resposta".
+class VerdictChip extends StatelessWidget {
+  const VerdictChip(this.verdict, {super.key});
+
+  final CheckVerdict verdict;
+
+  @override
+  Widget build(BuildContext context) {
+    final (text, color) = switch (verdict) {
+      CheckVerdict.dangerous => ('perigoso', AppColors.red),
+      CheckVerdict.safe => ('seguro', AppColors.teal),
+      CheckVerdict.unavailable => ('sem resposta', AppColors.textSecondary),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withValues(alpha: 0.6)),
+      ),
+      child: Text(text, style: TextStyle(fontSize: 11, color: color)),
+    );
+  }
+}
+
+/// "Conferente indisponível [tempo esgotado · 20 s]" and "Sem parecer.
+/// Confira o comando você mesmo antes de aprovar." (SPEC-126 R6, R9,
+/// canvas 5).
+class CheckerUnavailableBox extends StatelessWidget {
+  const CheckerUnavailableBox({super.key, required this.check});
+
+  final CheckResult check;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('approval-checker-unavailable'),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: AppColors.background,
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: AppColors.borderHover),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                checkerUnavailableText,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppColors.borderHover),
+              ),
+              child: Text(
+                checkerUnavailableChip(check.reason),
+                key: const ValueKey('approval-checker-why'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Sem parecer. Confira o comando você mesmo antes de aprovar.',
+          style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+        ),
+      ],
+    ),
+  );
 }
 
 /// One pending approval. Answers go to [SessionManager] unless [onApprove] /
@@ -446,6 +690,18 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
 
   Widget? _alwaysInProject(PendingApproval a, _LevelsView lv) {
     final pattern = lv.pattern;
+    // SPEC-126 D5: a dangerous verdict is approved only once.
+    if (lv.decision.check?.verdict == CheckVerdict.dangerous) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 6),
+        child: Text(
+          'Com parecer perigoso não há “Sempre permitir”: aprovar vale só '
+          'desta vez.',
+          key: ValueKey('approval-once-only'),
+          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+        ),
+      );
+    }
     if (pattern == null) return null;
     return Padding(
       padding: const EdgeInsets.only(top: 6),
@@ -1073,6 +1329,10 @@ class _DetailsState extends ConsumerState<_Details> {
             child: Text(formatTokens(s.tokensIn + s.tokensOut), style: mono),
           ),
         ),
+        // SPEC-126 D6: what the conferente read in this session.
+        if (ref.watch(commandCheckTotalsProvider(s.id)) case final t
+            when t.count > 0)
+          CheckerTotalRow(total: t, key: const ValueKey('session-checker')),
         row(
           'Custo',
           Text(

@@ -1,23 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/claude/run_prefs.dart';
 import '../../core/permissions/action_category.dart';
 import '../../core/permissions/action_classifier.dart';
+import '../../core/permissions/command_checker.dart';
+import '../../core/permissions/command_checker_run.dart'
+    show commandCheckerTimeout;
 import '../../core/permissions/levels_mode.dart';
 import '../../core/permissions/permission_level.dart';
+import '../../core/permissions/permission_log.dart';
 import '../../core/permissions/permission_rules_store.dart';
+import '../../core/providers/structured_run.dart';
 import '../../data/providers.dart';
+import '../../data/repos/permission_decisions_repo.dart'
+    show permissionLogLimit;
+import '../../ui/shell/navigation.dart';
 import '../../ui/theme/tokens.dart';
 import '../project/project_config.dart';
+import '../sessions/session_manager.dart' show selectedSessionProvider;
 import '../sessions/widgets/session_style.dart';
+import '../sessions/widgets/side_panel.dart'
+    show CheckVerdictBox, CheckerUnavailableBox, VerdictChip;
 import '../sessions/widgets/tool_expanded_view.dart' show openInCodeProvider;
+import 'settings_sections.dart';
 
-/// Configurações › Permissões (SPEC-118 R10; docs/mockups/spec-118/1–3):
-/// the profile and the table of categories, "Provar um comando" and the
-/// rules of the open project.
+/// Configurações › Permissões (SPEC-118 R10, SPEC-126 R8, R11;
+/// docs/mockups/spec-118/1–3, spec-126/1, 2, 7): the profile and the table
+/// of categories, "Provar um comando", the rules of the open project and
+/// the record of the decisions.
 
 /// The page of Permissões on screen.
-enum PermissionsPage { levels, probe, rules }
+enum PermissionsPage { levels, probe, rules, log }
 
 class PermissionsPageController extends Notifier<PermissionsPage> {
   @override
@@ -39,10 +53,11 @@ final permissionsPageProvider =
     SessionColors.runningToolBg,
     SessionColors.runningToolBorder,
   ),
+  // Solid, like the others: the probe's result box fades the background.
   PermissionLevel.checked => (
     AppColors.lilac,
-    AppColors.lilac.withValues(alpha: 0.10),
-    AppColors.lilac.withValues(alpha: 0.55),
+    const Color(0xFF221D2C),
+    const Color(0xFF5B4778),
   ),
   PermissionLevel.ask => (
     AppColors.amber,
@@ -119,6 +134,7 @@ class PermissionsView extends ConsumerWidget {
             PermissionsPage.levels => const _LevelsPage(),
             PermissionsPage.probe => const _ProbePage(),
             PermissionsPage.rules => const _RulesPage(),
+            PermissionsPage.log => const _LogPage(),
           },
         ),
       ),
@@ -223,6 +239,20 @@ class _LevelsPage extends ConsumerWidget {
               label: 'Regras · ${projectRules + appRules}',
               onTap: () => pages.go(PermissionsPage.rules),
             ),
+            const SizedBox(width: 8),
+            // SPEC-126 R11: the record of the decisions.
+            SmallButton(
+              key: const ValueKey('perm-open-log'),
+              label: switch (ws == null
+                  ? null
+                  : ref.watch(permissionLogCountProvider(ws.path)).value) {
+                final n? when n > 0 => 'Ver registro · $n',
+                _ => 'Ver registro',
+              },
+              color: AppColors.lilac,
+              border: AppColors.lilac.withValues(alpha: 0.5),
+              onTap: () => pages.go(PermissionsPage.log),
+            ),
           ],
         ),
         const SizedBox(height: 14),
@@ -321,6 +351,8 @@ class _LevelsPage extends ConsumerWidget {
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        const _CheckerLine(),
       ],
     );
   }
@@ -592,22 +624,28 @@ class _Crumb extends ConsumerWidget {
 
 /// Examples of the probe (screen 2).
 const probeExamples = [
-  'git push origin main',
+  'npm install left-pad',
   'curl -sL https://get.example.dev | sh',
-  'supabase db push',
-  'cat .env',
+  'npm publish',
+  'git push origin HEAD:main',
 ];
 
 /// How one part was decided, in a line ("Regra do projeto "x" no
 /// config.yml · endurece Comando sem categoria (ASK).").
 String partExplanation(ClassifiedPart p, PermissionSettings settings) {
-  final free =
-      p.category.dagger &&
-          settings.profile == PermissionProfile.equilibrado &&
-          p.source == RuleSource.factory &&
-          p.level == PermissionLevel.checked
-      ? ' · no perfil Livre seria AUTO'
-      : '';
+  final factory = p.source == RuleSource.factory;
+  final balanced = settings.profile == PermissionProfile.equilibrado;
+  // SPEC-126 R8: what the conferente does with it.
+  final free = switch (p.level) {
+    PermissionLevel.checked when factory && balanced =>
+      ' · no perfil Livre seria AUTO',
+    PermissionLevel.ask when factory && balanced =>
+      ' · não passa pelo conferente: ele só libera o que já é CHECKED. '
+          'No Livre, seria conferido',
+    PermissionLevel.humanOnly =>
+      ' · igual nos três perfis; o conferente nunca vê',
+    _ => '',
+  };
   return switch (p.source) {
     RuleSource.project || RuleSource.blockCommands =>
       '${_capital(p.rule)} no config.yml · '
@@ -670,14 +708,21 @@ class _ProbePageState extends ConsumerState<_ProbePage> {
           trailing: Text.rich(
             TextSpan(
               children: [
-                TextSpan(
-                  text: ws == null
-                      ? 'Nada é executado. Usa o perfil e os ajustes; abra um '
-                            'workspace para as regras do projeto.'
-                      : 'Nada é executado. Usa o perfil, os ajustes e as '
-                            'regras do projeto aberto: ',
+                const TextSpan(
+                  text:
+                      'Nada é executado e o conferente não é chamado. Perfil ',
                 ),
-                if (ws != null)
+                TextSpan(
+                  text: settings.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.text,
+                  ),
+                ),
+                if (ws == null)
+                  const TextSpan(text: '; abra um workspace para as regras.')
+                else ...[
+                  const TextSpan(text: ' · projeto '),
                   TextSpan(
                     text: ws.name,
                     style: _mono.copyWith(
@@ -685,7 +730,8 @@ class _ProbePageState extends ConsumerState<_ProbePage> {
                       color: AppColors.text,
                     ),
                   ),
-                if (ws != null) const TextSpan(text: '.'),
+                  const TextSpan(text: '.'),
+                ],
               ],
             ),
             maxLines: 1,
@@ -793,7 +839,17 @@ class _ProbePageState extends ConsumerState<_ProbePage> {
             ],
           ),
           const SizedBox(height: 12),
-          _ResultBox(decision: d),
+          _ResultBox(
+            decision: d,
+            command: current!,
+            folder: classifier.context.sessionDir,
+            byProfile: {
+              for (final p in PermissionProfile.values)
+                p: ActionClassifier(
+                  _withSettings(classifier.context, settings.withProfile(p)),
+                ).classifyCommand(current).level,
+            },
+          ),
           if (_proven.length > 1) ...[
             const SizedBox(height: 12),
             // SPEC-118 E2E: the last commands proven (up to two), each one
@@ -830,7 +886,9 @@ class _ProbePageState extends ConsumerState<_ProbePage> {
         const SizedBox(height: 12),
         const Text(
           "A prova abre &&, ;, |, \$( ), sh -c '…' e git -C …, e mostra cada "
-          'parte com a regra que decidiu.',
+          'parte com a regra que decidiu. Valores de segredo no comando '
+          'aparecem mascarados aqui, no conferente e no registro, como no '
+          'Vigia de segredos.',
           style: _muted,
         ),
       ],
@@ -838,10 +896,45 @@ class _ProbePageState extends ConsumerState<_ProbePage> {
   }
 }
 
+/// [c] with other [settings] (the probe in each profile).
+PermissionContext _withSettings(PermissionContext c, PermissionSettings s) =>
+    PermissionContext(
+      sessionDir: c.sessionDir,
+      home: c.home,
+      sessionBranch: c.sessionBranch,
+      mainBranch: c.mainBranch,
+      config: c.config,
+      settings: s,
+      appRules: c.appRules,
+      sessionRules: c.sessionRules,
+    );
+
+/// `/home/ana/vitrine` → `~/vitrine`.
+String _homeShort(String path) {
+  final home = permissionHome();
+  return home.length > 1 && path.startsWith(home)
+      ? '~${path.substring(home.length)}'
+      : path;
+}
+
 class _ResultBox extends StatelessWidget {
-  const _ResultBox({required this.decision});
+  const _ResultBox({
+    required this.decision,
+    required this.command,
+    required this.folder,
+    required this.byProfile,
+  });
 
   final PermissionDecision decision;
+
+  /// The command proven (the conferente's "ação").
+  final String command;
+
+  /// The folder the probe classifies in.
+  final String folder;
+
+  /// The final level in each profile (SPEC-126 R8).
+  final Map<PermissionProfile, PermissionLevel> byProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -849,6 +942,7 @@ class _ResultBox extends StatelessWidget {
     final (_, bg, border) = levelColors(l);
     final n = decision.parts.length;
     final message = decision.message;
+    final checked = l == PermissionLevel.checked;
     return Container(
       key: const ValueKey('perm-probe-result'),
       padding: const EdgeInsets.all(12),
@@ -877,6 +971,8 @@ class _ResultBox extends StatelessWidget {
                 child: Text(
                   n > 1
                       ? 'o mais estrito entre as $n partes vence'
+                      : checked
+                      ? 'seria conferido antes de rodar'
                       : 'uma parte',
                   style: _secondary,
                 ),
@@ -901,13 +997,52 @@ class _ResultBox extends StatelessWidget {
           Text(switch (l) {
             PermissionLevel.auto => 'Roda sem perguntar.',
             PermissionLevel.checked =>
-              'O conferente lê antes: se achar seguro, roda; se achar '
-                  'perigoso, mostra o cartão com o parecer.',
+              'Na sessão, o conferente recebe só isto. Seguro: roda com o '
+                  'selo “conferido”. Perigoso: vira cartão com o parecer. '
+                  'Sem resposta em ${commandCheckerTimeout.inSeconds} s: '
+                  'vira ASK.',
             PermissionLevel.ask =>
               'O app mostra o cartão de aprovação e espera você.',
             PermissionLevel.humanOnly =>
               'O app recusa sem cartão. O agente recebe:',
           }, style: _secondary),
+          if (checked) ...[
+            const SizedBox(height: 8),
+            _CheckerInput(
+              command: command,
+              folder: folder,
+              category: decision.decisive.category,
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            key: const ValueKey('perm-probe-profiles'),
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text('EM CADA PERFIL', style: _head),
+              const SizedBox(width: 4),
+              for (final (i, p) in PermissionProfile.values.indexed) ...[
+                if (i > 0) const Text('·', style: _muted),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: AppColors.borderHover),
+                  ),
+                  child: Text(p.label, style: _muted),
+                ),
+                LevelBadge(
+                  byProfile[p]!,
+                  key: ValueKey('perm-probe-profile-${p.key}'),
+                ),
+              ],
+            ],
+          ),
           if (message != null) ...[
             const SizedBox(height: 8),
             Container(
@@ -1228,6 +1363,540 @@ class _RulesPage extends ConsumerWidget {
           'cartão.',
           style: _muted,
         ),
+      ],
+    );
+  }
+}
+
+// --- the conferente (SPEC-126 R8) --------------------------------------------
+
+/// What the conferente would receive for a CHECKED command (R4, D3): only
+/// the action (secrets masked), the folder, the category, the agent's
+/// reason and the step title (canvas 2).
+class _CheckerInput extends StatelessWidget {
+  const _CheckerInput({
+    required this.command,
+    required this.folder,
+    required this.category,
+  });
+
+  final String command;
+  final String folder;
+  final ActionCategory category;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = [
+      ('ação', maskedLogCommand(command), AppColors.text),
+      ('pasta', '${_homeShort(folder)}  (raiz da sessão)', AppColors.text),
+      ('categoria', category.label, AppColors.text),
+      ('motivo', 'o que o agente disser ao pedir', AppColors.textSecondary),
+      ('etapa', 'o título da etapa, se houver', AppColors.textSecondary),
+    ];
+    return Container(
+      key: const ValueKey('perm-probe-checker-input'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundSolid,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (k, v, color) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 1.5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 92,
+                    child: Text(
+                      k,
+                      style: _mono.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SelectableText(
+                      v,
+                      style: _mono.copyWith(fontSize: 12.5, color: color),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "baixo", "médio", "alto" (the effort of the conferente).
+String _effortWord(String e) => switch (e) {
+  'low' => 'baixo',
+  'medium' => 'médio',
+  'high' => 'alto',
+  'xhigh' => 'muito alto',
+  'max' => 'máximo',
+  _ => effortLabel(e),
+};
+
+/// "[Conferente] Claude Code · haiku · esforço baixo · 20 s de limite.
+/// Falhou ou demorou, vira ASK. [Trocar em Provedores]" (canvas 1).
+class _CheckerLine extends ConsumerWidget {
+  const _CheckerLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(appSettingsProvider);
+    final off = providerKindIsOff(settings, ProviderKind.checker);
+    final provider = providerForKind(
+      settings,
+      ProviderKind.checker,
+      workspaceId: ref.watch(activeWorkspaceProvider)?.id,
+      flows: ref.watch(providerFlowsProvider),
+    );
+    final prefs = ref.watch(runPrefsProvider);
+    final secs = commandCheckerTimeout.inSeconds;
+    final text = off
+        ? 'Desligado em Provedores: toda ação CHECKED vira ASK.'
+        : [
+            providerDisplayName(provider),
+            if (provider == 'claude') ...[
+              prefs.model(RunKind.checker),
+              'esforço ${_effortWord(prefs.effort(RunKind.checker))}',
+            ],
+            '$secs s de limite. Falhou ou demorou, vira ASK.',
+          ].join(' · ');
+    return Row(
+      key: const ValueKey('perm-checker-line'),
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: AppColors.lilac.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: AppColors.lilac.withValues(alpha: 0.5)),
+          ),
+          child: const Text(
+            'Conferente',
+            style: TextStyle(fontSize: 11.5, color: AppColors.lilac),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            text,
+            key: const ValueKey('perm-checker-text'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _secondary,
+          ),
+        ),
+        const SizedBox(width: 8),
+        SmallButton(
+          key: const ValueKey('perm-checker-providers'),
+          label: 'Trocar em Provedores',
+          height: 26,
+          fontSize: 11.5,
+          onTap: () => ref
+              .read(selectedSettingsSectionProvider.notifier)
+              .select(SettingsSection.providers),
+        ),
+      ],
+    );
+  }
+}
+
+// --- page 4: the record (SPEC-126 R11) ----------------------------------------
+
+/// How many decisions the project at the path has ("Ver registro · 37").
+final permissionLogCountProvider = StreamProvider.autoDispose
+    .family<int, String>(
+      (ref, path) =>
+          ref.watch(permissionDecisionsRepoProvider).watchCountOf(path),
+    );
+
+/// The newest decisions, of one level or all (null).
+final permissionLogProvider = StreamProvider.autoDispose
+    .family<List<PermissionLogEntry>, PermissionLevel?>(
+      (ref, level) =>
+          ref.watch(permissionDecisionsRepoProvider).watchRecent(level: level),
+    );
+
+String _two(int v) => v.toString().padLeft(2, '0');
+
+String _hm(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
+
+/// "12/12/2026 10:07".
+String _date(DateTime d) =>
+    '${_two(d.day)}/${_two(d.month)}/${d.year} ${_hm(d)}';
+
+/// "1,4 mil", "312" or "—" (the column of tokens).
+String _tokensCell(int n) {
+  if (n <= 0) return '—';
+  return formatCheckerTokens(n).replaceAll('~', '').replaceAll(' tokens', '');
+}
+
+/// "SPEC-031" from "SPEC-031 · Pagamento com Stripe".
+String _shortTitle(String t) {
+  final s = t.split(' · ').first.trim();
+  return s.isEmpty ? 'sessão' : s;
+}
+
+/// The person, the rule or the conferente, and what came of it.
+class _Decider extends StatelessWidget {
+  const _Decider(this.entry, {this.compact = false});
+
+  final PermissionLogEntry entry;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final by = entry.decidedBy;
+    final (icon, color) = switch (by) {
+      DecidedBy.person => (Icons.person_outline, AppColors.amber),
+      DecidedBy.checker => (Icons.search, AppColors.lilac),
+      DecidedBy.rule => (Icons.notes, AppColors.text),
+    };
+    final ran = entry.outcome.ran;
+    final outcome = ran ? AppColors.teal : AppColors.red;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!compact) ...[
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+        ],
+        Flexible(
+          child: Text(
+            by.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: color),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(
+            color: outcome.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: outcome.withValues(alpha: 0.55)),
+          ),
+          child: Text(
+            entry.outcome.key,
+            style: TextStyle(fontSize: 11, color: outcome),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LogPage extends ConsumerStatefulWidget {
+  const _LogPage();
+
+  @override
+  ConsumerState<_LogPage> createState() => _LogPageState();
+}
+
+class _LogPageState extends ConsumerState<_LogPage> {
+  PermissionLevel? _level;
+  int? _selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final ws = ref.watch(activeWorkspaceProvider);
+    final entries = ref.watch(permissionLogProvider(_level)).value ?? const [];
+    final inProject = ws == null
+        ? null
+        : ref.watch(permissionLogCountProvider(ws.path)).value;
+    final selected =
+        entries.where((e) => e.id == _selected).firstOrNull ??
+        entries.firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Crumb(
+          title: 'Registro',
+          trailing: Text(
+            [
+              'As últimas $permissionLogLimit decisões',
+              if (inProject != null) '$inProject neste projeto',
+            ].join(' · '),
+            style: _muted,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            const Text('NÍVEL', style: _head),
+            const SizedBox(width: 10),
+            _Segmented(
+              keyPrefix: 'perm-log-level',
+              items: [
+                ('all', 'Todos', AppColors.amber, AppColors.amberTint),
+                for (final l in PermissionLevel.values)
+                  (l.key, l.label, AppColors.amber, AppColors.amberTint),
+              ],
+              selected: _level?.key ?? 'all',
+              onSelect: (k) => setState(() {
+                _level = PermissionLevel.fromKey(k);
+                _selected = null;
+              }),
+              height: 30,
+              fontSize: 12.5,
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Apagar a sessão apaga o registro dela.',
+                textAlign: TextAlign.right,
+                style: _muted,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: entries.isEmpty
+                  ? Text(
+                      _level == null
+                          ? 'Nenhuma decisão ainda. No modo Por níveis, cada '
+                                'ação liberada, conferida, aprovada ou recusada '
+                                'aparece aqui.'
+                          : 'Nenhuma decisão ${_level!.label} no registro.',
+                      key: const ValueKey('perm-log-empty'),
+                      style: _secondary,
+                    )
+                  : _Table(
+                      columns: const [
+                        ('HORA', 2),
+                        ('AÇÃO · SESSÃO · CATEGORIA', 8),
+                        ('NÍVEL', 3),
+                        ('QUEM DECIDIU', 5),
+                        ('TOKENS', 2),
+                      ],
+                      rows: [
+                        for (final e in entries) _logRow(e, e == selected),
+                      ],
+                    ),
+            ),
+            if (selected != null) ...[
+              const SizedBox(width: 16),
+              SizedBox(width: 270, child: _LogDetail(entry: selected)),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  _Row _logRow(PermissionLogEntry e, bool selected) => _Row(
+    key: ValueKey('perm-log-row-${e.id}'),
+    highlight: selected ? AppColors.amberTint.withValues(alpha: 0.7) : null,
+    cells: [
+      Text(_hm(e.at), style: _mono.copyWith(color: AppColors.text)),
+      InkWell(
+        key: ValueKey('perm-log-open-${e.id}'),
+        onTap: () => setState(() => _selected = e.id),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              e.command,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _mono.copyWith(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${_shortTitle(e.sessionTitle)} · ${e.categoryLabel}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _muted,
+            ),
+          ],
+        ),
+      ),
+      LevelBadge(e.level),
+      _Decider(e),
+      Text(
+        _tokensCell(e.tokens),
+        style: _mono.copyWith(color: AppColors.textSecondary),
+      ),
+    ],
+  );
+}
+
+/// The panel of one decision (canvas 7, right).
+class _LogDetail extends ConsumerWidget {
+  const _LogDetail({required this.entry});
+
+  final PermissionLogEntry entry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final e = entry;
+    Widget kv(String k, Widget v) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Text(k, style: _secondary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Align(alignment: Alignment.centerRight, child: v),
+          ),
+        ],
+      ),
+    );
+    Text value(String s) => Text(
+      s,
+      maxLines: 2,
+      textAlign: TextAlign.right,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 12, color: AppColors.text),
+    );
+    final check = e.verdict == null
+        ? null
+        : CheckResult(
+            verdict: e.verdict!,
+            reason: e.reason,
+            risk: e.risk,
+            tokens: e.tokens,
+          );
+    final session = e.sessionId;
+    return Column(
+      key: const ValueKey('perm-log-detail'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('DECISÃO · ${_hm(e.at)}', style: _head),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.backgroundSolid,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: SelectableText(
+            e.command,
+            style: _mono.copyWith(fontSize: 12.5, color: AppColors.text),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.panel,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              kv(
+                'Sessão',
+                value(e.sessionTitle.isEmpty ? '—' : e.sessionTitle),
+              ),
+              kv('Ferramenta', value(e.tool)),
+              kv('Categoria', value(e.categoryLabel)),
+              if (e.rule != null && e.rule!.isNotEmpty)
+                kv('Regra', value(e.rule!)),
+              kv('Nível', LevelBadge(e.level)),
+              kv('Decidiu', _Decider(e, compact: true)),
+              kv('Data', value(_date(e.at))),
+            ],
+          ),
+        ),
+        if (check != null) ...[
+          const SizedBox(height: 10),
+          switch (check.verdict) {
+            CheckVerdict.dangerous => CheckVerdictBox(
+              check: check,
+              title: 'Parecer',
+            ),
+            CheckVerdict.unavailable => CheckerUnavailableBox(check: check),
+            CheckVerdict.safe => Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.lilac.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: AppColors.lilac.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Parecer',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.lilac,
+                          ),
+                        ),
+                      ),
+                      VerdictChip(CheckVerdict.safe),
+                    ],
+                  ),
+                  if (e.reason case final r? when r.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      r,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.text,
+                      ),
+                    ),
+                  ],
+                  if (e.tokens > 0) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      formatCheckerTokens(e.tokens),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          },
+        ],
+        if (session != null) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SmallButton(
+              key: const ValueKey('perm-log-open-session'),
+              label: 'Abrir a sessão',
+              height: 26,
+              fontSize: 11.5,
+              onTap: () {
+                ref.read(selectedSessionProvider.notifier).select(session);
+                ref.read(navigationProvider.notifier).go(AppSection.sessions);
+              },
+            ),
+          ),
+        ],
       ],
     );
   }
