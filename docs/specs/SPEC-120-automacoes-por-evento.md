@@ -102,19 +102,17 @@ As regras rodam **só com o app aberto**, como o agendamento do bug finder (SPEC
 - D4 · **Nada destrutivo sem a pessoa** (R6). Ações que escrevem começam em perguntar.
 - D5 · **Config no repositório.** As regras ficam em `.promptorium/config.yml`; o histórico e os cursores ficam no banco local e no `app_settings`.
 - D6 · **Só ações que já existem.** A spec não cria agente novo nem prompt livre: cada ação chama um serviço que já existe.
+- D7 · **O agendamento do bug finder vira regra** (P1a). `bugs.agendar` vira as regras-modelo "Bugs depois do merge" e "Bugs toda semana"; o "Rodar sozinho" da aba Bugs cria ou edita a regra, o `BugScheduler` vira fonte de eventos do motor e o app lê o `bugs.agendar` antigo e oferece converter.
+- D8 · **Regra de um colega chega desligada** (P2a) nesta máquina até a pessoa ligar (R18).
+- D9 · **Recuperar: uma execução por regra** (P3a) cobrindo tudo o que perdeu, até 7 dias.
+- D10 · **"Corrigir CI" automático vira regra** (P4a): o app converte `review.corrigir-ci: automatico` na regra "CI falhou → corrigir".
+- D11 · **Só PRs que o app conhece** (P5a) geram eventos: os de specs e sessões, porque as ações precisam da sessão.
+- D12 · **Crítica só com "spec criada"** (P6a), para ficar pronta antes de a pessoa abrir a spec.
+- D13 · **Aba "Automações" no Projeto** (P7a), porque as regras são do projeto.
 
 ## Perguntas em aberto
 
-- P1 · **O agendamento do bug finder vira regra?**
-  - (a) Sim: `bugs.agendar` vira duas regras-modelo ("Bugs depois do merge" e "Bugs toda semana"). O "Rodar sozinho" da aba Bugs passa a criar ou editar a regra, e o `BugScheduler` vira a fonte dos eventos de merge e de horário do motor. O app lê `bugs.agendar` antigo e oferece converter. **Recomendada:** um motor só, um histórico só, e o agendamento passa a respeitar o "Pausar automáticos".
-  - (b) Não: o bug finder mantém o agendamento próprio, e as regras são só para os outros eventos.
-  - (c) Sim, sem compatibilidade: `bugs.agendar` deixa de ser lido.
-- P2 · **Regras de um colega:** (a) chegam desligadas nesta máquina até a pessoa ligar (R18) — **recomendada**, porque uma regra commitada por outra pessoa gastaria a cota de quem só deu pull; (b) chegam ligadas; (c) as regras ficam só no banco local, fora do repositório.
-- P3 · **Quanto recuperar:** (a) uma execução por regra cobrindo tudo o que perdeu, até 7 dias — **recomendada**; (b) só o último evento de cada regra; (c) nada, só o aviso.
-- P4 · **"Corrigir CI" automático:** (a) a regra substitui `review.corrigir-ci: automatico`, que o app converte numa regra "CI falhou → corrigir" automática — **recomendada**; (b) as duas convivem; (c) a ação de corrigir CI só existe no modo perguntar.
-- P5 · **Quais PRs geram eventos:** (a) só os PRs de specs e sessões que o app conhece, porque as ações precisam da sessão — **recomendada**; (b) todos os PRs do repositório, pela API do `gh`/`glab`.
-- P6 · **Crítica como ação:** a SPEC-115 já critica as Decisões sozinha quando o gate abre (modo Automático). (a) Manter a ação só com o evento "spec criada", para a crítica estar pronta antes de a pessoa abrir a spec — **recomendada**; (b) liberar para qualquer evento com spec; (c) tirar a ação.
-- P7 · **Lugar da tela:** (a) aba "Automações" no Projeto, porque as regras são do projeto — **recomendada**; (b) uma seção em Atividades, que já reúne o que roda sozinho; (c) um item novo no menu lateral.
+Nenhuma. Respondidas no grill de 12/12/2026 (veja as Decisões).
 
 ## Fora do escopo
 
