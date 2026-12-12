@@ -122,10 +122,13 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
       worktree: _worktree,
     );
     if (levels != null) return levels;
-    final saved = ClaudePermissionMode.fromCli(
-      ref
-          .read(appSettingsProvider.notifier)
-          .get(permissionModePreferenceKey(_provider)),
+    final saved = rememberedMode(
+      ClaudePermissionMode.fromCli(
+        ref
+            .read(appSettingsProvider.notifier)
+            .get(permissionModePreferenceKey(_provider)),
+      ),
+      ref.read(appSettingsProvider),
     );
     return saved != null && uiPermissionModes.contains(saved)
         ? saved
@@ -714,8 +717,9 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
                     text:
                         'Sandbox do Codex indisponível nesta máquina: '
                         'Perguntar, Planejar e Editar não rodam. O Codex só '
-                        'roda em worktree com acesso total (YOLO), e o app '
-                        'commita no fim do turno. Para liberar: '
+                        'roda em worktree com acesso total (YOLO ou Por '
+                        'níveis), e o app commita no fim do turno. Para '
+                        'liberar: '
                         '$codexSandboxFixCommand',
                     action: 'Verificar de novo',
                     onAction: () {
@@ -769,8 +773,9 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
                           _busy ||
                               flowLocked ||
                               quotaBlocks ||
-                              (noSandbox &&
-                                  _mode != ClaudePermissionMode.skipPermissions)
+                              // SPEC-118 E2E: without the sandbox the
+                              // Codex runs YOLO and "Por níveis" (R6).
+                              (noSandbox && !worktreeOnlyMode(_mode))
                           ? null
                           : _submit,
                     ),

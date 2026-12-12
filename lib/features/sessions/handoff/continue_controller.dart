@@ -118,7 +118,11 @@ ClaudePermissionMode? convertAccess(
       AgentAccess.fromClaudeMode(ClaudePermissionMode.fromCli(originMode)) ??
       AgentAccess.edit;
   if (target == 'codex' && noSandbox) {
-    return worktree ? ClaudePermissionMode.skipPermissions : null;
+    if (!worktree) return null;
+    // SPEC-118 E2E: "Por níveis" needs no sandbox either (R6).
+    return access == AgentAccess.levels
+        ? ClaudePermissionMode.levels
+        : ClaudePermissionMode.skipPermissions;
   }
   if (access.worktreeOnly && !worktree) {
     return ClaudePermissionMode.acceptEdits;
