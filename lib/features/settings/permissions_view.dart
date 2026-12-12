@@ -32,12 +32,17 @@ final permissionsPageProvider =
     );
 
 /// Text, background and border of a level's badge (perm.css): AUTO teal,
-/// ASK amber, HUMAN ONLY red.
+/// CHECKED lilac, ASK amber, HUMAN ONLY red.
 (Color, Color, Color) levelColors(PermissionLevel l) => switch (l) {
   PermissionLevel.auto => (
     AppColors.teal,
     SessionColors.runningToolBg,
     SessionColors.runningToolBorder,
+  ),
+  PermissionLevel.checked => (
+    AppColors.lilac,
+    AppColors.lilac.withValues(alpha: 0.10),
+    AppColors.lilac.withValues(alpha: 0.55),
   ),
   PermissionLevel.ask => (
     AppColors.amber,
@@ -51,7 +56,7 @@ final permissionsPageProvider =
   ),
 };
 
-/// The badge of a level (AUTO · ASK · HUMAN ONLY).
+/// The badge of a level (AUTO · CHECKED · ASK · HUMAN ONLY).
 class LevelBadge extends StatelessWidget {
   const LevelBadge(this.level, {super.key, this.dim = false});
 
@@ -258,8 +263,8 @@ class _LevelsPage extends ConsumerWidget {
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
-                'Livre: as categorias † rodam sem perguntar. HUMAN ONLY é '
-                'igual nos dois.',
+                'Cuidadoso: CHECKED pede aprovação. Livre: CHECKED roda e '
+                'ASK é conferido. HUMAN ONLY é igual nos três.',
                 textAlign: TextAlign.right,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -270,7 +275,7 @@ class _LevelsPage extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         _Table(
-          columns: const [('CATEGORIA', 5), ('EXEMPLOS', 4), ('NÍVEL', 4)],
+          columns: const [('CATEGORIA', 4), ('EXEMPLOS', 4), ('NÍVEL', 5)],
           rows: [
             for (final c in ActionCategory.table)
               _categoryRow(ref, settings, c),
@@ -287,6 +292,10 @@ class _LevelsPage extends ConsumerWidget {
                 children: [
                   for (final (l, text) in const [
                     (PermissionLevel.auto, 'roda sem perguntar'),
+                    (
+                      PermissionLevel.checked,
+                      'o conferente lê antes; só o perigoso vira cartão',
+                    ),
                     (PermissionLevel.ask, 'mostra o cartão'),
                     (
                       PermissionLevel.humanOnly,
@@ -337,9 +346,9 @@ class _LevelsPage extends ConsumerWidget {
                 style: const TextStyle(fontSize: 13, color: AppColors.text),
               ),
             ),
-            if (c.freeAuto)
+            if (c.dagger)
               const Tooltip(
-                message: 'No perfil Livre roda sem perguntar',
+                message: 'No Equilibrado o conferente lê antes',
                 child: Text(
                   ' †',
                   style: TextStyle(fontSize: 13, color: AppColors.blue),
@@ -593,10 +602,10 @@ const probeExamples = [
 /// config.yml · endurece Comando sem categoria (ASK).").
 String partExplanation(ClassifiedPart p, PermissionSettings settings) {
   final free =
-      p.category.freeAuto &&
+      p.category.dagger &&
           settings.profile == PermissionProfile.equilibrado &&
           p.source == RuleSource.factory &&
-          p.level == PermissionLevel.ask
+          p.level == PermissionLevel.checked
       ? ' · no perfil Livre seria AUTO'
       : '';
   return switch (p.source) {
@@ -891,6 +900,9 @@ class _ResultBox extends StatelessWidget {
           const SizedBox(height: 6),
           Text(switch (l) {
             PermissionLevel.auto => 'Roda sem perguntar.',
+            PermissionLevel.checked =>
+              'O conferente lê antes: se achar seguro, roda; se achar '
+                  'perigoso, mostra o cartão com o parecer.',
             PermissionLevel.ask =>
               'O app mostra o cartão de aprovação e espera você.',
             PermissionLevel.humanOnly =>

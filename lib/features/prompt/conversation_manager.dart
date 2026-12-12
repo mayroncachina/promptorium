@@ -19,6 +19,7 @@ import '../../core/mcp/app_mcp_server.dart' show AppMcpServer, McpAccess;
 import '../../core/codex/codex_provider.dart'
     show CodexRun, codexLevelRefusedSubtype;
 import '../../core/permissions/action_classifier.dart';
+import '../../core/permissions/command_checker.dart';
 import '../../core/permissions/levels_mode.dart' show loadPermissionContext;
 import '../../core/permissions/permission_gate.dart';
 import '../../core/permissions/permission_rules_store.dart'
@@ -63,7 +64,12 @@ class LiveConversation {
     this.recent = const [],
     this.calls = 0,
     this.lastText,
+    this.conferred = const {},
   });
+
+  /// SPEC-126 R3: actions the conferente said safe and that ran with no
+  /// card, by tool call id, with the decision and its verdict.
+  final Map<String, PermissionDecision> conferred;
 
   /// When the running turn started (SPEC-076).
   final DateTime? busySince;
@@ -172,6 +178,10 @@ class _Run {
 
   /// The level of each card of a run in "Por níveis" (SPEC-118 R11).
   final Map<String, PermissionDecision> pendingLevels = {};
+
+  /// SPEC-126 R3: the CHECKED requests the conferente said safe (approved
+  /// with no card), by tool call id (`tool_use_id`, else the request id).
+  final Map<String, PermissionDecision> conferred = {};
 
   /// SPEC-118 E2E (V1): the project root and the VIBE's spec code, for the
   /// app rule of "Sempre permitir neste projeto" on its cards.
@@ -891,6 +901,10 @@ class ConversationManager extends Notifier<ConversationManagerState> {
               provider: r.run is CodexRun ? 'codex' : 'claude',
             );
           }
+          if (answer == LevelAnswer.conferred) {
+            // SPEC-126 R3: the "conferido" seal (T3), by tool call.
+            r.conferred[e.toolUseId ?? e.requestId] = levels;
+          }
           if (answer != LevelAnswer.card) break;
           r.pendingLevels[e.requestId] = levels;
         }
@@ -1094,7 +1108,8 @@ class ConversationManager extends Notifier<ConversationManagerState> {
   }
 
   /// The level of [e] when the run is in "Por níveis"; null otherwise (or
-  /// when it cannot be classified: the card, as in Editar).
+  /// when it cannot be classified: the card, as in Editar). A CHECKED one
+  /// comes back with the conferente's verdict.
   Future<PermissionDecision?> _levelsOf(
     int id,
     _Run r,
@@ -1102,12 +1117,24 @@ class ConversationManager extends Notifier<ConversationManagerState> {
   ) async {
     final classifier = r.classifier;
     if (classifier == null) return null;
+    final ActionClassifier c;
+    final PermissionDecision d;
     try {
-      return classifyPermissionRequest(await classifier(), e);
+      c = await classifier();
+      d = classifyPermissionRequest(c, e);
     } catch (err) {
       debugPrint('conversa $id: pedido sem nível — $err');
       return null;
     }
+    // SPEC-126 R3, R7: a CHECKED goes to the conferente first.
+    return checkByLevel(
+      ref.read(commandCheckerProvider),
+      e,
+      d,
+      sessionId: 'conversa-$id',
+      cwd: c.context.sessionDir,
+      stepTitle: r.levelsWhere,
+    );
   }
 
   /// R12: a HUMAN ONLY refused shows in the conversation as the hook's
@@ -1161,6 +1188,7 @@ class ConversationManager extends Notifier<ConversationManagerState> {
             recent: List.unmodifiable(value.recent),
             calls: value.calls,
             lastText: value.lastText,
+            conferred: Map.unmodifiable(value.conferred),
             approvals: [
               for (final p in value.pending)
                 PendingApproval(

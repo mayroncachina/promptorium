@@ -39,6 +39,7 @@ import '../../core/mcp/app_mcp_server.dart' show AppMcpServer, McpAccess;
 import '../../core/mcp/app_mcp_tools.dart' show alwaysAllowSuggestions;
 import '../../core/permissions/action_classifier.dart';
 import '../../core/permissions/permission_gate.dart';
+import '../../core/permissions/command_checker.dart';
 import '../../core/permissions/levels_mode.dart' show loadPermissionContext;
 import '../../core/permissions/permission_rules_store.dart';
 import '../../core/process/shell_runner.dart';
@@ -211,7 +212,10 @@ class PendingApproval {
 
   /// SPEC-118: the level of the request when its session is in "Por
   /// níveis" (its category, level and rule, for the card); null = another
-  /// mode. Always ASK here: AUTO and HUMAN ONLY never become a card.
+  /// mode. ASK or CHECKED here (AUTO only under a rule `ask` of the
+  /// person); HUMAN ONLY never becomes a card. A CHECKED carries the
+  /// conferente's verdict in [PermissionDecision.check] (SPEC-126 R3, R9):
+  /// dangerous (reason and risk) or unavailable.
   final PermissionDecision? levels;
 
   /// SPEC-118 E2E (V1): the project root of a run that is not a session
@@ -346,7 +350,13 @@ class LiveSession {
     this.calls = 0,
     this.files = 0,
     this.lastText,
+    this.conferred = const {},
   });
+
+  /// SPEC-126 R3: actions the conferente said safe and that ran with no
+  /// card ("conferido"), by tool call id (`tool_use_id`, else the request
+  /// id), with the decision and its [PermissionDecision.check].
+  final Map<String, PermissionDecision> conferred;
 
   /// The newest top-level tool call of the turn (null = none yet).
   final LiveTool? tool;
@@ -496,6 +506,11 @@ class _Proc {
   /// SPEC-118: the level of each pending request of a session in "Por
   /// níveis" ([PendingApproval.levels]).
   final Map<String, PermissionDecision> pendingLevels = {};
+
+  /// SPEC-126 R3: the CHECKED requests the conferente said safe (approved
+  /// with no card), by tool call id (`tool_use_id`, else the request id);
+  /// [PermissionDecision.check] has the verdict ([LiveSession.conferred]).
+  final Map<String, PermissionDecision> conferred = {};
   final Set<String> subagents = {};
   bool stopping = false;
 
@@ -2674,7 +2689,7 @@ class SessionManager extends Notifier<SessionManagerState> {
       case PermissionRequest():
         // SPEC-118 R8: in "Por níveis", AUTO is approved and HUMAN ONLY
         // refused before any card.
-        final levels = await _levelsOf(id, e);
+        final levels = await _levelsOf(id, p, e);
         if (levels != null && await _answerByLevel(id, p, e, levels)) break;
         p.pending.add(e);
         p.pendingAt[e.requestId] = DateTime.now();
@@ -3063,6 +3078,7 @@ class SessionManager extends Notifier<SessionManagerState> {
             calls: value.calls,
             files: value.files.length,
             lastText: value.lastText,
+            conferred: Map.unmodifiable(value.conferred),
             approvals: [
               for (final r in value.pending)
                 PendingApproval(
@@ -3147,19 +3163,35 @@ class SessionManager extends Notifier<SessionManagerState> {
   }
 
   /// The level of [e] when the session is in "Por níveis"; null otherwise
-  /// (or when it cannot be classified: the card, as in Editar).
-  Future<PermissionDecision?> _levelsOf(String id, PermissionRequest e) async {
+  /// (or when it cannot be classified: the card, as in Editar). A CHECKED
+  /// one comes back with the conferente's verdict (SPEC-126 R3, R7).
+  Future<PermissionDecision?> _levelsOf(
+    String id,
+    _Proc p,
+    PermissionRequest e,
+  ) async {
+    final Session row;
+    final PermissionDecision d;
     try {
-      final row = await _repo.getById(id);
-      if (row == null ||
-          row.permissionMode != ClaudePermissionMode.levels.cliValue) {
+      final r = await _repo.getById(id);
+      if (r == null ||
+          r.permissionMode != ClaudePermissionMode.levels.cliValue) {
         return null;
       }
-      return classifyPermissionRequest(await _classifierOf(row), e);
+      row = r;
+      d = classifyPermissionRequest(await _classifierOf(row), e);
     } catch (err) {
       debugPrint('sessão $id: pedido sem nível — $err');
       return null;
     }
+    return checkByLevel(
+      ref.read(commandCheckerProvider),
+      e,
+      d,
+      sessionId: id,
+      cwd: row.worktreePath,
+      stepTitle: row.specId != null ? p.title : null,
+    );
   }
 
   /// R8: AUTO approved, HUMAN ONLY refused with the reason (D10); true =
@@ -3178,6 +3210,11 @@ class SessionManager extends Notifier<SessionManagerState> {
         refusalTextOf(d),
         provider: p.process is CodexRun ? 'codex' : null,
       );
+    }
+    if (answer == LevelAnswer.conferred) {
+      // SPEC-126 R3: the seal of the timeline (T3) reads it by tool call.
+      p.conferred[e.toolUseId ?? e.requestId] = d;
+      _publish();
     }
     return answer != LevelAnswer.card;
   }

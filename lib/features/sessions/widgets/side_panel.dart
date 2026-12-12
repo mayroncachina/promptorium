@@ -331,7 +331,9 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
         where: a.levelsWhere,
       );
     }
-    final d = perms.classifier.classifyTool(r.toolName, r.input);
+    var d = perms.classifier.classifyTool(r.toolName, r.input);
+    // SPEC-126 R3: the conferente's verdict travels with the pending level.
+    if (a.levels?.check case final check?) d = d.withCheck(check);
     return _LevelsView(
       perms.projectPath,
       d,

@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import '../../features/project/project_config.dart';
 import '../claude/managed_hooks.dart' show BlockRule;
 import 'action_category.dart';
+import 'command_checker.dart';
 import 'permission_level.dart';
 import 'permission_rules_store.dart';
 import 'shell_parse.dart';
@@ -86,9 +87,24 @@ class ClassifiedPart {
 /// for HUMAN ONLY, the message to the agent (D10).
 @immutable
 class PermissionDecision {
-  const PermissionDecision(this.parts);
+  const PermissionDecision(this.parts, {this.check});
 
   final List<ClassifiedPart> parts;
+
+  /// What the conferente said about a CHECKED action (SPEC-126 R3); null
+  /// before it was asked, and always for another level (R7). The card
+  /// reads it from [PendingApproval.levels]: the reason and the risk when
+  /// dangerous, "Conferente indisponível" when unavailable.
+  final CheckResult? check;
+
+  /// This decision with the conferente's [result].
+  PermissionDecision withCheck(CheckResult result) =>
+      PermissionDecision(parts, check: result);
+
+  /// The conferente said safe: the action ran without the card, with the
+  /// "conferido" seal.
+  bool get conferred =>
+      level == PermissionLevel.checked && check?.verdict == CheckVerdict.safe;
 
   PermissionLevel get level =>
       PermissionLevel.strictest(parts.map((p) => p.level));
@@ -502,7 +518,8 @@ class ActionClassifier {
   }
 
   /// The level of a classified part: the category's (profile and
-  /// adjustments), loosened by an app rule only from ASK, hardened by the
+  /// adjustments), loosened by an app rule only from ASK or CHECKED
+  /// (never HUMAN ONLY), hardened by the
   /// project rules; a project rule that would loosen is ignored (R5, D7).
   ClassifiedPart _levels(
     String text,
@@ -518,7 +535,7 @@ class ActionClassifier {
               ? RuleSource.session
               : RuleSource.factory)
         : RuleSource.factory;
-    if (level == PermissionLevel.ask) {
+    if (level == PermissionLevel.ask || level == PermissionLevel.checked) {
       for (final r in context.appRules) {
         if (_re(anchoredGlobRegex(r.pattern)).hasMatch(norm)) {
           level = PermissionLevel.auto;
