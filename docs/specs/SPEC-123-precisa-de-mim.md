@@ -11,6 +11,8 @@ depende-de: [SPEC-076, SPEC-086, SPEC-112, SPEC-115, SPEC-116, SPEC-117]
 
 [Issue #496](https://github.com/mayroncachina/promptorium/issues/496)
 
+Na interface, a caixa se chama **"Para você"** (D9). "O que precisa de mim" é o nome desta spec e um termo de busca na paleta.
+
 ## Objetivo
 
 O Promptorium ganha uma **caixa única** com tudo o que espera uma decisão da pessoa, em todos os workspaces, em ordem de prioridade. Ela inclui as perguntas e aprovações dos agentes, os gates parados, os conflitos, as perguntas em aberto das specs, os achados novos do bug finder, as issues canceladas com spec em andamento e as sugestões de débito. Cada item tem um motivo, um destino e as ações que cabem nele. A pessoa pode adiar ou dispensar o que não é urgente.
@@ -82,8 +84,8 @@ A caixa **só organiza**. As ações levam ao lugar onde a decisão já existe o
 
 ### A caixa
 
-- R6 · **Onde mora.** A tela **Início** passa a ser a caixa. A lista "Para você" vira a caixa de todos os workspaces, com o filtro "Só este workspace". O painel "Agora", à direita, continua como está. O menu lateral mantém o item Início, com o contador âmbar da caixa (ver P1).
-- R7 · **Atalho global.** `Ctrl+J` abre Início com o primeiro item selecionado, de qualquer tela. A paleta (`Ctrl+K`) ganha "O que precisa de mim". A folha de atalhos (`Ctrl+/`) lista os atalhos do R9.
+- R6 · **Onde mora.** A tela **Início** passa a ser a caixa. A lista "Para você" vira a caixa de todos os workspaces, com o filtro "Só este workspace". O Início tem três colunas: a lista, o detalhe do item selecionado e o painel "Agora", que também respeita o filtro "Só este workspace" (D10). O menu lateral mantém o item Início, com o contador âmbar da caixa (ver P1).
+- R7 · **Atalho global.** `Ctrl+J` abre Início com o primeiro item selecionado, de qualquer tela. A paleta (`Ctrl+K`) ganha "Para você", que também aparece ao buscar "o que precisa de mim" (D9). A folha de atalhos (`Ctrl+/`) lista os atalhos do R9.
 - R8 · **Linha do item.** Cada linha tem:
   - o robô do agente, quando houver, ou o ícone do tipo;
   - a referência e o título;
@@ -114,10 +116,10 @@ A caixa **só organiza**. As ações levam ao lugar onde a decisão já existe o
 ### Os pontos que passam a ler da caixa
 
 - R13 · **Menu lateral.** O contador de Início é o total da caixa, sem os adiados e os dispensados. O de Atividades continua a contar só os processos vivos que precisam de você (a faixa 1), lido do mesmo registro. `navBadgesProvider` passa a ler `needsMe`.
-- R14 · **Radar da bandeja.** O selo "Precisa de você" acende com qualquer item da faixa 1; o selo "Problema", com a faixa 2. O menu da bandeja lista os itens das faixas 1 e 2 na ordem da caixa, até 6, e "Mais N em Início". O tooltip conta o total da caixa. `tray_radar.dart` deixa de chamar `workspaceInboxProvider`.
-- R15 · **Atividades.** A aba "Precisa de você" mostra as atividades cujo item da faixa 1 está na caixa e não está adiado. `Activity.needsYou` continua existindo para a pose do robô, mas a contagem vem do registro.
+- R14 · **Radar da bandeja.** O selo "Para você" acende com qualquer item da faixa 1; o selo "Problema", com a faixa 2. O menu da bandeja lista, sob "Para você", os itens das faixas 1 e 2 na ordem da caixa, até 6, e "Mais N em Início". O tooltip conta o total da caixa. `tray_radar.dart` deixa de chamar `workspaceInboxProvider`.
+- R15 · **Atividades.** A aba "Precisa de você" passa a se chamar "Para você" e mostra as atividades cujo item da faixa 1 está na caixa e não está adiado. `Activity.needsYou` continua existindo para a pose do robô, mas a contagem vem do registro.
 - R16 · **Notificações.** A notificação com o robô (SPEC-086) sai para os itens novos da faixa 1, como hoje. Os itens novos da faixa 2 e os achados críticos saem como notificação sem robô, com o ícone do app, só uma vez por item. Itens adiados e dispensados não notificam. O sino da barra de título continua sendo o histórico do que aconteceu, não a caixa.
-- R17 · **Card do Quadro.** O selo "Precisa de você" e o motivo do card (SPEC-030 R4) vêm do item da caixa para aquela spec. O card continua pulsando enquanto a fonte espera, mesmo com o item adiado: adiar silencia a caixa e os avisos, não o estado da spec (ver P3).
+- R17 · **Card do Quadro.** O selo "Para você" e o motivo do card (SPEC-030 R4) vêm do item da caixa para aquela spec. O card continua pulsando enquanto a fonte espera, mesmo com o item adiado: adiar silencia a caixa e os avisos, não o estado da spec (ver P3).
 
 ## Decisões
 
@@ -129,6 +131,8 @@ A caixa **só organiza**. As ações levam ao lugar onde a decisão já existe o
 - D6 · **Escopo padrão: todos os workspaces** (P2a), com o filtro "Só este workspace".
 - D7 · **Adiar não tira o pulso do card** (P3a): silencia caixa, contador, radar e notificação; o pulso continua sendo o lembrete (SPEC-030 R5).
 - D8 · **DPs só de spec em andamento** (P4a).
+- D9 · **O nome é "Para você" em todo lugar** (Início, menu, bandeja, Atividades, paleta); "o que precisa de mim" é só termo de busca na paleta. Validado no canvas em 12/12/2026.
+- D10 · **O Início tem três colunas** (lista, detalhe, Agora) e o "Agora" também respeita o filtro "Só este workspace". Validado no canvas em 12/12/2026.
 
 ## Perguntas em aberto
 
@@ -163,15 +167,18 @@ Nenhuma. Respondidas no grill de 12/12/2026 (veja as Decisões).
 
 ## Telas
 
-A desenhar no canvas:
+Canvas validado pelo usuário em 12/12/2026: <https://claude.ai/artifact/7BzxitJxU8M1auV5QnYwCy> (cópia e PNGs em `docs/mockups/spec-123/`).
 
-1. Início · a caixa com as quatro faixas, vários workspaces e o painel "Agora"
-2. Item selecionado · o detalhe ao lado (gate com crítica grave)
-3. Adiar · o menu de opções e a aba "Adiados"
-4. Dispensar · a confirmação de uma sugestão de débito e a aba "Dispensados"
-5. Caixa vazia · "Nada esperando por você"
-6. Bandeja e menu lateral · os contadores iguais lendo da caixa
-7. Folha de atalhos com os atalhos da caixa
+1. Início · a caixa "Para você" de todos os workspaces, com as quatro faixas e o gate com crítica grave selecionado
+2. Filtro "Só este workspace" · a aprovação ASK do `wget`; o "Agora" mostra só esse workspace
+3. Ação feita pela caixa · `A` aprova e o item sai
+4. Adiar · o menu de opções
+5. Aba "Adiados" · o card no Quadro continua pulsando
+6. Dispensar · a confirmação de uma sugestão de débito
+7. Aba "Dispensados" · o achado continua novo na aba Bugs
+8. Caixa vazia · "Nada esperando por você"
+9. Menu, bandeja, Atividades e Quadro · o mesmo número lido da caixa
+10. Paleta e folha de atalhos
 
 ## Tarefas
 
