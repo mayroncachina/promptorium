@@ -5,18 +5,29 @@ import '../../../../ui/providers/provider_logos.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../data/providers.dart' show appSettingsProvider;
 import '../../../../ui/theme/tokens.dart';
+import '../../../../ui/widgets/app_toast.dart';
+import '../../../judge/judge_models.dart';
+import '../../../judge/judge_service.dart';
+import '../../../judge/judge_suggest.dart';
+import '../../conversation_manager.dart' show ConversationException;
 import '../../../../ui/widgets/markdown/app_markdown.dart';
 import '../../../context/widgets/context_indicator.dart';
 import '../../../sessions/session_manager.dart' show PendingApproval;
+import '../../../sessions/timeline.dart' show TimelineItem;
 import '../../../sessions/widgets/session_style.dart';
 import '../../../sessions/widgets/side_panel.dart' show ApprovalCard;
 import '../../../sessions/widgets/timeline_view.dart';
 import '../compare_controller.dart';
+import '../compare_judge.dart';
 import '../compare_run.dart';
 import '../compare_weight.dart';
 import 'compare_bar.dart';
+import 'compare_judge_strip.dart';
 import 'compare_metrics.dart';
+import 'judge_badge.dart';
+import 'judge_panel.dart';
 
 /// Below this width of the conversation area the columns become tabs
 /// (R6, P7).
@@ -98,6 +109,51 @@ class ComparePanel extends ConsumerWidget {
     final run = view.run;
     final ctl = ref.read(compareControllerProvider.notifier);
     final id = run.conversationId;
+    // SPEC-124: the judge. It recommends; nothing is chosen for the person.
+    ref.watch(appSettingsProvider);
+    List<TimelineItem> itemsOf(String l) => view.liveOf(l).timeline.items;
+    final readiness = compareJudgeReadiness(run);
+    final ready = readiness.gate == CompareJudgeGate.ready;
+    final hint = ready ? compareJudgeHint(run, itemsOf) : JudgeHint.none;
+    final verdict = view.judging == null ? run.verdict : null;
+    final stripKind = compareJudgeStripKind(
+      gate: readiness.gate,
+      hint: hint,
+      judging: view.judging != null,
+      failed: view.judgeError != null,
+      verdict: run.verdict,
+    );
+    JudgeEstimate? estimate;
+    if (ready) {
+      final options = ctl.judgeOptions(id);
+      estimate = JudgeService.estimate(
+        JudgeRequest(
+          input: compareJudgeInput(run, itemsOf),
+          cwd: '',
+          ceilingTokens: options.ceilingTokens,
+          doubleRead: options.doubleRead,
+        ),
+      );
+    }
+    Future<void> ask() async {
+      try {
+        await ctl.requestVerdict(id);
+      } on ConversationException catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showAppToast(SnackBar(content: Text(e.message)));
+      }
+    }
+
+    void open() {
+      final v = run.verdict;
+      if (v == null) return;
+      showCompareJudgePanel(context, run: run, verdict: v, onAskAgain: ask);
+    }
+
+    // D9: the badge goes over the recommended column; never on a tie.
+    final badgeSide = verdict?.call.side;
     Widget column(CompareSide s, {bool metrics = true}) => _SideColumn(
       key: ValueKey('compare-column-${s.letter}'),
       run: run,
@@ -116,127 +172,211 @@ class ComparePanel extends ConsumerWidget {
       ),
       onDeny: (a) => ctl.deny(id, s.letter, a.requestId),
       metrics: metrics,
+      // The tabs carry the badge in their header (metrics on top).
+      badge: metrics && badgeSide == s.letter ? verdict : null,
     );
     final h = run.at.toLocal();
     final time =
         '${h.hour.toString().padLeft(2, '0')}:${h.minute.toString().padLeft(2, '0')}';
-    return Padding(
-      key: ValueKey('compare-panel-$id'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                key: const ValueKey('compare-badge'),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.amberTint,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: SessionColors.approvalBorder),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.view_column_outlined,
-                      size: 13,
-                      color: AppColors.amber,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      run.crossProvider
-                          ? 'Comparando · '
-                                '${compareProviderLabel(run.a.provider)} × '
-                                '${compareProviderLabel(run.b.provider)}'
-                          : 'Comparando',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.amber,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Container(
+    return FocusTraversalGroup(
+      // R15: "Pedir parecer" and "Ver parecer" come right before the
+      // choice buttons in the Tab order.
+      policy: OrderedTraversalPolicy(),
+      child: Padding(
+        key: ValueKey('compare-panel-$id'),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  key: const ValueKey('compare-badge'),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+                    horizontal: 8,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: SessionColors.selectedBg,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: SessionColors.selectedBorder),
+                    color: AppColors.amberTint,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: SessionColors.approvalBorder),
                   ),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: run.prompt,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.text,
-                          ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.view_column_outlined,
+                        size: 13,
+                        color: AppColors.amber,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        run.crossProvider
+                            ? 'Comparando · '
+                                  '${compareProviderLabel(run.a.provider)} × '
+                                  '${compareProviderLabel(run.b.provider)}'
+                            : 'Comparando',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.amber,
                         ),
-                        TextSpan(
-                          text: '   Você · $time',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    key: const ValueKey('compare-prompt'),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: SessionColors.selectedBg,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: SessionColors.selectedBorder),
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: run.prompt,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.text,
+                            ),
+                          ),
+                          TextSpan(
+                            text: '   Você · $time',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      key: const ValueKey('compare-prompt'),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: FocusTraversalOrder(
+                order: const NumericFocusOrder(2),
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    if (c.maxWidth >= compareColumnsMinWidth) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: column(run.a)),
+                          const SizedBox(width: 12),
+                          Expanded(child: column(run.b)),
+                        ],
+                      );
+                    }
+                    return _Tabs(
+                      run: run,
+                      view: view,
+                      column: column,
+                      badgeSide: badgeSide,
+                      verdict: verdict,
+                    );
+                  },
+                ),
+              ),
+            ),
+            if (stripKind != CompareJudgeStripKind.none) ...[
+              const SizedBox(height: 10),
+              CompareJudgeStrip(
+                kind: stripKind,
+                estimate: estimate,
+                reason: readiness.reason,
+                judging: view.judging,
+                error: view.judgeError,
+                verdict: run.verdict,
+                onAsk: ready ? ask : null,
+                onCancel: () => ctl.cancelVerdict(id),
+                onOpen: open,
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, c) {
-                if (c.maxWidth >= compareColumnsMinWidth) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: column(run.a)),
-                      const SizedBox(width: 12),
-                      Expanded(child: column(run.b)),
-                    ],
-                  );
-                }
-                return _Tabs(run: run, view: view, column: column);
-              },
+            const SizedBox(height: 10),
+            FocusTraversalOrder(
+              order: const NumericFocusOrder(3),
+              child: _ChooseBar(
+                run: run,
+                onStopBoth: () => ctl.stopBoth(id),
+                onDiscard: onDiscard,
+                // R2: no suggestion, the button stays in the bar.
+                judge: ready && stripKind == CompareJudgeStripKind.none
+                    ? JudgeAskButton(estimate: estimate, onTap: ask)
+                    : null,
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          _ChooseBar(
-            run: run,
-            onStopBoth: () => ctl.stopBoth(id),
-            onDiscard: onDiscard,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
+/// "Ver parecer" of the Prompt (R10): the side labels carry the provider,
+/// the judge's blind order and the same-provider warning (R13).
+Future<void> showCompareJudgePanel(
+  BuildContext context, {
+  required CompareRun run,
+  required JudgeVerdict verdict,
+  VoidCallback? onAskAgain,
+}) {
+  final at = (verdict.createdAt ?? run.at).toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return showJudgePanel(
+    context,
+    verdict: verdict,
+    sideLabels: {
+      for (final s in run.sides)
+        s.letter: '${s.letter} · ${compareProviderLabel(s.provider)}',
+    },
+    sideProviders: {for (final s in run.sides) s.letter: s.provider},
+    subtitle:
+        'parecer de ${two(at.day)}/${two(at.month)}, '
+        '${two(at.hour)}:${two(at.minute)}',
+    materialNote:
+        'O juiz leu o seu prompt, '
+        '${run.handoff != null ? 'o contexto de partida, ' : ''}'
+        'as duas respostas${run.sides.any((s) => s.plan != null) ? ' e planos' : ''} '
+        'e os arquivos lidos por cada lado, sem nome de provedor, modelo nem '
+        'segredos.',
+    footerHint: run.status == CompareStatus.open
+        ? 'Escolha em “Continuar com esta”, na coluna.'
+        : null,
+    onAskAgain: run.status == CompareStatus.open ? onAskAgain : null,
+  );
+}
+
 /// Narrow window (R6): tabs "A · Sonnet" / "B · Opus", the metrics of both
 /// on top.
 class _Tabs extends StatelessWidget {
-  const _Tabs({required this.run, required this.view, required this.column});
+  const _Tabs({
+    required this.run,
+    required this.view,
+    required this.column,
+    this.badgeSide,
+    this.verdict,
+  });
 
   final CompareRun run;
   final CompareView view;
+
+  /// The side the judge recommends (SPEC-124 R10).
+  final String? badgeSide;
+  final JudgeVerdict? verdict;
   final Widget Function(CompareSide, {bool metrics}) column;
 
   @override
@@ -271,6 +411,13 @@ class _Tabs extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (badgeSide == s.letter && verdict != null) ...[
+                              const SizedBox(width: 8),
+                              JudgeBadge(
+                                key: ValueKey('judge-badge-${s.letter}'),
+                                verdict: verdict!,
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -326,12 +473,17 @@ class _SideColumn extends StatelessWidget {
     required this.onApprove,
     required this.onDeny,
     this.metrics = true,
+    this.badge,
   });
 
   final CompareRun run;
   final CompareSide side;
   final CompareLive live;
   final bool metrics;
+
+  /// The judge recommends this side (SPEC-124 R10): the badge sits on the
+  /// column's top edge; the choice button does not move nor change.
+  final JudgeVerdict? badge;
   final String? root;
   final VoidCallback onChoose;
   final VoidCallback onStop;
@@ -400,7 +552,7 @@ class _SideColumn extends StatelessWidget {
                 ),
             ],
           );
-    return Semantics(
+    final region = Semantics(
       container: true,
       explicitChildNodes: true,
       label: compareRegionLabel(s),
@@ -454,6 +606,22 @@ class _SideColumn extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final v = badge;
+    if (v == null) return region;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(child: region),
+        Positioned(
+          top: -11,
+          left: 12,
+          child: JudgeBadge(
+            key: ValueKey('judge-badge-${s.letter}'),
+            verdict: v,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -578,11 +746,15 @@ class _ChooseBar extends StatelessWidget {
     required this.run,
     required this.onStopBoth,
     required this.onDiscard,
+    this.judge,
   });
 
   final CompareRun run;
   final VoidCallback onStopBoth;
   final VoidCallback onDiscard;
+
+  /// "Pedir parecer" without a suggestion (SPEC-124 R2).
+  final Widget? judge;
 
   @override
   Widget build(BuildContext context) {
@@ -634,6 +806,7 @@ class _ChooseBar extends StatelessWidget {
               ],
             ),
           ),
+          if (judge != null) ...[judge!, const SizedBox(width: 8)],
           if (run.anyLive) ...[
             SmallButton(
               key: const ValueKey('compare-stop-both'),

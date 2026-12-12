@@ -8,6 +8,7 @@ import '../../../core/providers/agent_provider.dart' show PromptMode;
 import '../../../core/providers/capabilities.dart';
 import '../../../core/providers/quota_source.dart';
 import '../../cost/usage_ledger.dart' show reasoningTokensOf;
+import '../../judge/judge_models.dart';
 import '../../sessions/timeline.dart';
 import 'compare_handoff.dart';
 
@@ -415,6 +416,7 @@ class CompareRun {
     this.measured = false,
     this.status = CompareStatus.open,
     this.chosen,
+    this.verdict,
   });
 
   final int conversationId;
@@ -448,6 +450,10 @@ class CompareRun {
 
   /// Letter of the chosen side.
   final String? chosen;
+
+  /// The judge's verdict (SPEC-124 R11, D4): kept in this event's JSON;
+  /// null on events before SPEC-124 or when nobody asked.
+  final JudgeVerdict? verdict;
 
   /// The providers of the sides, A's first.
   List<String> get providers => {for (final s in sides) s.provider}.toList();
@@ -483,6 +489,8 @@ class CompareRun {
     bool? measured,
     CompareStatus? status,
     String? chosen,
+    JudgeVerdict? verdict,
+    bool clearVerdict = false,
   }) => CompareRun(
     conversationId: conversationId,
     prompt: prompt,
@@ -499,6 +507,7 @@ class CompareRun {
     measured: measured ?? this.measured,
     status: status ?? this.status,
     chosen: chosen ?? this.chosen,
+    verdict: clearVerdict ? null : (verdict ?? this.verdict),
   );
 
   CompareRun withSide(CompareSide s) =>
@@ -519,6 +528,7 @@ class CompareRun {
     if (after.isNotEmpty) 'after': _readingsJson(after),
     'measured': measured,
     'sides': [for (final s in sides) s.toJson()],
+    'verdict': ?verdict?.toJson(),
   };
 
   String encode() => jsonEncode(toJson());
@@ -573,6 +583,7 @@ class CompareRun {
       measured: j['measured'] == true,
       status: CompareStatus.fromName(j['status'] as String?),
       chosen: j['chosen'] as String?,
+      verdict: JudgeVerdict.fromJson(j['verdict']),
     );
   }
 }
