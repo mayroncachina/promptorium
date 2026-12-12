@@ -35,7 +35,8 @@ import 'board_rules.dart';
 import '../vibe/widgets/vibe_card.dart' show VibeCard;
 import 'spec_runner.dart'
     show gateRunningProvider, specRunnerProvider, worktreePrepProvider;
-import 'step_gate.dart' show tailLines;
+import 'step_gate.dart' show GateReport, tailLines;
+import 'widgets/step_attempts_list.dart' show gateStopText;
 import '../../ui/widgets/app_pressable.dart';
 import 'sprint_rules.dart';
 import 'sprint_state.dart';
@@ -49,6 +50,7 @@ import 'widgets/card_extras.dart';
 import 'widgets/duel_dialog.dart';
 import 'widgets/duel_start_dialog.dart';
 import 'widgets/gate_fix_badge.dart';
+import 'widgets/gate_waived_badge.dart';
 import 'widgets/gate_report_view.dart';
 import 'widgets/legacy_tasks_dialog.dart';
 import 'widgets/run_spec_dialog.dart';
@@ -1980,6 +1982,12 @@ class SpecCard extends ConsumerWidget {
                                       compact: true,
                                     ),
                                   ),
+                                  const SizedBox(width: 4),
+                                  GateWaivedBadge(
+                                    steps: data.steps,
+                                    compact: true,
+                                    keyId: spec.code,
+                                  ),
                                 ],
                               ),
                             ),
@@ -2285,6 +2293,11 @@ class BoardSpecAction extends ConsumerWidget {
             const SizedBox(height: 8),
             QuotaWaitPanel(specId: spec.id, compact: true),
           ] else if (waitingUser && !busy && current!.sessionId != null) ...[
+            // SPEC-119 R13 (mockup 6): why the gate's ladder stopped.
+            if (current.gateFailed && current.gate?.stop != null) ...[
+              const SizedBox(height: 8),
+              GateStopBox(step: current.id, report: current.gate!),
+            ],
             const SizedBox(height: 8),
             _ActionButton(
               height: height,
@@ -2316,6 +2329,50 @@ class BoardSpecAction extends ConsumerWidget {
           ],
         ],
       ],
+    );
+  }
+}
+
+/// The card's box of a step stopped on its gate (SPEC-119 R13, mockup 6):
+/// "Teto da etapa: 412 mil de 400 mil tokens nas tentativas…".
+class GateStopBox extends StatelessWidget {
+  const GateStopBox({super.key, required this.step, required this.report});
+
+  final String step;
+  final GateReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, body) = gateStopText(report);
+    final failure = report.failures.firstOrNull;
+    final rest = body.isNotEmpty
+        ? body
+        : failure == null
+        ? ''
+        : 'Última falha: ${failure.label}.';
+    return Container(
+      key: ValueKey('board-gate-stop-$step'),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: AppColors.amberTint,
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$step · $title ',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.amberLight,
+              ),
+            ),
+            TextSpan(text: rest),
+          ],
+        ),
+        style: const TextStyle(fontSize: 11, color: AppColors.text),
+      ),
     );
   }
 }
@@ -2584,11 +2641,7 @@ class _CardMenu extends ConsumerWidget {
               final attempts = await showDuelStartDialog(context, spec);
               if (attempts == null) return;
               try {
-                await runner.runDuel(
-                  spec.id,
-                  attempts,
-                  reviewUnblocks: true,
-                );
+                await runner.runDuel(spec.id, attempts, reviewUnblocks: true);
               } catch (e) {
                 messenger?.showAppToast(SnackBar(content: Text('$e')));
               }

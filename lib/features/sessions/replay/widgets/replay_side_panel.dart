@@ -8,7 +8,8 @@ import '../replay_state.dart';
 import '../replay_step.dart';
 import 'replay_style.dart';
 
-/// Side of the replay: "Neste ponto" (R6) and "Resultado" (R8).
+/// Side of the replay: "Neste ponto" (R6), "Resultado" (R8) and, with
+/// [runContext], "Contexto da execução" (SPEC-121 R10).
 class ReplaySidePanel extends StatelessWidget {
   const ReplaySidePanel({
     super.key,
@@ -23,14 +24,18 @@ class ReplaySidePanel extends StatelessWidget {
     this.file,
     this.root,
     this.visibleCount = 0,
+    this.runContext,
   });
+
+  /// "Contexto desta execução" (SPEC-121 R10); null = no tab.
+  final Widget? runContext;
 
   final ReplayState state;
   final List<ReplayStep> steps;
   final int current;
   final List<ReplayResultFile> results;
 
-  /// 0 = "Neste ponto", 1 = "Resultado".
+  /// 0 = "Neste ponto", 1 = "Resultado", 2 = "Contexto da execução".
   final int tab;
   final ValueChanged<int> onTab;
   final ValueChanged<String?> onFile;
@@ -64,13 +69,24 @@ class ReplaySidePanel extends StatelessWidget {
                 on: tab == 1,
                 onTap: () => onTab(1),
               ),
+              if (runContext != null)
+                _Tab(
+                  key: const ValueKey('replay-side-run-context'),
+                  label: 'Contexto da execução',
+                  on: tab == 2,
+                  onTap: () => onTab(2),
+                ),
             ],
           ),
         ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-            children: tab == 0 ? _now() : _result(),
+            children: tab == 2 && runContext != null
+                ? [runContext!]
+                : tab == 0
+                ? _now()
+                : _result(),
           ),
         ),
       ],

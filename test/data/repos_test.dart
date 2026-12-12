@@ -637,6 +637,43 @@ void main() {
       expect(await repo.watchDivertedSessionIds().first, {'limite'});
     });
 
+    test('SPEC-119 R11: an attempt of the ladder is recorded open and '
+        'finished with its tokens; waived steps keep the report', () async {
+      final s = await spec();
+      final repo = StepRunsRepo(db);
+      final id = await repo.add(
+        specId: s.id,
+        step: 'R1',
+        kind: null,
+        model: 'sonnet',
+        sessionId: 's1',
+        result: StepRunResult.retried,
+        reaction: 'corrigir',
+        gateCheck: 'testes',
+        fingerprint: 'abc',
+      );
+      var row = (await repo.bySpec(s.id)).single;
+      expect(
+        (row.reaction, row.gateCheck, row.fingerprint, row.attemptTokens),
+        ('corrigir', 'testes', 'abc', null),
+      );
+      expect(row.endedAt, isNull);
+      await repo.finishAttempt(id, tokens: 38000, model: 'opus');
+      row = (await repo.bySpec(s.id)).single;
+      expect((row.attemptTokens, row.model), (38000, 'opus'));
+      expect(row.endedAt, isNotNull);
+
+      final steps = SpecStepsRepo(db);
+      await steps.set(s.id, 'R1', StepStatus.done);
+      await steps.setWaived(s.id, ['R1'], report: '{"ok":false}');
+      expect((await steps.byStep(s.id, 'R1'))!.waived, '{"ok":false}');
+      await steps.ackWaived(s.id, 'R1');
+      expect((await steps.byStep(s.id, 'R1'))!.waivedAck, isTrue);
+      await steps.reset(s.id, ['R1']);
+      final reset = (await steps.byStep(s.id, 'R1'))!;
+      expect((reset.waived, reset.waivedAck), (null, false));
+    });
+
     test('step runs are read by period, oldest first', () async {
       final s = await spec();
       final repo = StepRunsRepo(db);

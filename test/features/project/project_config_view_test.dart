@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/agent_trailer.dart';
 import 'package:promptorium/data/providers.dart';
+import 'package:promptorium/features/board/gate_policy.dart';
 import 'package:promptorium/features/critique/critique_usage.dart';
 import 'package:promptorium/features/issues/issue_availability.dart';
 import 'package:promptorium/features/project/project_config.dart';
@@ -112,7 +113,8 @@ void main() {
     int count = 0,
   }) async {
     await insertWorkspace(tester);
-    await tester.binding.setSurfaceSize(const Size(1000, 1100));
+    // Tall: the policy section (SPEC-119) pushed the groups below down.
+    await tester.binding.setSurfaceSize(const Size(1000, 2600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final container = ProviderContainer(
       overrides: [
@@ -568,5 +570,46 @@ void main() {
       agentMarkStatus(saved: false, edited: false, gitOk: true).text,
       'Desligado',
     );
+  });
+
+  testWidgets('SPEC-119 R14: o preset Autônomo grava quando-falhar no '
+      'config.yml; tentativas não é mais um campo', (tester) async {
+    File('${tmp.path}/${ProjectConfig.filePath}')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(
+        'specs: docs/specs\ntestes: flutter test\nlint: flutter analyze\n',
+      );
+    await pumpView(tester);
+    expect(find.byKey(const ValueKey('config-attempts')), findsNothing);
+    expect(find.byKey(const ValueKey('gate-policy-section')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('gate-policy-row-testes')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('gate-policy-row-lint')), findsOneWidget);
+    // Sem build: no comando, sem linha.
+    expect(find.byKey(const ValueKey('gate-policy-row-build')), findsNothing);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('gate-preset-autonomous')),
+    );
+    await tester.tap(find.byKey(const ValueKey('gate-preset-autonomous')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('config-save')));
+    await tester.tap(find.byKey(const ValueKey('config-save')));
+    await pumpUntil(
+      tester,
+      () =>
+          ProjectConfig.loadSync(tmp.path).gate.preset == GatePreset.autonomous,
+    );
+    final text = File('${tmp.path}/${ProjectConfig.filePath}')
+        .readAsStringSync();
+    expect(
+      text,
+      contains(
+        '    testes: [rerodar 1, corrigir 2, refazer 1, escalar, parar]',
+      ),
+    );
+    expect(text, contains('    lint: [corrigir 1, seguir]'));
   });
 }

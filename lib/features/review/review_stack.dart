@@ -135,6 +135,10 @@ enum MergeState {
   rebaseManual('Rebase em andamento'),
   pendencias('Pendências'),
 
+  /// A step went on with a failure and waits for the person (SPEC-119 R9):
+  /// a warning, the merge stays the primary action.
+  comAvisos('Com avisos'),
+
   /// The PR's CI failed (SPEC-073): never "Pronto para merge".
   ciFalhou('CI falhou'),
 
@@ -199,6 +203,7 @@ MergeStatus mergeStatusOf({
   bool staleBase = false,
   List<String>? conflictFiles,
   bool pending = false,
+  bool waived = false,
   int ciFailed = 0,
 }) {
   switch (resolution) {
@@ -242,6 +247,7 @@ MergeStatus mergeStatusOf({
     return const MergeStatus(MergeState.resolvida);
   }
   if (conflictFiles == null) return const MergeStatus(MergeState.verificando);
+  if (waived) return const MergeStatus(MergeState.comAvisos);
   return const MergeStatus(MergeState.pronto);
 }
 
@@ -268,6 +274,7 @@ enum PrimaryAction {
 PrimaryAction primaryActionOf(MergeStatus status, {required bool hasPr}) =>
     switch (status.state) {
       MergeState.pronto ||
+      MergeState.comAvisos ||
       MergeState.verificando ||
       MergeState.resolvendo ||
       MergeState.conferindo ||

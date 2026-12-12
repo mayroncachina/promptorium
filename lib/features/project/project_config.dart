@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yaml/yaml.dart';
 
+import '../../core/permissions/permission_level.dart';
+import '../board/gate_policy.dart';
 import '../bugs/bug_contract.dart'
     show BugFocus, BugSchedule, defaultBugTokenCap;
 import '../specs/spec_file.dart';
@@ -29,8 +31,16 @@ import '../specs/spec_file.dart';
 ///   exigir-commit: true
 ///   exigir-arvore-limpa: true
 ///   contar-testes: sim       # fewer / more skipped tests fail the gate
+///   quando-falhar:           # reaction ladder per check (SPEC-119)
+///     testes: [rerodar 1, corrigir 2, refazer 1, escalar, parar]
+///     lint: [corrigir 1, seguir]
+///   teto-tokens-etapa: 400000  # automatic attempts of one step
+///   cota-maxima: 90          # % of the 5 h window; 0 = ignore
 /// bloquear-comandos:         # Bash commands refused by the managed hook
 ///   - "git push --force*"
+/// permissoes:                # SPEC-118 R5: padrão → nível (só endurece)
+///   "supabase db push*": HUMAN ONLY
+///   "terraform apply*": HUMAN ONLY
 /// worktree:
 ///   copiar: [.env]           # copied from the root into new worktrees
 ///   preparar: npm ci         # run once in a new worktree
@@ -75,7 +85,13 @@ class VerificationConfig {
     this.requireCommit = true,
     this.requireCleanTree = true,
     this.countTests = true,
+    this.onFailure = const GatePolicy(),
+    this.stepTokenCap = defaultStepTokenCap,
+    this.quotaMax = defaultQuotaMax,
   });
+
+  static const defaultStepTokenCap = 400000;
+  static const defaultQuotaMax = 90;
 
   /// Automatic resends to the agent before asking the user.
   final int attempts;
@@ -89,6 +105,40 @@ class VerificationConfig {
   /// spec's last approved gate (SPEC-023 R2, R5).
   final bool countTests;
 
+  /// `quando-falhar:`: the reaction ladders (SPEC-119). Empty = today's
+  /// `[corrigir <tentativas>, escalar, parar]` for every check (R4).
+  final GatePolicy onFailure;
+
+  /// `teto-tokens-etapa`: tokens the automatic attempts of one step may
+  /// spend before it stops (R7). 0 = no cap.
+  final int stepTokenCap;
+
+  /// `cota-maxima`: % of the 5 h window above which no attempt calls the
+  /// agent (R8). 0 = do not look.
+  final int quotaMax;
+
+  /// The ladder in force for a check key (see [GateKeys]).
+  List<GateRung> ladderFor(String key) =>
+      onFailure.ladderFor(key, attempts: attempts);
+
+  GatePreset get preset => onFailure.presetOf(attempts: attempts);
+
+  VerificationConfig copyWith({
+    int? attempts,
+    GatePolicy? onFailure,
+    int? stepTokenCap,
+    int? quotaMax,
+  }) => VerificationConfig(
+    attempts: attempts ?? this.attempts,
+    timeoutSeconds: timeoutSeconds,
+    requireCommit: requireCommit,
+    requireCleanTree: requireCleanTree,
+    countTests: countTests,
+    onFailure: onFailure ?? this.onFailure,
+    stepTokenCap: stepTokenCap ?? this.stepTokenCap,
+    quotaMax: quotaMax ?? this.quotaMax,
+  );
+
   bool get isDefault => this == const VerificationConfig();
 
   Duration get timeout => Duration(seconds: timeoutSeconds);
@@ -100,7 +150,10 @@ class VerificationConfig {
       other.timeoutSeconds == timeoutSeconds &&
       other.requireCommit == requireCommit &&
       other.requireCleanTree == requireCleanTree &&
-      other.countTests == countTests;
+      other.countTests == countTests &&
+      other.onFailure == onFailure &&
+      other.stepTokenCap == stepTokenCap &&
+      other.quotaMax == quotaMax;
 
   @override
   int get hashCode => Object.hash(
@@ -109,6 +162,9 @@ class VerificationConfig {
     requireCommit,
     requireCleanTree,
     countTests,
+    onFailure,
+    stepTokenCap,
+    quotaMax,
   );
 }
 
@@ -668,6 +724,66 @@ class BugsConfig {
   );
 }
 
+/// A rule of `permissoes:` (SPEC-118 R5): a glob (`*` = anything) matched
+/// from the start of the command, and the level as written. It only
+/// hardens: the classifier ignores one that would loosen (D4).
+@immutable
+class ProjectPermissionRule {
+  const ProjectPermissionRule(this.pattern, this.levelText);
+
+  final String pattern;
+
+  /// The level as written (`HUMAN ONLY`); kept to write the file back.
+  final String levelText;
+
+  /// Null when the text is not a level.
+  PermissionLevel? get level => PermissionLevel.parse(levelText);
+
+  /// The entries of `permissoes:`: a map `padrão: nível`, or a list of
+  /// such maps, of `{padrao: …, nivel: …}` or of `"padrão → nível"`.
+  static List<ProjectPermissionRule> parseYaml(Object? v) {
+    String text(Object? o) => o == null || o is Map || o is List
+        ? ''
+        : '$o'.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final out = <ProjectPermissionRule>[];
+    void add(Object? pattern, Object? level) {
+      final p = text(pattern);
+      if (p.isNotEmpty) out.add(ProjectPermissionRule(p, text(level)));
+    }
+
+    void entry(Object? e) {
+      if (e is Map) {
+        if (e.containsKey('padrao') || e.containsKey('padrão')) {
+          add(e['padrao'] ?? e['padrão'], e['nivel'] ?? e['nível']);
+        } else {
+          for (final kv in e.entries) {
+            add(kv.key, kv.value);
+          }
+        }
+      } else if (e != null) {
+        final m = RegExp(r'^(.+?)\s*(?:→|->|=>)\s*(.+)$').firstMatch(text(e));
+        if (m != null) add(m.group(1), m.group(2));
+      }
+    }
+
+    if (v is List) {
+      v.forEach(entry);
+    } else {
+      entry(v);
+    }
+    return out;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProjectPermissionRule &&
+      other.pattern == pattern &&
+      other.levelText == levelText;
+
+  @override
+  int get hashCode => Object.hash(pattern, levelText);
+}
+
 @immutable
 class ProjectConfig {
   const ProjectConfig({
@@ -683,6 +799,7 @@ class ProjectConfig {
     this.subagents = const [],
     this.verification,
     this.blockedCommands = const [],
+    this.permissionRules = const [],
     this.worktree = const WorktreeConfig(),
     this.dev,
     this.reviewer = const ReviewerConfig(),
@@ -732,6 +849,9 @@ class ProjectConfig {
 
   /// `bloquear-comandos:` (glob, `*` = anything), added to the built-in list.
   final List<String> blockedCommands;
+
+  /// `permissoes:` (SPEC-118 R5), in the file's order.
+  final List<ProjectPermissionRule> permissionRules;
   final WorktreeConfig worktree;
 
   /// `dev:` (SPEC-051); null = no development server (the old "Abrir
@@ -800,6 +920,7 @@ class ProjectConfig {
     List<SpecSubagent>? subagents,
     VerificationConfig? Function()? verification,
     List<String>? blockedCommands,
+    List<ProjectPermissionRule>? permissionRules,
     WorktreeConfig? worktree,
     DevServerConfig? Function()? dev,
     ReviewerConfig? reviewer,
@@ -829,6 +950,7 @@ class ProjectConfig {
     subagents: subagents ?? this.subagents,
     verification: verification == null ? this.verification : verification(),
     blockedCommands: blockedCommands ?? this.blockedCommands,
+    permissionRules: permissionRules ?? this.permissionRules,
     worktree: worktree ?? this.worktree,
     dev: dev == null ? this.dev : dev(),
     reviewer: reviewer ?? this.reviewer,
@@ -1036,9 +1158,16 @@ class ProjectConfig {
               requireCleanTree:
                   boolean(v['exigir-arvore-limpa']) ?? dv.requireCleanTree,
               countTests: boolean(v['contar-testes']) ?? dv.countTests,
+              onFailure: GatePolicy.parse(v['quando-falhar']),
+              stepTokenCap: integer(v['teto-tokens-etapa']) ?? dv.stepTokenCap,
+              quotaMax: switch (integer(v['cota-maxima'])) {
+                final n? when n <= 100 => n,
+                _ => dv.quotaMax,
+              },
             )
           : null,
       blockedCommands: strings(root['bloquear-comandos']),
+      permissionRules: ProjectPermissionRule.parseYaml(root['permissoes']),
       worktree: WorktreeConfig(
         copy: [
           for (final f in strings(w['copiar']))
@@ -1115,11 +1244,26 @@ class ProjectConfig {
         ..writeln('  exigir-commit: ${v.requireCommit}')
         ..writeln('  exigir-arvore-limpa: ${v.requireCleanTree}');
       if (!v.countTests) b.writeln('  contar-testes: nao');
+      for (final line in v.onFailure.toYamlLines()) {
+        b.writeln(line);
+      }
+      if (v.stepTokenCap != VerificationConfig.defaultStepTokenCap) {
+        b.writeln('  teto-tokens-etapa: ${v.stepTokenCap}');
+      }
+      if (v.quotaMax != VerificationConfig.defaultQuotaMax) {
+        b.writeln('  cota-maxima: ${v.quotaMax}');
+      }
     }
     if (blockedCommands.isNotEmpty) {
       b.writeln('bloquear-comandos:');
       for (final c in blockedCommands) {
         b.writeln('  - ${jsonEncode(c)}');
+      }
+    }
+    if (permissionRules.isNotEmpty) {
+      b.writeln('permissoes:');
+      for (final r in permissionRules) {
+        b.writeln('  - ${jsonEncode(r.pattern)}: ${jsonEncode(r.levelText)}');
       }
     }
     if (!worktree.isDefault) {

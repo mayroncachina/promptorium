@@ -24,6 +24,7 @@ abstract final class ContextEventTypes {
     String? provider,
     Map<String, dynamic>? agent,
     List<String>? instructionSources,
+    int? contextId,
     DateTime? at,
   }) => {
     'type': run,
@@ -33,6 +34,8 @@ abstract final class ContextEventTypes {
     'provider': ?provider,
     'agent': ?agent,
     'instructionSources': ?instructionSources,
+    // SPEC-121: the context record of this run (`run_contexts.id`).
+    'contextId': ?contextId,
     'at': (at ?? DateTime.now()).toIso8601String(),
   };
 }

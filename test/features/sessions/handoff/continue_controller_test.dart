@@ -136,6 +136,16 @@ void main() {
         ),
         ClaudePermissionMode.skipPermissions,
       );
+      // SPEC-118 E2E: "Por níveis" runs without the sandbox too.
+      expect(
+        convertAccess(
+          'niveis',
+          target: 'codex',
+          worktree: true,
+          noSandbox: true,
+        ),
+        ClaudePermissionMode.levels,
+      );
       expect(
         convertAccess(
           'acceptEdits',
@@ -333,29 +343,32 @@ void main() {
       );
     });
 
-    test('R9: deleting one session keeps the other; the link goes away', () async {
-      final o = await claudeSession();
-      final id = await c
-          .read(continueControllerProvider)
-          .start(
-            ContinueRequest(
-              origin: o,
-              target: 'codex',
-              title: 'X (Codex)',
-              model: 'inherit',
-              effort: null,
-              mode: ClaudePermissionMode.acceptEdits,
-              path: ContinuePath.summary,
-              message: 'm',
-            ),
-          );
-      await settle();
-      await c.read(sessionManagerProvider.notifier).shutdown();
-      await c.read(sessionsRepoProvider).delete(o.id);
-      final n = await c.read(sessionsRepoProvider).getById(id);
-      expect(n, isNotNull);
-      expect(n!.parentSessionId, isNull);
-    });
+    test(
+      'R9: deleting one session keeps the other; the link goes away',
+      () async {
+        final o = await claudeSession();
+        final id = await c
+            .read(continueControllerProvider)
+            .start(
+              ContinueRequest(
+                origin: o,
+                target: 'codex',
+                title: 'X (Codex)',
+                model: 'inherit',
+                effort: null,
+                mode: ClaudePermissionMode.acceptEdits,
+                path: ContinuePath.summary,
+                message: 'm',
+              ),
+            );
+        await settle();
+        await c.read(sessionManagerProvider.notifier).shutdown();
+        await c.read(sessionsRepoProvider).delete(o.id);
+        final n = await c.read(sessionsRepoProvider).getById(id);
+        expect(n, isNotNull);
+        expect(n!.parentSessionId, isNull);
+      },
+    );
 
     test('P1: a continued Claude session whose message was never sent starts '
         'again as new (no --resume of a session the CLI never saw)', () async {

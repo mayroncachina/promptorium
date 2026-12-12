@@ -109,6 +109,23 @@ enum StepRunResult {
   /// The step left this provider for the other one because of the quota
   /// (SPEC-109 R5, R6): neither a failure nor an escalation.
   diverted,
+
+  // --- SPEC-119 (schema v42): automatic attempts of the gate policy. ---
+
+  /// `rerodar`: the failed command ran again, without the agent.
+  rerun,
+
+  /// `corrigir`: the failure went back to the same session.
+  retried,
+
+  /// `refazer`: the step went back to its start, in a new session.
+  redone,
+
+  /// `seguir`: the step is done with the failed report (R9).
+  waived;
+
+  /// An attempt in the middle of a step (the step goes on after it).
+  bool get midway => this == rerun || this == retried;
 }
 
 /// What spent a turn (`usage_entries.source`, schema v30; SPEC-081 R2).
