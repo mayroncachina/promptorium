@@ -179,6 +179,85 @@ final bugScheduleGitProvider = Provider<BugScheduleGit>(
   (ref) => GitBugScheduleGit(ref.watch(gitServiceFactoryProvider)),
 );
 
+/// Where the default branch went since the head last seen.
+enum DefaultBranchMoveKind {
+  /// No default branch (no commits, no remote's ref).
+  absent,
+
+  /// Nothing seen yet, or the history was rewritten (reset, force push):
+  /// remember [DefaultBranchMove.head] and start again from there.
+  seed,
+
+  /// Still at (or behind) the head seen.
+  same,
+
+  /// Moved forward to [DefaultBranchMove.head].
+  ahead,
+}
+
+@immutable
+class DefaultBranchMove {
+  const DefaultBranchMove(this.kind, [this.head]);
+
+  final DefaultBranchMoveKind kind;
+
+  /// [DefaultBranchMoveKind.seed]: the head to remember;
+  /// [DefaultBranchMoveKind.ahead]: the furthest head ahead of the one seen.
+  final String? head;
+}
+
+/// The move of the default branch (local or the remote's tracking ref) of
+/// [path] since [seen]. Shared by the after-merge schedule and the merge
+/// source of the automations (SPEC-120 D7).
+Future<DefaultBranchMove> defaultBranchMove(
+  BugScheduleGit git,
+  String path,
+  String? seen,
+) async {
+  final heads = await git.defaultBranchHeads(path);
+  final candidates = {?heads.local, ?heads.remote}.toList();
+  if (candidates.isEmpty) {
+    return const DefaultBranchMove(DefaultBranchMoveKind.absent);
+  }
+
+  // The furthest of the candidates (the local one when they diverge).
+  Future<String> furthest(List<String> list) async {
+    var best = list.first;
+    for (final c in list.skip(1)) {
+      if (c != best && await git.isAncestor(path, best, c)) best = c;
+    }
+    return best;
+  }
+
+  if (seen == null) {
+    return DefaultBranchMove(
+      DefaultBranchMoveKind.seed,
+      await furthest(candidates),
+    );
+  }
+  final ahead = <String>[
+    for (final c in candidates)
+      if (c != seen && await git.isAncestor(path, seen, c)) c,
+  ];
+  if (ahead.isNotEmpty) {
+    return DefaultBranchMove(
+      DefaultBranchMoveKind.ahead,
+      await furthest(ahead),
+    );
+  }
+  final behindOrSame = <bool>[
+    for (final c in candidates)
+      c == seen || await git.isAncestor(path, c, seen),
+  ];
+  if (behindOrSame.every((b) => b)) {
+    return const DefaultBranchMove(DefaultBranchMoveKind.same);
+  }
+  return DefaultBranchMove(
+    DefaultBranchMoveKind.seed,
+    await furthest(candidates),
+  );
+}
+
 // --- clock, period, keys ----------------------------------------------------------
 
 final bugScheduleClockProvider = Provider<DateTime Function()>(
@@ -373,47 +452,23 @@ class BugScheduler {
   ) async {
     final settings = _ref.read(appSettingsRepoProvider);
     final git = _ref.read(bugScheduleGitProvider);
-    final heads = await git.defaultBranchHeads(ws.path);
-    final candidates = {?heads.local, ?heads.remote}.toList();
-    if (candidates.isEmpty) {
-      return const BugScheduleOutcome(BugScheduleAction.none);
-    }
     final key = bugScheduleMergeKey(ws.id);
     final seen = await settings.get(key);
-
-    // The furthest of the candidates (the local one when they diverge).
-    Future<String> furthest(List<String> list) async {
-      var best = list.first;
-      for (final c in list.skip(1)) {
-        if (c != best && await git.isAncestor(ws.path, best, c)) best = c;
-      }
-      return best;
-    }
-
-    if (seen == null) {
-      await settings.set(key, await furthest(candidates));
-      return const BugScheduleOutcome(BugScheduleAction.seeded);
-    }
-    final ahead = <String>[
-      for (final c in candidates)
-        if (c != seen && await git.isAncestor(ws.path, seen, c)) c,
-    ];
-    if (ahead.isEmpty) {
-      final behindOrSame = <bool>[
-        for (final c in candidates)
-          c == seen || await git.isAncestor(ws.path, c, seen),
-      ];
-      if (behindOrSame.every((b) => b)) {
+    final move = await defaultBranchMove(git, ws.path, seen);
+    switch (move.kind) {
+      case DefaultBranchMoveKind.absent:
+      case DefaultBranchMoveKind.same:
         return const BugScheduleOutcome(BugScheduleAction.none);
-      }
-      // History rewritten (reset, force push): start again from here.
-      await settings.set(key, await furthest(candidates));
-      return const BugScheduleOutcome(BugScheduleAction.seeded);
+      case DefaultBranchMoveKind.seed:
+        await settings.set(key, move.head!);
+        return const BugScheduleOutcome(BugScheduleAction.seeded);
+      case DefaultBranchMoveKind.ahead:
+        break;
     }
     if (_scanRunning(ws)) {
       return const BugScheduleOutcome(BugScheduleAction.busy);
     }
-    final next = await furthest(ahead);
+    final next = move.head!;
     final request = _request(BugScope.since('$seen..$next'), config);
     final id = await _ref.read(bugScanApiProvider).start(ws, request);
     await settings.set(key, next);
