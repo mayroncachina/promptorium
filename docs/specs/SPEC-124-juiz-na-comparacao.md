@@ -38,7 +38,7 @@ O que o app consegue medir sozinho, ele mede: gate, tamanho do diff, segredos, t
 
 - R1 · **Pedir parecer.** Quando os dois lados terminam, um botão "Pedir parecer" aparece na barra de escolha do Comparar do Prompt e no diálogo do Comparar A/B do Quadro. Lados com erro ou interrompidos não entram. Se só um lado terminou, o botão fica desabilitado com o motivo.
 - R2 · **Sugestão, não insistência.** O app sugere o juiz quando a escolha não é óbvia. No Quadro, isso vale quando os dois gates estão verdes e o diff de um lado não passa do dobro do outro. No Prompt, vale quando as duas respostas estão prontas e cada uma passa de 400 palavras. Quando um gate está vermelho e o outro verde, a faixa diz "Uma tentativa não passou no gate: o parecer provavelmente não muda a escolha", e o botão continua disponível.
-- R3 · **Automático, opcional.** Em Configurações › Comparar, a opção "Pedir parecer sozinho" tem três valores: desligado (padrão), "só no Comparar A/B do Quadro" e "sempre que sugerido". A opção fica salva por workspace. O parecer automático respeita o teto (R12) e nunca escolhe um lado.
+- R3 · **Automático, opcional.** Em Configurações › Provedores, junto da linha "Juiz da comparação" (R13, D10), a opção "Pedir parecer sozinho" tem três valores: desligado (padrão), "só no Comparar A/B do Quadro" e "sempre que sugerido". A opção fica salva por workspace. O parecer automático respeita o teto (R12) e nunca escolhe um lado.
 
 ### O que o juiz recebe
 
@@ -61,7 +61,7 @@ O que o app consegue medir sozinho, ele mede: gate, tamanho do diff, segredos, t
 
   Gate, tamanho do diff e custo saem das medidas do app (R6) e o juiz só comenta. Se o juiz contradisser uma medida, a linha mostra a medida e o aviso "o juiz divergiu da medida".
 - R9 · **Recomendação e confiança.** O parecer termina com "recomenda A", "recomenda B" ou "empate", a confiança (baixa, média ou alta) e um motivo de até três frases. Confiança alta exige pelo menos um critério em que só um lado atende. Sem isso, o app rebaixa a confiança para média.
-- R10 · **Na tela.** O selo "Juiz recomenda A · média" aparece sobre a coluna ou tentativa recomendada, com texto e ícone, sem depender só da cor. "Ver parecer" abre o painel com a tabela por critério, o motivo, a ordem sorteada, o provedor e o modelo do juiz, os tokens gastos e, quando houver, a marca de parcial. Os botões de escolha não mudam de lugar nem de destaque.
+- R10 · **Na tela.** O selo "Juiz recomenda A · média" aparece sobre a coluna ou tentativa recomendada, com texto e ícone, sem depender só da cor. "Ver parecer" abre o painel com a tabela por critério, o motivo, a ordem sorteada, o provedor e o modelo do juiz, os tokens gastos e, quando houver, a marca de parcial. Os botões de escolha não mudam de lugar nem de destaque. No empate, não há selo nas colunas, só a faixa do juiz (D9).
 - R11 · **Guardar.** O parecer fica salvo com a comparação. No Prompt, ele entra no JSON do evento `compare` (campo `verdict`). No Quadro, entra na coluna nova `spec_duels.verdict`. Ao escolher um lado, o app grava se a escolha seguiu o parecer (`followed`). Ao reabrir, o parecer volta igual. "Pedir de novo" troca o parecer guardado e sorteia a ordem outra vez.
 
 ### Custo e provedor
@@ -71,7 +71,7 @@ O que o app consegue medir sozinho, ele mede: gate, tamanho do diff, segredos, t
   - nos dois lados com o mesmo provedor, o juiz usa o outro provedor, se ele estiver disponível;
   - em Claude × Codex, não existe provedor neutro, e o juiz usa o provedor da linha (padrão: Claude Code com Sonnet e esforço médio).
 
-  Quando o juiz é do mesmo provedor de um dos lados, o painel avisa: "O juiz é do mesmo provedor do lado A. Ele não sabe qual é qual, mas pode preferir o estilo da própria família."
+  A linha também guarda as opções do juiz: "Pedir parecer sozinho" (R3), o teto (R12) e a "Leitura dupla" (D5). Quando o juiz é do mesmo provedor de um dos lados, o painel avisa: "O juiz é do mesmo provedor do lado A. Ele não sabe qual é qual, mas pode preferir o estilo da própria família."
 - R14 · **Execução.** O juiz é uma execução estruturada somente leitura (`runStructured`, SPEC-100) com schema próprio e sem escrita nem shell que altere arquivos. Cancelar é possível a qualquer momento e não deixa parecer pela metade.
 
 ### Acessibilidade
@@ -88,6 +88,9 @@ O que o app consegue medir sozinho, ele mede: gate, tamanho do diff, segredos, t
 - D6 · **Claude × Codex usa a linha "Juiz"** (P2a), cego, com o aviso do R13.
 - D7 · **Juiz padrão no Claude: Sonnet, esforço médio** (P3a); a pessoa troca na linha.
 - D8 · **Autopilot chama o juiz e continua parado** (P4b), só com "Pedir parecer sozinho" ligado; a escolha continua sendo da pessoa (D1).
+- D9 · **Empate só na faixa.** Empate aparece só na faixa do juiz ("Juiz: empate · baixa"), sem selo nas colunas.
+- D10 · **Sem seção "Comparar".** Não há seção "Configurações › Comparar": "Pedir parecer sozinho", o teto e a Leitura dupla ficam junto da linha "Juiz da comparação" em Configurações › Provedores.
+- D11 · **Autopilot do canvas é ilustrativo.** A tela do Autopilot do canvas é ilustrativa; a implementação encaixa o comportamento (parado com o parecer pronto e a notificação) na tela real.
 
 ## Perguntas em aberto
 
@@ -126,7 +129,7 @@ Nenhuma. Respondidas no grill de 12/12/2026 (veja as Decisões).
 - **Prompt:** `CompareRun` ganha `verdict` (JSON opcional; eventos antigos abrem sem parecer). `CompareController` ganha `requestVerdict(id)` e grava `followed` em `choose`. Os widgets novos são `widgets/judge_badge.dart` e `widgets/judge_panel.dart`, ligados ao `_ChooseBar` e ao `_Header`.
 - **Quadro:** `spec_runner.dart` monta o material a partir de `baseSha`, dos diffs e dos `GateReport`. `duel_dialog.dart` mostra a sugestão, o botão, o selo e o painel, reaproveitando `judge_panel.dart`.
 - **Provedor:** `AppFlow.judge('Juiz da comparação')`, `ProviderKind.judge`, liberado para o Claude e o Codex em `ProviderFlows.defaults`. A regra "o provedor que não está nos lados" fica em `judge_service.dart` e usa `providerForKind` como reserva.
-- **Config:** `comparar.juiz.teto-tokens`, `comparar.juiz.automatico` e `comparar.juiz.leitura-dupla` (se P1 = c) em `app_settings`, por workspace.
+- **Config:** `comparar.juiz.teto-tokens`, `comparar.juiz.automatico` e `comparar.juiz.leitura-dupla` em `app_settings`, por workspace, editadas na linha "Juiz da comparação" de Provedores (D10).
 
 ### Migração
 
@@ -142,14 +145,18 @@ A próxima versão livre de migração: coluna `verdict` (texto, JSON, nula) em 
 
 ## Telas
 
-A desenhar no canvas, 1366×768, antes de implementar:
+Canvas validado pelo usuário em 12/12/2026: <https://claude.ai/artifact/5x5tSJ7AskoZVV8cetAHTd> (cópia e PNGs em `docs/mockups/spec-124/`).
 
-1. Comparar do Prompt, dois lados prontos, com "Pedir parecer", a estimativa e a linha de peso do juiz (R1, R12).
-2. Parecer chegando: o selo "Juiz recomenda B · alta" sobre a coluna, com os botões de escolha sem mudança (R9, R10).
+1. Prompt › Comparar: dois lados prontos, "Pedir parecer" com a estimativa e a linha de peso do juiz (R1, R2, R12).
+2. Parecer chegou: o selo "Juiz recomenda B · alta" sobre a coluna, com os botões de escolha sem mudança (R9, R10).
 3. Painel "Ver parecer" do Prompt: tabela por critério, motivo, ordem sorteada, provedor do juiz e aviso de mesmo provedor (R8, R10, R13).
-4. Comparar A/B do Quadro com a sugestão "Tentativas parecidas" e o parecer por critério de aceite, gate, diff, segurança e custo (R2, R6, R8).
-5. Parecer parcial com a lista do que ficou de fora, e uma linha com "o juiz divergiu da medida" (R7, R8).
-6. Configurações: a linha "Juiz da comparação" em Provedores e as opções em Comparar (automático, teto, leitura dupla) (R3, R12, R13).
+4. Comparar A/B do Quadro com a sugestão "Tentativas parecidas" (R2, R12).
+5. Parecer do duelo por critério de aceite, gate, diff, segurança e custo (R6, R8, R10).
+6. Parecer parcial com a lista do que ficou de fora e uma linha com "o juiz divergiu da medida" (R7, R8).
+7. Leitura dupla discordante: empate com confiança baixa, só na faixa (D5, D9).
+8. Configurações › Provedores: a linha "Juiz da comparação" com "Pedir parecer sozinho", teto e Leitura dupla (R3, R12, R13, D10).
+9. Autopilot parado com o parecer pronto (D8; ilustrativo, D11).
+10. Estados: lado interrompido, juiz lendo, gate vermelho × verde, respostas curtas, reaberto e leitor de tela (R1, R2, R11, R14, R15).
 
 ## Tarefas
 

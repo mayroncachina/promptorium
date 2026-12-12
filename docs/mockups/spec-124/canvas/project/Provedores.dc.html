@@ -22,37 +22,45 @@
 <b style="font-size:15px;padding:0 10px 6px">Configurações</b>
 <span class="g">App</span>
 <button>Modelo e consumo</button><button>Orquestrador</button><button>Execução de specs</button><button>Sessões</button><button>Permissões</button>
-<button>Comparar <span class="chip lilac" style="margin-left:4px">novo</span></button>
 <button>Notificações</button><button>Vigia de segredos</button><button>Aparência</button><button>Automações (hooks)</button>
 <button class="on">Provedores</button><button>Banco e backups</button><button>Atualizações</button>
 <span class="g">Workspace <span class="amber" style="text-transform:none;letter-spacing:0">loja-api</span></span>
 <button>Configuração do projeto</button>
 </nav>
-<section class="col" style="padding:14px 20px;gap:10px">
+<section class="col" style="padding:12px 20px;gap:8px">
 <div class="row"><h1 class="h" style="margin:0;font-size:17px">Provedores</h1><span class="muted sm" style="margin-left:6px">quem roda cada tipo de execução</span></div>
-<div class="card" style="gap:0;padding:4px 16px">
-<div class="row" style="padding:9px 0;border-bottom:1px solid #252B35"><span class="sect">Provedor por tipo</span><span class="hint end">o rodapé vale para o que não tiver escolha aqui</span></div>
-<div class="row" style="padding:8px 0;border-bottom:1px solid #1E232C"><span style="width:300px"><b>Planner e assistentes</b><br><span class="hint">Projeto, Nova spec, Dividir, Perguntas…</span></span><span class="seg" role="group" aria-label="Provedor"><button class="on">Seguir o rodapé</button><button>Claude Code</button><button>Codex</button></span><span class="mono sm muted end">Claude Code · inherit · medium</span></div>
-<div class="row" style="padding:8px 0;border-bottom:1px solid #1E232C"><span style="width:300px"><b>Sessões e Prompt</b><br><span class="hint">Nova sessão, conversas, VIBE</span></span><span class="sm muted">segue o rodapé:</span><span class="chip claude">Claude</span></div>
-<div class="row" style="padding:8px 0;border-bottom:1px solid #1E232C"><span style="width:300px"><b>Executar spec</b><br><span class="hint">Etapas, gate, Autopilot</span></span><span class="seg" role="group" aria-label="Provedor"><button>Seguir o rodapé</button><button class="on">Claude Code</button><button>Codex</button></span><span class="mono sm muted end">Claude Code · opus · alto</span></div>
-<div class="row" style="padding:8px 0;border-bottom:1px solid #1E232C"><span style="width:300px"><b>Crítica de abordagem</b> · <b>Bug finder</b><br><span class="hint">Selos dos gates · Projeto › Bugs</span></span><span class="seg" role="group" aria-label="Provedor"><button class="on">Seguir o rodapé</button><button>Claude Code</button><button>Codex</button></span><span class="mono sm muted end">Claude Code · sonnet · médio</span></div>
-<div class="row" style="padding:10px 12px;margin:6px -12px 8px;border:1px solid #4a3a5c;border-radius:10px;background:#17131f;align-items:flex-start;gap:14px">
-<span style="width:288px"><b>Juiz da comparação</b> <span class="chip lilac" style="margin-left:4px">novo</span><br><span class="hint">Pedir parecer no Comparar do Prompt e no Comparar A/B do Quadro. Somente leitura.</span></span>
-<span style="display:flex;flex-direction:column;gap:8px;flex:1">
-<span class="row" style="gap:10px"><span class="seg" role="group" aria-label="Provedor do juiz"><button>Seguir o rodapé</button><button class="on">Claude Code</button><button>Codex</button></span>
-<label class="sm muted" for="jm">Modelo</label><input id="jm" class="field mono" value="sonnet" style="width:100px;padding:5px 9px">
-<label class="sm muted" for="je">Esforço</label><input id="je" class="field" value="médio" style="width:80px;padding:5px 9px"></span>
+<div class="card" style="gap:0;padding:2px 16px 10px">
+<div class="row" style="padding:8px 0;border-bottom:1px solid #252B35"><span class="sect">Provedor por tipo</span><span class="hint end">o rodapé vale para o que não tiver escolha aqui</span></div>
+<div class="row" style="padding:6px 0;border-bottom:1px solid #1E232C"><span style="width:300px"><b>Planner e assistentes</b><br><span class="hint">Projeto, Nova spec, Dividir, Perguntas…</span></span><span class="seg" role="group" aria-label="Provedor"><button class="on">Seguir o rodapé</button><button>Claude Code</button><button>Codex</button></span><span class="mono sm muted end">Claude Code · inherit · medium</span></div>
+<div class="row" style="padding:6px 0;border-bottom:1px solid #1E232C"><span style="width:300px"><b>Sessões e Prompt</b><br><span class="hint">Nova sessão, conversas, VIBE</span></span><span class="sm muted">segue o rodapé:</span><span class="chip claude">Claude</span></div>
+<div class="row" style="padding:6px 0;border-bottom:1px solid #1E232C"><span style="width:300px"><b>Executar spec</b><br><span class="hint">Etapas, gate, Autopilot</span></span><span class="seg" role="group" aria-label="Provedor"><button>Seguir o rodapé</button><button class="on">Claude Code</button><button>Codex</button></span><span class="mono sm muted end">Claude Code · opus · alto</span></div>
+<div class="row" style="padding:6px 0"><span style="width:300px"><b>Crítica de abordagem</b> · <b>Bug finder</b><br><span class="hint">Selos dos gates · Projeto › Bugs</span></span><span class="seg" role="group" aria-label="Provedor"><button class="on">Seguir o rodapé</button><button>Claude Code</button><button>Codex</button></span><span class="mono sm muted end">Claude Code · sonnet · médio</span></div>
+<div style="padding:10px 12px;margin:2px -12px 0;border:1px solid #4a3a5c;border-radius:10px;background:#17131f;display:flex;flex-direction:column;gap:8px">
+<div class="row"><b>Juiz da comparação</b><span class="chip lilac">novo</span><span class="hint">Pedir parecer no Comparar do Prompt e no Comparar A/B do Quadro. Somente leitura.</span><button class="btn s end">Restaurar padrão</button></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px">
+<div style="display:flex;flex-direction:column;gap:7px">
+<span class="sect">Quem julga</span>
+<span class="row" style="gap:8px"><span class="seg" role="group" aria-label="Provedor do juiz"><button>Seguir o rodapé</button><button class="on">Claude Code</button><button>Codex</button></span>
+<label class="sm muted" for="jm">Modelo</label><input id="jm" class="field mono" value="sonnet" style="width:84px;padding:5px 8px">
+<label class="sm muted" for="je">Esforço</label><input id="je" class="field" value="médio" style="width:68px;padding:5px 8px"></span>
 <span class="tbl" style="display:block">
-<span class="jt head" style="grid-template-columns:150px minmax(0,1fr)"><span>Lados</span><span>Quem julga</span></span>
-<span class="jt" style="grid-template-columns:150px minmax(0,1fr)"><b>Claude × Claude</b><span>o Codex, se estiver disponível; senão, esta linha</span></span>
-<span class="jt" style="grid-template-columns:150px minmax(0,1fr)"><b>Codex × Codex</b><span>o Claude Code, se estiver disponível; senão, esta linha</span></span>
-<span class="jt" style="grid-template-columns:150px minmax(0,1fr);background:#1d1910"><b>Claude × Codex</b><span>não há provedor neutro: <b>esta linha</b> (Claude Code · Sonnet · médio), às cegas, com o aviso “O juiz é do mesmo provedor do lado A.”</span></span>
+<span class="jt" style="grid-template-columns:118px minmax(0,1fr);padding:5px 10px"><b>Claude × Claude</b><span>o Codex, se disponível; senão, esta linha</span></span>
+<span class="jt" style="grid-template-columns:118px minmax(0,1fr);padding:5px 10px"><b>Codex × Codex</b><span>o Claude Code, se disponível; senão, esta linha</span></span>
+<span class="jt" style="grid-template-columns:118px minmax(0,1fr);padding:5px 10px;background:#1d1910"><b>Claude × Codex</b><span>sem neutro: <b>esta linha</b>, às cegas, com o aviso de mesmo provedor</span></span>
 </span>
-<span class="hint">Padrão: o provedor que não está nos lados. Esta linha vale quando não há um provedor neutro disponível. <button class="btn s" style="margin-left:6px">Restaurar padrão</button></span>
-</span>
+<span class="hint">Padrão: o provedor que não está nos lados.</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:7px">
+<span class="sect">Pedir parecer sozinho <span style="text-transform:none;letter-spacing:0;font-weight:400" class="hint">· workspace loja-api</span></span>
+<span class="seg" role="group" aria-label="Pedir parecer sozinho" style="align-self:flex-start"><button>Desligado</button><button class="on">Só no Comparar A/B</button><button>Sempre que sugerido</button></span>
+<span class="hint">Padrão: desligado. Respeita o teto e nunca escolhe um lado; no Autopilot, a etapa fica parada até você escolher.</span>
+<span class="row" style="gap:8px;margin-top:2px"><label class="sect" for="teto" style="width:118px">Teto por parecer</label><input id="teto" class="field mono" value="150 mil" style="width:96px;padding:5px 8px"><span class="hint">tokens · acima dele, o parecer sai parcial</span></span>
+<span class="row" style="gap:8px;margin-top:2px"><span class="sect" style="width:118px">Leitura dupla</span><span class="sw on" role="switch" aria-checked="true" aria-label="Leitura dupla"></span><span class="hint">lê de novo com a ordem trocada; se discordar, empate · baixa. Gasta o dobro.</span></span>
 </div>
 </div>
-<span class="hint">Ordem: execução em andamento › escolha no diálogo › tipo › rodapé do workspace › padrão global. Nenhuma execução troca de provedor no meio.</span>
+</div>
+</div>
+<span class="hint">Ordem: execução em andamento › escolha no diálogo › tipo › rodapé do workspace › padrão global. O juiz entra no registro de uso como <span class="mono">juiz</span>, sem US$.</span>
 </section>
 </div>
 </main>

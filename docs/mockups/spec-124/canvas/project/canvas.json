@@ -1,16 +1,106 @@
-{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-12T15:00:00Z"},"title":"SPEC-124 · Juiz na comparação","launch":{"view":"canvas"},"pages":[],
-"boards":{
-"Main.dc.html":{"x":0,"y":0,"w":1366,"h":768,"title":"1 · Prompt › Comparar: dois lados prontos, Pedir parecer com estimativa e peso"},
-"Selo.dc.html":{"x":1446,"y":0,"w":1366,"h":768,"title":"2 · Prompt: parecer chegou, selo Juiz recomenda B · alta"},
-"Painel.dc.html":{"x":2892,"y":0,"w":1366,"h":768,"title":"3 · Prompt › Ver parecer: critérios, ordem sorteada, aviso Claude × Codex"},
-"Duelo.dc.html":{"x":0,"y":888,"w":1366,"h":768,"title":"4 · Quadro › Comparar A/B: sugestão Tentativas parecidas"},
-"DueloParecer.dc.html":{"x":1446,"y":888,"w":1366,"h":768,"title":"5 · Quadro: parecer por critério de aceite, gate, diff, segurança e custo"},
-"Parcial.dc.html":{"x":2892,"y":888,"w":1366,"h":768,"title":"6 · Quadro: parecer parcial e o juiz divergiu da medida"},
-"Dupla.dc.html":{"x":0,"y":1776,"w":1366,"h":768,"title":"7 · Leitura dupla discordante: empate, confiança baixa"},
-"Provedores.dc.html":{"x":1446,"y":1776,"w":1366,"h":768,"title":"8 · Configurações › Provedores: linha Juiz da comparação"},
-"Comparar.dc.html":{"x":2892,"y":1776,"w":1366,"h":768,"title":"9 · Configurações › Comparar: automático, teto, leitura dupla"},
-"Autopilot.dc.html":{"x":0,"y":2664,"w":1366,"h":768,"title":"10 · Autopilot parado com o parecer pronto"},
-"Estados.dc.html":{"x":1446,"y":2664,"w":1366,"h":768,"title":"11 · Estados: desabilitado, lendo, gate vermelho, reaberto"},
-"Shell.dc.html":{"x":2892,"y":2664,"w":1366,"h":768,"title":"Moldura do app (componente)"}},
-"order":["Main.dc.html","Selo.dc.html","Painel.dc.html","Duelo.dc.html","DueloParecer.dc.html","Parcial.dc.html","Dupla.dc.html","Provedores.dc.html","Comparar.dc.html","Autopilot.dc.html","Estados.dc.html","Shell.dc.html"],
-"notes":{},"designSystems":[]}
+{
+"v": 3,
+"createdOnFiles": {
+"v": 1,
+"at": "2026-12-12T15:00:00Z"
+},
+"title": "SPEC-124 · Juiz na comparação",
+"launch": {
+"view": "canvas"
+},
+"pages": [],
+"boards": {
+"Main.dc.html": {
+"x": 0,
+"y": 0,
+"w": 1366,
+"h": 768,
+"title": "1 · Prompt › Comparar: dois lados prontos, Pedir parecer com estimativa e peso"
+},
+"Selo.dc.html": {
+"x": 1446,
+"y": 0,
+"w": 1366,
+"h": 768,
+"title": "2 · Prompt: parecer chegou, selo Juiz recomenda B · alta"
+},
+"Painel.dc.html": {
+"x": 2892,
+"y": 0,
+"w": 1366,
+"h": 768,
+"title": "3 · Prompt › Ver parecer: critérios, ordem sorteada, aviso Claude × Codex"
+},
+"Duelo.dc.html": {
+"x": 0,
+"y": 888,
+"w": 1366,
+"h": 768,
+"title": "4 · Quadro › Comparar A/B: sugestão Tentativas parecidas"
+},
+"DueloParecer.dc.html": {
+"x": 1446,
+"y": 888,
+"w": 1366,
+"h": 768,
+"title": "5 · Quadro: parecer por critério de aceite, gate, diff, segurança e custo"
+},
+"Parcial.dc.html": {
+"x": 2892,
+"y": 888,
+"w": 1366,
+"h": 768,
+"title": "6 · Quadro: parecer parcial e o juiz divergiu da medida"
+},
+"Dupla.dc.html": {
+"x": 0,
+"y": 1776,
+"w": 1366,
+"h": 768,
+"title": "7 · Leitura dupla discordante: empate só na faixa, confiança baixa"
+},
+"Provedores.dc.html": {
+"x": 1446,
+"y": 1776,
+"w": 1366,
+"h": 768,
+"title": "8 · Configurações › Provedores: linha Juiz da comparação com as opções do juiz"
+},
+"Autopilot.dc.html": {
+"x": 2892,
+"y": 1776,
+"w": 1366,
+"h": 768,
+"title": "9 · Autopilot parado com o parecer pronto (ilustrativo)"
+},
+"Estados.dc.html": {
+"x": 0,
+"y": 2664,
+"w": 1366,
+"h": 768,
+"title": "10 · Estados: desabilitado, lendo, gate vermelho, reaberto"
+},
+"Shell.dc.html": {
+"x": 1446,
+"y": 2664,
+"w": 1366,
+"h": 768,
+"title": "Moldura do app (componente)"
+}
+},
+"order": [
+"Main.dc.html",
+"Selo.dc.html",
+"Painel.dc.html",
+"Duelo.dc.html",
+"DueloParecer.dc.html",
+"Parcial.dc.html",
+"Dupla.dc.html",
+"Provedores.dc.html",
+"Autopilot.dc.html",
+"Estados.dc.html",
+"Shell.dc.html"
+],
+"notes": {},
+"designSystems": []
+}
