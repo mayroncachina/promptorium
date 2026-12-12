@@ -9,6 +9,7 @@ import 'package:promptorium/core/permissions/permission_level.dart';
 import 'package:promptorium/core/permissions/permission_rules_store.dart';
 import 'package:promptorium/data/repos/permission_rules_repo.dart';
 import 'package:promptorium/data/repos/run_contexts_repo.dart';
+import 'package:promptorium/data/repos/spec_duels_repo.dart';
 import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart';
 import 'package:promptorium/features/board/orchestrator/step_plan.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
@@ -874,6 +875,32 @@ void main() {
     expect((await store.rulesFor('/r')).single, rule);
     await store.removeRule(rule.id!);
     expect(await store.rulesFor('/r'), isEmpty);
+    await db.close();
+  });
+
+  // v45 is SPEC-126's, in another branch: until the integration this goes
+  // from v44 straight to v46 (the dumps are regenerated there).
+  test('v44 → v46 (SPEC-124 R11): spec_duels gets verdict, null on the '
+      'duels of before; a verdict is saved and read back', () async {
+    final schema = await verifier.schemaAt(44);
+    schema.rawDatabase
+      ..execute("INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')")
+      ..execute(
+        "INSERT INTO specs (id, workspace_id, code, title, path) "
+        "VALUES (1, 1, 'SPEC-131', 'Cupons', 'specs/c.md')",
+      )
+      ..execute(
+        "INSERT INTO spec_duels (id, spec_id, steps, base_sha, worktree_a, "
+        "worktree_b, branch_a, branch_b, state, created_at) VALUES "
+        "(1, 1, 'R3', '4f2a9c1', '/wa', '/wb', 'ba', 'bb', 'pronto', 0)",
+      );
+    final db = AppDatabase(schema.newConnection());
+    final repo = SpecDuelsRepo(db);
+    final before = (await repo.getById(1))!;
+    expect(before.verdict, isNull);
+    expect(before.steps, 'R3');
+    await repo.setVerdict(1, '{"call":"A"}');
+    expect((await repo.getById(1))!.verdict, '{"call":"A"}');
     await db.close();
   });
 }
