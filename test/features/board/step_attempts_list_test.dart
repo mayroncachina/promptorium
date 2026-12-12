@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
@@ -200,6 +201,35 @@ void main() {
       find.descendant(of: first, matching: find.text('sonnet → opus')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('SPEC-118 E2E: the tokens are never cut ("148 m…") in a '
+      'narrow wide table', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(480, 500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: StepAttemptsList(
+            rows: [
+              _row(
+                StepRunResult.retried,
+                reaction: 'corrigir',
+                check: 'testes',
+                fingerprint: 'f1',
+                tokens: 148000,
+                model: 'claude-haiku-4-5',
+              ),
+              _row(StepRunResult.passed, minute: 9),
+            ],
+            trailing: (a, n) => const Text('Contexto'),
+          ),
+        ),
+      ),
+    );
+    final tokens = tester.renderObject<RenderParagraph>(find.text('148 mil'));
+    expect(tokens.didExceedMaxLines, isFalse);
   });
 
   testWidgets('StepAttemptsList: nada sem tentativas', (tester) async {

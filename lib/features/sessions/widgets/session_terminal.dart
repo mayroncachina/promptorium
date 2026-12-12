@@ -15,6 +15,8 @@ import '../../../core/codex/codex_cli.dart';
 import '../../../core/codex/codex_command.dart';
 import '../../../core/process/process_runner.dart';
 import '../../../core/providers/agent_provider.dart';
+import '../../../core/providers/permission_policy.dart'
+    show codexLevelsTerminalNotice;
 import '../../../core/claude/run_prefs.dart';
 import '../../../data/providers.dart';
 import '../../../ui/shell/shell_intents.dart';
@@ -151,7 +153,9 @@ class SessionTerminals extends Notifier<Map<String, SessionTerminal>> {
               '--dangerously-skip-permissions'
             else if (s.permissionMode != null) ...[
               '--permission-mode',
-              s.permissionMode!,
+              // SPEC-118: "Por níveis" is `default` for the CLI.
+              ClaudePermissionMode.fromCli(s.permissionMode)?.cliFlag ??
+                  s.permissionMode!,
             ],
           ];
     if (codex) {
@@ -167,6 +171,13 @@ class SessionTerminals extends Notifier<Map<String, SessionTerminal>> {
       throw const AgentUnavailable(
         'Pare a sessão antes de abrir seu terminal interativo.',
       );
+    }
+    // SPEC-118 R6: the Codex terminal has no `untrusted`; "Por níveis"
+    // opens as Editar, and says so.
+    if (codex &&
+        ClaudePermissionMode.fromCli(s.permissionMode) ==
+            ClaudePermissionMode.levels) {
+      t.terminal.write('[$codexLevelsTerminalNotice]\r\n');
     }
     t.start(
       executable: executable,

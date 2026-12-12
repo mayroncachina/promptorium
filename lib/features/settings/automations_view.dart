@@ -120,8 +120,10 @@ class AutomationsCard extends ConsumerWidget {
             'Codex: hooks de sessão (-c, origem sessionFlags), conferidos por '
             'hooks/list a cada sessão. Nada é escrito no ~/.claude nem no '
             '~/.codex, e o app nunca usa --trust. Seus hooks e os do projeto '
-            'continuam rodando. A lista bloquear-comandos: e o comando '
-            'formatar: ficam no config.yml do projeto.',
+            'continuam rodando. O comando formatar: fica no config.yml do '
+            'projeto; o que o hook Níveis de permissão recusa (HUMAN ONLY, '
+            'bloquear-comandos: e permissoes: do config.yml) fica em '
+            'Configurações › Permissões.',
             style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
         ),
@@ -201,7 +203,8 @@ class _HookRow extends StatelessWidget {
                         Text(
                           switch (h) {
                             ManagedHook.block =>
-                              'Antes de cada comando de shell',
+                              'Antes de cada ação: recusa HUMAN ONLY; níveis '
+                                  'em Permissões',
                             ManagedHook.secrets =>
                               'Antes de git commit, push e gh pr create',
                             ManagedHook.format => 'Depois de cada edição (Edit, Write, apply_patch)',

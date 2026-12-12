@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yaml/yaml.dart';
 
+import '../../core/permissions/permission_level.dart';
 import '../board/gate_policy.dart';
 import '../bugs/bug_contract.dart'
     show BugFocus, BugSchedule, defaultBugTokenCap;
@@ -37,6 +38,9 @@ import '../specs/spec_file.dart';
 ///   cota-maxima: 90          # % of the 5 h window; 0 = ignore
 /// bloquear-comandos:         # Bash commands refused by the managed hook
 ///   - "git push --force*"
+/// permissoes:                # SPEC-118 R5: padrão → nível (só endurece)
+///   "supabase db push*": HUMAN ONLY
+///   "terraform apply*": HUMAN ONLY
 /// worktree:
 ///   copiar: [.env]           # copied from the root into new worktrees
 ///   preparar: npm ci         # run once in a new worktree
@@ -720,6 +724,66 @@ class BugsConfig {
   );
 }
 
+/// A rule of `permissoes:` (SPEC-118 R5): a glob (`*` = anything) matched
+/// from the start of the command, and the level as written. It only
+/// hardens: the classifier ignores one that would loosen (D4).
+@immutable
+class ProjectPermissionRule {
+  const ProjectPermissionRule(this.pattern, this.levelText);
+
+  final String pattern;
+
+  /// The level as written (`HUMAN ONLY`); kept to write the file back.
+  final String levelText;
+
+  /// Null when the text is not a level.
+  PermissionLevel? get level => PermissionLevel.parse(levelText);
+
+  /// The entries of `permissoes:`: a map `padrão: nível`, or a list of
+  /// such maps, of `{padrao: …, nivel: …}` or of `"padrão → nível"`.
+  static List<ProjectPermissionRule> parseYaml(Object? v) {
+    String text(Object? o) => o == null || o is Map || o is List
+        ? ''
+        : '$o'.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final out = <ProjectPermissionRule>[];
+    void add(Object? pattern, Object? level) {
+      final p = text(pattern);
+      if (p.isNotEmpty) out.add(ProjectPermissionRule(p, text(level)));
+    }
+
+    void entry(Object? e) {
+      if (e is Map) {
+        if (e.containsKey('padrao') || e.containsKey('padrão')) {
+          add(e['padrao'] ?? e['padrão'], e['nivel'] ?? e['nível']);
+        } else {
+          for (final kv in e.entries) {
+            add(kv.key, kv.value);
+          }
+        }
+      } else if (e != null) {
+        final m = RegExp(r'^(.+?)\s*(?:→|->|=>)\s*(.+)$').firstMatch(text(e));
+        if (m != null) add(m.group(1), m.group(2));
+      }
+    }
+
+    if (v is List) {
+      v.forEach(entry);
+    } else {
+      entry(v);
+    }
+    return out;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProjectPermissionRule &&
+      other.pattern == pattern &&
+      other.levelText == levelText;
+
+  @override
+  int get hashCode => Object.hash(pattern, levelText);
+}
+
 @immutable
 class ProjectConfig {
   const ProjectConfig({
@@ -735,6 +799,7 @@ class ProjectConfig {
     this.subagents = const [],
     this.verification,
     this.blockedCommands = const [],
+    this.permissionRules = const [],
     this.worktree = const WorktreeConfig(),
     this.dev,
     this.reviewer = const ReviewerConfig(),
@@ -784,6 +849,9 @@ class ProjectConfig {
 
   /// `bloquear-comandos:` (glob, `*` = anything), added to the built-in list.
   final List<String> blockedCommands;
+
+  /// `permissoes:` (SPEC-118 R5), in the file's order.
+  final List<ProjectPermissionRule> permissionRules;
   final WorktreeConfig worktree;
 
   /// `dev:` (SPEC-051); null = no development server (the old "Abrir
@@ -852,6 +920,7 @@ class ProjectConfig {
     List<SpecSubagent>? subagents,
     VerificationConfig? Function()? verification,
     List<String>? blockedCommands,
+    List<ProjectPermissionRule>? permissionRules,
     WorktreeConfig? worktree,
     DevServerConfig? Function()? dev,
     ReviewerConfig? reviewer,
@@ -881,6 +950,7 @@ class ProjectConfig {
     subagents: subagents ?? this.subagents,
     verification: verification == null ? this.verification : verification(),
     blockedCommands: blockedCommands ?? this.blockedCommands,
+    permissionRules: permissionRules ?? this.permissionRules,
     worktree: worktree ?? this.worktree,
     dev: dev == null ? this.dev : dev(),
     reviewer: reviewer ?? this.reviewer,
@@ -1097,6 +1167,7 @@ class ProjectConfig {
             )
           : null,
       blockedCommands: strings(root['bloquear-comandos']),
+      permissionRules: ProjectPermissionRule.parseYaml(root['permissoes']),
       worktree: WorktreeConfig(
         copy: [
           for (final f in strings(w['copiar']))
@@ -1187,6 +1258,12 @@ class ProjectConfig {
       b.writeln('bloquear-comandos:');
       for (final c in blockedCommands) {
         b.writeln('  - ${jsonEncode(c)}');
+      }
+    }
+    if (permissionRules.isNotEmpty) {
+      b.writeln('permissoes:');
+      for (final r in permissionRules) {
+        b.writeln('  - ${jsonEncode(r.pattern)}: ${jsonEncode(r.levelText)}');
       }
     }
     if (!worktree.isDefault) {

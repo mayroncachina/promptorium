@@ -5,6 +5,9 @@ import 'package:promptorium/data/db/app_database.dart';
 import 'package:promptorium/data/repos/approach_critiques_repo.dart';
 import 'package:promptorium/data/repos/instruction_interviews_repo.dart';
 import 'package:promptorium/data/repos/review_comments_repo.dart';
+import 'package:promptorium/core/permissions/permission_level.dart';
+import 'package:promptorium/core/permissions/permission_rules_store.dart';
+import 'package:promptorium/data/repos/permission_rules_repo.dart';
 import 'package:promptorium/data/repos/run_contexts_repo.dart';
 import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart';
 import 'package:promptorium/features/board/orchestrator/step_plan.dart';
@@ -843,6 +846,34 @@ void main() {
     await db.customStatement("DELETE FROM sessions WHERE id = 's1'");
     expect(await repo.byId(id), isNull);
     expect((await db.select(db.stepRuns).getSingle()).contextId, isNull);
+    await db.close();
+  });
+
+  test('v43 → v44 (SPEC-118 R11): permission_rules is created empty; the '
+      'settings in app_settings stay; a rule is saved and undone', () async {
+    final schema = await verifier.schemaAt(43);
+    schema.rawDatabase
+      ..execute("INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')")
+      ..execute(
+        "INSERT INTO app_settings (key, value) VALUES "
+        "('permissoes.perfil', '{\"perfil\":\"livre\",\"ajustes\":{}}')",
+      );
+    final db = AppDatabase(schema.newConnection());
+    expect(await db.select(db.permissionRules).get(), isEmpty);
+    final store = DbPermissionRulesStore(db);
+    expect((await store.loadSettings()).profile, PermissionProfile.livre);
+    final rule = await store.addRule(
+      AppPermissionRule(
+        projectPath: '/r',
+        pattern: 'flutter build apk*',
+        createdAt: DateTime(2026, 12, 10, 9, 31),
+        where: 'SPEC-031',
+        before: 'ASK (Comando sem categoria)',
+      ),
+    );
+    expect((await store.rulesFor('/r')).single, rule);
+    await store.removeRule(rule.id!);
+    expect(await store.rulesFor('/r'), isEmpty);
     await db.close();
   });
 }

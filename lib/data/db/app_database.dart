@@ -15,7 +15,7 @@ export 'enums.dart';
 part 'app_database.g.dart';
 
 /// Current schema (see the migrations; `drift_schemas/` has v8 onwards).
-const appSchemaVersion = 43;
+const appSchemaVersion = 44;
 
 /// JSON array of strings stored in a TEXT column (`tasks.dependsOn`,
 /// `agent_settings.mcpServers`).
@@ -423,6 +423,39 @@ class RunContexts extends Table {
   /// `RunContext.hash`: equal hashes, equal context.
   TextColumn get hash => text()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// The app's permission rules of a project (schema v44, SPEC-118 R11, D5):
+/// created by "Sempre permitir" on an approval card. This machine only:
+/// never sent to the provider nor to the repository. One rule per project
+/// and pattern.
+@DataClassName('PermissionRuleRow')
+class PermissionRules extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The workspace's root (`workspaces.path`).
+  TextColumn get projectPath => text()();
+
+  /// Glob (`*` = anything) matched from the start of the command.
+  TextColumn get pattern => text()();
+
+  /// `PermissionLevel.key` (always `auto` for now).
+  TextColumn get level => text()();
+
+  /// `AppRuleOrigin.key`.
+  TextColumn get origin => text()();
+
+  /// Where it was created ("SPEC-031", 'sessão "subir banco"').
+  TextColumn get createdWhere => text().nullable()();
+
+  /// What it replaced ("ASK (Comando sem categoria)").
+  TextColumn get replaced => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {projectPath, pattern},
+  ];
 }
 
 /// Autopilot of the Quadro switched on for a workspace (schema v9): turned
@@ -1433,6 +1466,7 @@ class AppSettings extends Table {
     BugScans,
     BugFindings,
     BugSuspicions,
+    PermissionRules,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -1870,6 +1904,13 @@ class AppDatabase extends _$AppDatabase {
           // v37: links of the debts and decisions (SPEC-112 R4). Nothing
           // is imported: the files are the source.
           // v39: the interview of the instructions (SPEC-113 R18).
+          // v44: the app's permission rules (SPEC-118 R11). The profile
+          // and the adjustments live in app_settings.
+          from43To44: (m, v) async {
+            if (!await _hasTable('permission_rules')) {
+              await m.createTable(v.permissionRules);
+            }
+          },
           // v43: the record of the context of each run (SPEC-121 D4). The
           // rows of before have none.
           from42To43: (m, v) async {

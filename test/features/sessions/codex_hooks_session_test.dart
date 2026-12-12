@@ -298,11 +298,15 @@ void main() {
       f.emitHook(run); // the same event again: no second card
       await wait();
       final cards = (await notes(id))
-          .where((n) => n.$1.startsWith('Hook bloqueou'))
+          .where((n) => n.$1.startsWith('Recusado pelo Promptorium'))
           .toList();
+      // SPEC-118 R7, R12: the hook "Níveis de permissão" refuses it as
+      // HUMAN ONLY, with its category and rule.
       expect(cards, [
         (
-          'Hook bloqueou `git push --force origin spec-031` (git push --force)',
+          'Recusado pelo Promptorium · HUMAN ONLY · '
+              '`git push --force origin spec-031` · Categoria Só a pessoa · '
+              'regra push --force',
           'codex',
         ),
       ]);
@@ -376,7 +380,7 @@ void main() {
       await wait();
       final notice = (await notes(id))
           .firstWhere((n) => n.$1.contains('não ficaram ativos'));
-      expect(notice.$1, contains('Bloquear comandos perigosos: indisponível'));
+      expect(notice.$1, contains('Níveis de permissão: indisponível'));
     }, skip: hasPython ? false : 'python3 ausente');
 
     test(

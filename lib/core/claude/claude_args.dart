@@ -12,12 +12,21 @@ enum ClaudePermissionMode {
   plan('plan'),
   auto('auto'),
   dontAsk('dontAsk'),
-  skipPermissions('bypassPermissions');
+  skipPermissions('bypassPermissions'),
+
+  /// "Por níveis" (SPEC-118 R6): the app's own mode, stored as `niveis`.
+  /// The CLI runs it as `default` plus the hook "Níveis de permissão";
+  /// what is not AUTO reaches the app as `can_use_tool` ([cliFlag]).
+  levels('niveis');
 
   const ClaudePermissionMode(this.cliValue);
 
-  /// Value passed to `--permission-mode`.
+  /// Value stored in `sessions.permissionMode` (and, except for [levels],
+  /// passed to `--permission-mode`).
   final String cliValue;
+
+  /// Value of `--permission-mode` / `set_permission_mode` for the CLI.
+  String get cliFlag => this == levels ? defaultMode.cliValue : cliValue;
 
   static ClaudePermissionMode? fromCli(String? value) {
     for (final m in values) {
@@ -214,7 +223,7 @@ class ClaudeOptions {
         '--dangerously-skip-permissions'
       else if (permissionMode != null) ...[
         '--permission-mode',
-        permissionMode!.cliValue,
+        permissionMode!.cliFlag,
       ],
       if (appendSystemPrompt != null && appendSystemPrompt!.isNotEmpty) ...[
         '--append-system-prompt',

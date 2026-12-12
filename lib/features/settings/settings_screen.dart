@@ -28,6 +28,7 @@ import 'codex_consumption.dart';
 import 'backups_view.dart';
 import 'notifications_view.dart';
 import 'orchestrator_view.dart';
+import 'permissions_view.dart';
 import 'providers_view.dart';
 import 'restore_points_settings.dart';
 import '../sessions/restore/restore_service.dart' show restoreSettingsProvider;
@@ -181,6 +182,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 SettingsSection.orchestrator => const _OrchestratorSection(),
                 SettingsSection.specRuns => const _SpecRunsSection(),
                 SettingsSection.sessions => const _SessionsSection(),
+                SettingsSection.permissions => const PermissionsView(),
                 SettingsSection.resume => const _Page(
                   title: 'Retomar de onde parei',
                   intro:

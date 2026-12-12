@@ -14,7 +14,8 @@ import '../../core/claude/claude_cli.dart';
 import '../../core/claude/claude_event.dart';
 import '../../core/claude/claude_process.dart';
 import '../../core/codex/codex_hooks.dart';
-import '../../core/codex/codex_provider.dart' show CodexRun;
+import '../../core/codex/codex_provider.dart'
+    show CodexRun, codexLevelRefusedSubtype;
 import '../../core/codex/codex_rpc.dart' show CodexRpc;
 import '../../core/git/worktree_roots.dart';
 import '../../core/codex/codex_probe.dart' show codexNoSandboxMessage;
@@ -36,6 +37,10 @@ import '../../core/git/worktree_setup.dart';
 import '../../core/mcp/app_mcp_config.dart';
 import '../../core/mcp/app_mcp_server.dart' show AppMcpServer, McpAccess;
 import '../../core/mcp/app_mcp_tools.dart' show alwaysAllowSuggestions;
+import '../../core/permissions/action_classifier.dart';
+import '../../core/permissions/permission_gate.dart';
+import '../../core/permissions/levels_mode.dart' show loadPermissionContext;
+import '../../core/permissions/permission_rules_store.dart';
 import '../../core/process/shell_runner.dart';
 import '../../core/secrets/secret_guard.dart';
 import '../../core/secrets/secret_scanner.dart';
@@ -194,12 +199,29 @@ class PendingApproval {
     required this.sessionTitle,
     required this.request,
     required this.receivedAt,
+    this.levels,
+    this.levelsProject,
+    this.levelsWhere,
   });
 
   final String sessionId;
   final String sessionTitle;
   final PermissionRequest request;
   final DateTime receivedAt;
+
+  /// SPEC-118: the level of the request when its session is in "Por
+  /// níveis" (its category, level and rule, for the card); null = another
+  /// mode. Always ASK here: AUTO and HUMAN ONLY never become a card.
+  final PermissionDecision? levels;
+
+  /// SPEC-118 E2E (V1): the project root of a run that is not a session
+  /// (a VIBE in "Por níveis"), where "Sempre permitir neste projeto" saves
+  /// its app rule; null for a session (read from its row).
+  final String? levelsProject;
+
+  /// Where the app rule of a VIBE was created ("SPEC-031"), shown in
+  /// Permissões; null for a session.
+  final String? levelsWhere;
 
   String get requestId => request.requestId;
 }
@@ -458,6 +480,9 @@ class _Proc {
   /// switch to another mode does not undo it).
   final bool skipPermissions;
 
+  /// Started in "Por níveis" (SPEC-118 E2E: the init line says so).
+  bool levels = false;
+
   /// Highest cumulative `total_cost_usd` seen (the session cost).
   double lastCost;
 
@@ -467,6 +492,10 @@ class _Proc {
   final List<PermissionRequest> pending = [];
   final DateTime started = DateTime.now();
   final Map<String, DateTime> pendingAt = {};
+
+  /// SPEC-118: the level of each pending request of a session in "Por
+  /// níveis" ([PendingApproval.levels]).
+  final Map<String, PermissionDecision> pendingLevels = {};
   final Set<String> subagents = {};
   bool stopping = false;
 
@@ -667,7 +696,8 @@ class SessionManager extends Notifier<SessionManagerState> {
                 ?.sandboxWarning !=
             null &&
         (path == ws.path ||
-            r.permissionMode != ClaudePermissionMode.skipPermissions)) {
+            !(AgentAccess.fromClaudeMode(r.permissionMode)?.worktreeOnly ??
+                false))) {
       if (r.useWorktree && r.worktreePath == null && path != ws.path) {
         try {
           await git.removeWorktree(path, force: true);
@@ -683,6 +713,13 @@ class SessionManager extends Notifier<SessionManagerState> {
       throw const SessionException(
         '"Sem perguntar" só roda em worktree isolado: marque "Criar '
         'worktree isolado" ou escolha outro modo.',
+      );
+    }
+    // SPEC-118 R6: "Por níveis" only in a worktree, as YOLO.
+    if (r.permissionMode == ClaudePermissionMode.levels && path == ws.path) {
+      throw const SessionException(
+        '"Por níveis" só roda em worktree isolado: marque "Criar worktree '
+        'isolado" ou escolha outro modo.',
       );
     }
     final effort =
@@ -1551,14 +1588,17 @@ class SessionManager extends Notifier<SessionManagerState> {
   /// Changes the permission mode used the next time the process starts.
   /// "Sem perguntar" is refused for a session in the workspace root (F12).
   Future<void> setPermissionMode(String id, ClaudePermissionMode mode) async {
-    if (mode == ClaudePermissionMode.skipPermissions) {
+    if (mode == ClaudePermissionMode.skipPermissions ||
+        mode == ClaudePermissionMode.levels) {
       final s = await _repo.getById(id);
       final ws = s == null
           ? null
           : await ref.read(workspacesRepoProvider).getById(s.workspaceId);
       if (s != null && ws != null && s.worktreePath == ws.path) {
-        throw const SessionException(
-          '"Sem perguntar" só roda em worktree isolado.',
+        throw SessionException(
+          mode == ClaudePermissionMode.levels
+              ? '"Por níveis" só roda em worktree isolado.'
+              : '"Sem perguntar" só roda em worktree isolado.',
         );
       }
     }
@@ -1575,6 +1615,8 @@ class SessionManager extends Notifier<SessionManagerState> {
       );
     }
     await _repo.setPermissionMode(id, mode.cliValue);
+    // SPEC-118 R7: the hook's `allow` follows the mode of the session.
+    await _setHookAllow(id, mode == ClaudePermissionMode.levels);
     if (session != null && !isClaudeCode(session.provider)) {
       if (session.runConfig != null) {
         final config = jsonDecode(session.runConfig!) as Map<String, dynamic>;
@@ -1997,6 +2039,16 @@ class SessionManager extends Notifier<SessionManagerState> {
         final run = await provider.start(effective);
         process = run as ManagedAgentRun;
         if (run is CodexRun) {
+          // SPEC-118 R6, R8: in "Por níveis" the run decides each request
+          // (the access may change between turns, so always set).
+          run.levelGate = (tool, input) async {
+            final row = await _repo.getById(id);
+            if (row == null) throw StateError('sessão $id não existe');
+            return (await _classifierOf(
+              row,
+              root: root,
+            )).classifyTool(tool, input);
+          };
           hookPlan = codexHooks.plan;
           hookStatus = await _confirmCodexHooks(
             id,
@@ -2077,6 +2129,7 @@ class SessionManager extends Notifier<SessionManagerState> {
                 options.permissionMode == ClaudePermissionMode.skipPermissions,
           )
           ..workspaceId = session.workspaceId
+          ..levels = options.permissionMode == ClaudePermissionMode.levels
           ..who = isClaudeCode(session.provider)
               ? null
               : providerModelLabel(session.provider, session.model)
@@ -2276,6 +2329,18 @@ class SessionManager extends Notifier<SessionManagerState> {
           debugPrint('sessão $id: regras do vigia não preparadas — $e');
         }
       }
+      // SPEC-118 R4, R7: the levels for the hook "Níveis de permissão":
+      // HUMAN ONLY refused in every mode, AUTO allowed in "Por níveis".
+      Map<String, Object?>? permissions;
+      if (enabled.contains(ManagedHook.block) && row != null) {
+        try {
+          permissions = ActionClassifier(
+            await _permissionContext(row, cwd: cwd, root: root),
+          ).hookJson();
+        } catch (e) {
+          debugPrint('sessão $id: níveis de permissão não preparados — $e');
+        }
+      }
       return hooks.plan(
         id,
         enabled: enabled,
@@ -2287,6 +2352,8 @@ class SessionManager extends Notifier<SessionManagerState> {
         ),
         formatCommand: config?.formatCommand,
         secrets: secrets,
+        permissions: permissions,
+        allowAuto: row?.permissionMode == ClaudePermissionMode.levels.cliValue,
       );
     } catch (e) {
       debugPrint('sessão $id: hooks do app não preparados — $e');
@@ -2544,6 +2611,16 @@ class SessionManager extends Notifier<SessionManagerState> {
     }
   }
 
+  /// SPEC-118 E2E: the Claude Code runs "Por níveis" as `default`; its
+  /// init gets the app's mode, so the timeline reads "por níveis".
+  ClaudeEvent _levelsInit(_Proc p, ClaudeEvent e) =>
+      e is SystemInit && p.levels && e.json['permission_label'] == null
+      ? ClaudeEvent.fromJson({
+          ...e.json,
+          'permission_label': levelsModeName.toLowerCase(),
+        })
+      : e;
+
   Future<void> _enqueue(String id, _Proc p, Future<void> Function() job) {
     final next = p.queue.then((_) => job()).catchError((
       Object e,
@@ -2555,8 +2632,9 @@ class SessionManager extends Notifier<SessionManagerState> {
     return next;
   }
 
-  Future<void> _handle(String id, _Proc p, ClaudeEvent e) async {
+  Future<void> _handle(String id, _Proc p, ClaudeEvent event) async {
     if (!ref.mounted) return;
+    final e = _levelsInit(p, event);
     p.lastActivity = DateTime.now();
     // 1. Persist (one row per stdout line; stream deltas are not stored).
     int? seq;
@@ -2594,8 +2672,13 @@ class SessionManager extends Notifier<SessionManagerState> {
         await recordKnownExtensions(ref, e.json);
         state = SessionManagerState(live: state.live, lastInit: e);
       case PermissionRequest():
+        // SPEC-118 R8: in "Por níveis", AUTO is approved and HUMAN ONLY
+        // refused before any card.
+        final levels = await _levelsOf(id, e);
+        if (levels != null && await _answerByLevel(id, p, e, levels)) break;
         p.pending.add(e);
         p.pendingAt[e.requestId] = DateTime.now();
+        if (levels != null) p.pendingLevels[e.requestId] = levels;
         await _repo.setStatus(id, SessionStatus.waitingApproval);
         await _syncTask(id, SessionStatus.waitingApproval);
         await _specs.onActive(id);
@@ -2820,6 +2903,13 @@ class SessionManager extends Notifier<SessionManagerState> {
       case SystemOther()
           when e.subtype == 'codex_hook' || e.subtype == 'codex_hook_refused':
         await _codexHookEvent(id, p, e);
+      case SystemOther() when e.subtype == codexLevelRefusedSubtype:
+        // SPEC-118 R12: a HUMAN ONLY the Codex run declined by the levels.
+        await _levelRefused(
+          id,
+          codexLevelRefusalText(e.json),
+          provider: 'codex',
+        );
       case ContextUsageEvent(:final tokens, :final window):
         if (tokens > 0) p.contextTokens = tokens;
         if (window != null && window > 0) p.contextWindow = window;
@@ -2944,6 +3034,7 @@ class SessionManager extends Notifier<SessionManagerState> {
     if (i < 0) return null;
     final req = p.pending.removeAt(i);
     p.pendingAt.remove(requestId);
+    p.pendingLevels.remove(requestId);
     _publish();
     return req;
   }
@@ -2979,6 +3070,7 @@ class SessionManager extends Notifier<SessionManagerState> {
                   sessionTitle: value.title,
                   request: r,
                   receivedAt: value.pendingAt[r.requestId] ?? value.started,
+                  levels: value.pendingLevels[r.requestId],
                 ),
             ],
           ),
@@ -3025,6 +3117,108 @@ class SessionManager extends Notifier<SessionManagerState> {
   /// (SPEC-085 R7): the card in the timeline, the request "Segredo
   /// encontrado" and the notification. [j] is the hook's log line: the
   /// findings are already masked.
+  // --- Níveis de permissão (SPEC-118) ----------------------------------------
+
+  /// What the classifier knows about the session [row]: its folder and
+  /// branches, the project's `config.yml`, the person's profile and the
+  /// app rules of the project (read now: a rule created mid-session
+  /// counts), and the session's own HUMAN ONLY rules (a PR brought into the
+  /// app, `git -C` on the root of a worktree session).
+  Future<PermissionContext> _permissionContext(
+    Session row, {
+    required String cwd,
+    String? root,
+  }) => loadPermissionContext(
+    ref.read(permissionRulesStoreProvider),
+    cwd: cwd,
+    root: root,
+    branch: row.branch,
+    baseBranch: row.baseBranch,
+    foreignPr: row.prUrl != null && row.specId == null,
+  );
+
+  Future<ActionClassifier> _classifierOf(Session row, {String? root}) async {
+    final project =
+        root ??
+        (await ref.read(workspacesRepoProvider).getById(row.workspaceId))?.path;
+    return ActionClassifier(
+      await _permissionContext(row, cwd: row.worktreePath, root: project),
+    );
+  }
+
+  /// The level of [e] when the session is in "Por níveis"; null otherwise
+  /// (or when it cannot be classified: the card, as in Editar).
+  Future<PermissionDecision?> _levelsOf(String id, PermissionRequest e) async {
+    try {
+      final row = await _repo.getById(id);
+      if (row == null ||
+          row.permissionMode != ClaudePermissionMode.levels.cliValue) {
+        return null;
+      }
+      return classifyPermissionRequest(await _classifierOf(row), e);
+    } catch (err) {
+      debugPrint('sessão $id: pedido sem nível — $err');
+      return null;
+    }
+  }
+
+  /// R8: AUTO approved, HUMAN ONLY refused with the reason (D10); true =
+  /// answered (no card). A request marked by a rule `ask` of the person
+  /// (or its provider's levels) is never approved alone (T1, D7).
+  Future<bool> _answerByLevel(
+    String id,
+    _Proc p,
+    PermissionRequest e,
+    PermissionDecision d,
+  ) async {
+    final answer = await answerByLevel(p.process, e, d);
+    if (answer == LevelAnswer.refused) {
+      await _levelRefused(
+        id,
+        refusalTextOf(d),
+        provider: p.process is CodexRun ? 'codex' : null,
+      );
+    }
+    return answer != LevelAnswer.card;
+  }
+
+  /// The live hook of [id] answers `allow` for AUTO only in "Por níveis"
+  /// (read by the script on every call).
+  Future<void> _setHookAllow(String id, bool allow) async {
+    final hooks = ref.read(managedHooksProvider);
+    if (hooks == null) return;
+    final f = File('${hooks.dirOf(id)}/hooks-config.json');
+    try {
+      if (!await f.exists()) return;
+      final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      if (j['permissoes'] == null) return;
+      if (allow) {
+        j['niveis_allow'] = true;
+      } else {
+        j.remove('niveis_allow');
+      }
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(jsonEncode(j), flush: true);
+      await tmp.rename(f.path);
+    } catch (e) {
+      debugPrint('sessão $id: hook de níveis não atualizado — $e');
+    }
+  }
+
+  /// R12: a HUMAN ONLY refused shows in the session as the hook's blocks
+  /// do (a note with the rule, no secret); it never pauses the flow (R13).
+  Future<void> _levelRefused(String id, String text, {String? provider}) async {
+    final a = HookActivity(
+      hook: ManagedHook.block,
+      text: text,
+      at: DateTime.now(),
+      error: true,
+      provider: provider ?? 'claude',
+    );
+    await _note(id, text, error: true, provider: provider);
+    if (ref.mounted) ref.read(hookActivityProvider.notifier).add(a);
+  }
+
   Future<void> _secretBlocked(String id, Map<String, Object?> j) async {
     final findings = [
       if (j['achados'] case final List l)
@@ -3529,13 +3723,16 @@ class SessionManager extends Notifier<SessionManagerState> {
   static String _encode(Map<String, dynamic> j) => jsonEncode(j);
 }
 
-/// "Sem perguntar" never runs in the workspace root (F12): a stored
-/// session there resumes in the default mode.
+/// "Sem perguntar" and "Por níveis" never run in the workspace root (F12,
+/// SPEC-118 R6): a stored session there resumes in the default mode.
 ClaudePermissionMode? skipOnlyInWorktree(
   ClaudePermissionMode? mode, {
   required String worktree,
   required String? root,
-}) => mode == ClaudePermissionMode.skipPermissions && worktree == root
+}) =>
+    (mode == ClaudePermissionMode.skipPermissions ||
+            mode == ClaudePermissionMode.levels) &&
+        worktree == root
     ? ClaudePermissionMode.defaultMode
     : mode;
 

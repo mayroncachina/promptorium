@@ -26484,6 +26484,533 @@ class BugSuspicionsCompanion extends UpdateCompanion<BugSuspicionRow> {
   }
 }
 
+class $PermissionRulesTable extends PermissionRules
+    with TableInfo<$PermissionRulesTable, PermissionRuleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PermissionRulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _projectPathMeta = const VerificationMeta(
+    'projectPath',
+  );
+  @override
+  late final GeneratedColumn<String> projectPath = GeneratedColumn<String>(
+    'project_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _patternMeta = const VerificationMeta(
+    'pattern',
+  );
+  @override
+  late final GeneratedColumn<String> pattern = GeneratedColumn<String>(
+    'pattern',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<String> level = GeneratedColumn<String>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _originMeta = const VerificationMeta('origin');
+  @override
+  late final GeneratedColumn<String> origin = GeneratedColumn<String>(
+    'origin',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdWhereMeta = const VerificationMeta(
+    'createdWhere',
+  );
+  @override
+  late final GeneratedColumn<String> createdWhere = GeneratedColumn<String>(
+    'created_where',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _replacedMeta = const VerificationMeta(
+    'replaced',
+  );
+  @override
+  late final GeneratedColumn<String> replaced = GeneratedColumn<String>(
+    'replaced',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectPath,
+    pattern,
+    level,
+    origin,
+    createdWhere,
+    replaced,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'permission_rules';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PermissionRuleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('project_path')) {
+      context.handle(
+        _projectPathMeta,
+        projectPath.isAcceptableOrUnknown(
+          data['project_path']!,
+          _projectPathMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_projectPathMeta);
+    }
+    if (data.containsKey('pattern')) {
+      context.handle(
+        _patternMeta,
+        pattern.isAcceptableOrUnknown(data['pattern']!, _patternMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_patternMeta);
+    }
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_levelMeta);
+    }
+    if (data.containsKey('origin')) {
+      context.handle(
+        _originMeta,
+        origin.isAcceptableOrUnknown(data['origin']!, _originMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_originMeta);
+    }
+    if (data.containsKey('created_where')) {
+      context.handle(
+        _createdWhereMeta,
+        createdWhere.isAcceptableOrUnknown(
+          data['created_where']!,
+          _createdWhereMeta,
+        ),
+      );
+    }
+    if (data.containsKey('replaced')) {
+      context.handle(
+        _replacedMeta,
+        replaced.isAcceptableOrUnknown(data['replaced']!, _replacedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {projectPath, pattern},
+  ];
+  @override
+  PermissionRuleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PermissionRuleRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      projectPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_path'],
+      )!,
+      pattern: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pattern'],
+      )!,
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}level'],
+      )!,
+      origin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin'],
+      )!,
+      createdWhere: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_where'],
+      ),
+      replaced: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}replaced'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PermissionRulesTable createAlias(String alias) {
+    return $PermissionRulesTable(attachedDatabase, alias);
+  }
+}
+
+class PermissionRuleRow extends DataClass
+    implements Insertable<PermissionRuleRow> {
+  final int id;
+
+  /// The workspace's root (`workspaces.path`).
+  final String projectPath;
+
+  /// Glob (`*` = anything) matched from the start of the command.
+  final String pattern;
+
+  /// `PermissionLevel.key` (always `auto` for now).
+  final String level;
+
+  /// `AppRuleOrigin.key`.
+  final String origin;
+
+  /// Where it was created ("SPEC-031", 'sessão "subir banco"').
+  final String? createdWhere;
+
+  /// What it replaced ("ASK (Comando sem categoria)").
+  final String? replaced;
+  final DateTime createdAt;
+  const PermissionRuleRow({
+    required this.id,
+    required this.projectPath,
+    required this.pattern,
+    required this.level,
+    required this.origin,
+    this.createdWhere,
+    this.replaced,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['project_path'] = Variable<String>(projectPath);
+    map['pattern'] = Variable<String>(pattern);
+    map['level'] = Variable<String>(level);
+    map['origin'] = Variable<String>(origin);
+    if (!nullToAbsent || createdWhere != null) {
+      map['created_where'] = Variable<String>(createdWhere);
+    }
+    if (!nullToAbsent || replaced != null) {
+      map['replaced'] = Variable<String>(replaced);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PermissionRulesCompanion toCompanion(bool nullToAbsent) {
+    return PermissionRulesCompanion(
+      id: Value(id),
+      projectPath: Value(projectPath),
+      pattern: Value(pattern),
+      level: Value(level),
+      origin: Value(origin),
+      createdWhere: createdWhere == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdWhere),
+      replaced: replaced == null && nullToAbsent
+          ? const Value.absent()
+          : Value(replaced),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PermissionRuleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PermissionRuleRow(
+      id: serializer.fromJson<int>(json['id']),
+      projectPath: serializer.fromJson<String>(json['projectPath']),
+      pattern: serializer.fromJson<String>(json['pattern']),
+      level: serializer.fromJson<String>(json['level']),
+      origin: serializer.fromJson<String>(json['origin']),
+      createdWhere: serializer.fromJson<String?>(json['createdWhere']),
+      replaced: serializer.fromJson<String?>(json['replaced']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'projectPath': serializer.toJson<String>(projectPath),
+      'pattern': serializer.toJson<String>(pattern),
+      'level': serializer.toJson<String>(level),
+      'origin': serializer.toJson<String>(origin),
+      'createdWhere': serializer.toJson<String?>(createdWhere),
+      'replaced': serializer.toJson<String?>(replaced),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PermissionRuleRow copyWith({
+    int? id,
+    String? projectPath,
+    String? pattern,
+    String? level,
+    String? origin,
+    Value<String?> createdWhere = const Value.absent(),
+    Value<String?> replaced = const Value.absent(),
+    DateTime? createdAt,
+  }) => PermissionRuleRow(
+    id: id ?? this.id,
+    projectPath: projectPath ?? this.projectPath,
+    pattern: pattern ?? this.pattern,
+    level: level ?? this.level,
+    origin: origin ?? this.origin,
+    createdWhere: createdWhere.present ? createdWhere.value : this.createdWhere,
+    replaced: replaced.present ? replaced.value : this.replaced,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  PermissionRuleRow copyWithCompanion(PermissionRulesCompanion data) {
+    return PermissionRuleRow(
+      id: data.id.present ? data.id.value : this.id,
+      projectPath: data.projectPath.present
+          ? data.projectPath.value
+          : this.projectPath,
+      pattern: data.pattern.present ? data.pattern.value : this.pattern,
+      level: data.level.present ? data.level.value : this.level,
+      origin: data.origin.present ? data.origin.value : this.origin,
+      createdWhere: data.createdWhere.present
+          ? data.createdWhere.value
+          : this.createdWhere,
+      replaced: data.replaced.present ? data.replaced.value : this.replaced,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PermissionRuleRow(')
+          ..write('id: $id, ')
+          ..write('projectPath: $projectPath, ')
+          ..write('pattern: $pattern, ')
+          ..write('level: $level, ')
+          ..write('origin: $origin, ')
+          ..write('createdWhere: $createdWhere, ')
+          ..write('replaced: $replaced, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectPath,
+    pattern,
+    level,
+    origin,
+    createdWhere,
+    replaced,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PermissionRuleRow &&
+          other.id == this.id &&
+          other.projectPath == this.projectPath &&
+          other.pattern == this.pattern &&
+          other.level == this.level &&
+          other.origin == this.origin &&
+          other.createdWhere == this.createdWhere &&
+          other.replaced == this.replaced &&
+          other.createdAt == this.createdAt);
+}
+
+class PermissionRulesCompanion extends UpdateCompanion<PermissionRuleRow> {
+  final Value<int> id;
+  final Value<String> projectPath;
+  final Value<String> pattern;
+  final Value<String> level;
+  final Value<String> origin;
+  final Value<String?> createdWhere;
+  final Value<String?> replaced;
+  final Value<DateTime> createdAt;
+  const PermissionRulesCompanion({
+    this.id = const Value.absent(),
+    this.projectPath = const Value.absent(),
+    this.pattern = const Value.absent(),
+    this.level = const Value.absent(),
+    this.origin = const Value.absent(),
+    this.createdWhere = const Value.absent(),
+    this.replaced = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PermissionRulesCompanion.insert({
+    this.id = const Value.absent(),
+    required String projectPath,
+    required String pattern,
+    required String level,
+    required String origin,
+    this.createdWhere = const Value.absent(),
+    this.replaced = const Value.absent(),
+    required DateTime createdAt,
+  }) : projectPath = Value(projectPath),
+       pattern = Value(pattern),
+       level = Value(level),
+       origin = Value(origin),
+       createdAt = Value(createdAt);
+  static Insertable<PermissionRuleRow> custom({
+    Expression<int>? id,
+    Expression<String>? projectPath,
+    Expression<String>? pattern,
+    Expression<String>? level,
+    Expression<String>? origin,
+    Expression<String>? createdWhere,
+    Expression<String>? replaced,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectPath != null) 'project_path': projectPath,
+      if (pattern != null) 'pattern': pattern,
+      if (level != null) 'level': level,
+      if (origin != null) 'origin': origin,
+      if (createdWhere != null) 'created_where': createdWhere,
+      if (replaced != null) 'replaced': replaced,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PermissionRulesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? projectPath,
+    Value<String>? pattern,
+    Value<String>? level,
+    Value<String>? origin,
+    Value<String?>? createdWhere,
+    Value<String?>? replaced,
+    Value<DateTime>? createdAt,
+  }) {
+    return PermissionRulesCompanion(
+      id: id ?? this.id,
+      projectPath: projectPath ?? this.projectPath,
+      pattern: pattern ?? this.pattern,
+      level: level ?? this.level,
+      origin: origin ?? this.origin,
+      createdWhere: createdWhere ?? this.createdWhere,
+      replaced: replaced ?? this.replaced,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (projectPath.present) {
+      map['project_path'] = Variable<String>(projectPath.value);
+    }
+    if (pattern.present) {
+      map['pattern'] = Variable<String>(pattern.value);
+    }
+    if (level.present) {
+      map['level'] = Variable<String>(level.value);
+    }
+    if (origin.present) {
+      map['origin'] = Variable<String>(origin.value);
+    }
+    if (createdWhere.present) {
+      map['created_where'] = Variable<String>(createdWhere.value);
+    }
+    if (replaced.present) {
+      map['replaced'] = Variable<String>(replaced.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PermissionRulesCompanion(')
+          ..write('id: $id, ')
+          ..write('projectPath: $projectPath, ')
+          ..write('pattern: $pattern, ')
+          ..write('level: $level, ')
+          ..write('origin: $origin, ')
+          ..write('createdWhere: $createdWhere, ')
+          ..write('replaced: $replaced, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -26531,6 +27058,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BugScansTable bugScans = $BugScansTable(this);
   late final $BugFindingsTable bugFindings = $BugFindingsTable(this);
   late final $BugSuspicionsTable bugSuspicions = $BugSuspicionsTable(this);
+  late final $PermissionRulesTable permissionRules = $PermissionRulesTable(
+    this,
+  );
   late final Index runContextsSession = Index(
     'run_contexts_session',
     'CREATE INDEX run_contexts_session ON run_contexts (session_id, created_at)',
@@ -26625,6 +27155,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bugScans,
     bugFindings,
     bugSuspicions,
+    permissionRules,
     runContextsSession,
     snippetsBodyHash,
     activityEventsAt,
@@ -48934,6 +49465,276 @@ typedef $$BugSuspicionsTableProcessedTableManager =
       BugSuspicionRow,
       PrefetchHooks Function({bool scanId})
     >;
+typedef $$PermissionRulesTableCreateCompanionBuilder =
+    PermissionRulesCompanion Function({
+      Value<int> id,
+      required String projectPath,
+      required String pattern,
+      required String level,
+      required String origin,
+      Value<String?> createdWhere,
+      Value<String?> replaced,
+      required DateTime createdAt,
+    });
+typedef $$PermissionRulesTableUpdateCompanionBuilder =
+    PermissionRulesCompanion Function({
+      Value<int> id,
+      Value<String> projectPath,
+      Value<String> pattern,
+      Value<String> level,
+      Value<String> origin,
+      Value<String?> createdWhere,
+      Value<String?> replaced,
+      Value<DateTime> createdAt,
+    });
+
+class $$PermissionRulesTableFilterComposer
+    extends Composer<_$AppDatabase, $PermissionRulesTable> {
+  $$PermissionRulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectPath => $composableBuilder(
+    column: $table.projectPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pattern => $composableBuilder(
+    column: $table.pattern,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdWhere => $composableBuilder(
+    column: $table.createdWhere,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get replaced => $composableBuilder(
+    column: $table.replaced,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PermissionRulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $PermissionRulesTable> {
+  $$PermissionRulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectPath => $composableBuilder(
+    column: $table.projectPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pattern => $composableBuilder(
+    column: $table.pattern,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdWhere => $composableBuilder(
+    column: $table.createdWhere,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get replaced => $composableBuilder(
+    column: $table.replaced,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PermissionRulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PermissionRulesTable> {
+  $$PermissionRulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectPath => $composableBuilder(
+    column: $table.projectPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pattern =>
+      $composableBuilder(column: $table.pattern, builder: (column) => column);
+
+  GeneratedColumn<String> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
+
+  GeneratedColumn<String> get origin =>
+      $composableBuilder(column: $table.origin, builder: (column) => column);
+
+  GeneratedColumn<String> get createdWhere => $composableBuilder(
+    column: $table.createdWhere,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get replaced =>
+      $composableBuilder(column: $table.replaced, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PermissionRulesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PermissionRulesTable,
+          PermissionRuleRow,
+          $$PermissionRulesTableFilterComposer,
+          $$PermissionRulesTableOrderingComposer,
+          $$PermissionRulesTableAnnotationComposer,
+          $$PermissionRulesTableCreateCompanionBuilder,
+          $$PermissionRulesTableUpdateCompanionBuilder,
+          (
+            PermissionRuleRow,
+            BaseReferences<
+              _$AppDatabase,
+              $PermissionRulesTable,
+              PermissionRuleRow
+            >,
+          ),
+          PermissionRuleRow,
+          PrefetchHooks Function()
+        > {
+  $$PermissionRulesTableTableManager(
+    _$AppDatabase db,
+    $PermissionRulesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PermissionRulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PermissionRulesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PermissionRulesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> projectPath = const Value.absent(),
+                Value<String> pattern = const Value.absent(),
+                Value<String> level = const Value.absent(),
+                Value<String> origin = const Value.absent(),
+                Value<String?> createdWhere = const Value.absent(),
+                Value<String?> replaced = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => PermissionRulesCompanion(
+                id: id,
+                projectPath: projectPath,
+                pattern: pattern,
+                level: level,
+                origin: origin,
+                createdWhere: createdWhere,
+                replaced: replaced,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String projectPath,
+                required String pattern,
+                required String level,
+                required String origin,
+                Value<String?> createdWhere = const Value.absent(),
+                Value<String?> replaced = const Value.absent(),
+                required DateTime createdAt,
+              }) => PermissionRulesCompanion.insert(
+                id: id,
+                projectPath: projectPath,
+                pattern: pattern,
+                level: level,
+                origin: origin,
+                createdWhere: createdWhere,
+                replaced: replaced,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PermissionRulesTable, PermissionRuleRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PermissionRulesTable,
+                    PermissionRuleRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PermissionRulesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PermissionRulesTable,
+      PermissionRuleRow,
+      $$PermissionRulesTableFilterComposer,
+      $$PermissionRulesTableOrderingComposer,
+      $$PermissionRulesTableAnnotationComposer,
+      $$PermissionRulesTableCreateCompanionBuilder,
+      $$PermissionRulesTableUpdateCompanionBuilder,
+      (
+        PermissionRuleRow,
+        BaseReferences<_$AppDatabase, $PermissionRulesTable, PermissionRuleRow>,
+      ),
+      PermissionRuleRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -49012,4 +49813,6 @@ class $AppDatabaseManager {
       $$BugFindingsTableTableManager(_db, _db.bugFindings);
   $$BugSuspicionsTableTableManager get bugSuspicions =>
       $$BugSuspicionsTableTableManager(_db, _db.bugSuspicions);
+  $$PermissionRulesTableTableManager get permissionRules =>
+      $$PermissionRulesTableTableManager(_db, _db.permissionRules);
 }
