@@ -2791,6 +2791,7 @@ class SpecRunner {
           key: GateKeys.of(failed.name),
           fingerprint: failureFingerprint(failed),
         ),
+        stop: const GateStop(GateStopKind.manual),
       );
     }
     final rows = await _ref.read(specStepsRepoProvider).bySpec(spec.id);
@@ -2820,6 +2821,9 @@ class SpecRunner {
       // says why, as before the ladder ("Opus é o topo da escada", R4).
       return _GateStep(
         decision,
+        stop: decision.reaction == GateReaction.stop
+            ? const GateStop(GateStopKind.ladder)
+            : null,
         topOfLadder:
             !canEscalate && decision.skipped.contains(GateReaction.escalate),
       );
@@ -2829,6 +2833,7 @@ class SpecRunner {
     // that hits the limit goes to the other provider, as today; without
     // one the step stops at `cota-maxima`.
     int? quota;
+    DateTime? resetsAt;
     if (!(auto &&
         _ref.read(quotaDiverterProvider).onQuota &&
         await _quotaReserveReady(step, rows))) {
@@ -2836,14 +2841,16 @@ class SpecRunner {
       final used = w?.usedPercent;
       if (used != null && !planWindowExpired(w!.resetsAt, DateTime.now())) {
         quota = used.round();
+        resetsAt = w.resetsAt;
       }
     }
-    final why = gateBudgetStop(
+    final why = gateBudgetStopOf(
       next: decision.reaction,
       spentTokens: trail.spent,
       stepTokenCap: config.gate.stepTokenCap,
       quotaMax: config.gate.quotaMax,
       quotaPercent: quota,
+      resetsAt: resetsAt,
     );
     if (why == null) return _GateStep(decision);
     return _GateStep(
@@ -2853,7 +2860,7 @@ class SpecRunner {
         fingerprint: decision.fingerprint,
         sameFailure: decision.sameFailure,
       ),
-      why: why,
+      stop: why,
     );
   }
 
@@ -3077,6 +3084,15 @@ class SpecRunner {
         await _closeRequirements(specId, steps, sessionId: s.id);
         await _continue(s);
       case GateReaction.stop || GateReaction.rerun:
+        // R13: the reason, in the report, for the panel, the modal and the
+        // card (a restart keeps it).
+        await repo.setGate(
+          specId,
+          steps,
+          report: report
+              .withStop(next.stop ?? const GateStop(GateStopKind.ladder))
+              .encode(),
+        );
         for (final st in steps) {
           await repo.set(specId, st, StepStatus.needsInput, sessionId: s.id);
         }
@@ -3166,12 +3182,14 @@ class SpecRunner {
     );
     final ids = steps.join(', ');
     if (rung == null) {
-      await _recordRuns(s, steps, StepRunResult.failed);
-      await _manager.note(
-        s.id,
-        '$ids aguarda você: '
-        '${escalationStopReason(current, escalations, orchestrator)}.',
+      final reason = escalationStopReason(current, escalations, orchestrator);
+      await _markStop(
+        specId,
+        steps,
+        GateStop(GateStopKind.top, detail: reason),
       );
+      await _recordRuns(s, steps, StepRunResult.failed);
+      await _manager.note(s.id, '$ids aguarda você: $reason.');
       return;
     }
     if (rung.ask) {
@@ -3187,6 +3205,20 @@ class SpecRunner {
     // The next session needs the gate free.
     _gates.remove(specId);
     await _escalate(session, steps, rung, from: current);
+  }
+
+  /// Keeps [stop] in the failed reports of [steps] (R13).
+  Future<void> _markStop(int specId, List<String> steps, GateStop stop) async {
+    final repo = _ref.read(specStepsRepoProvider);
+    final rows = await repo.bySpec(specId);
+    for (final step in steps) {
+      final raw = rows.where((r) => r.step == step).firstOrNull?.gateReport;
+      final report = GateReport.decode(raw);
+      if (report == null || report.ok) continue;
+      await repo.setGate(specId, [
+        step,
+      ], report: report.withStop(stop).encode());
+    }
   }
 
   /// The rung a step waiting after a failed gate in Automático can go to
@@ -3440,9 +3472,10 @@ class SpecRunner {
   }
 
   /// "Corrigir e verificar": the steps the last gate refused go back to
-  /// their session (resumed when it has no process) with the failure; its
-  /// `ETAPA CONCLUÍDA` runs the gate again, with the attempts restarted, and
-  /// a pass goes on as usual (next step, Review, autopilot).
+  /// their session (resumed when it has no process) with the failure; the
+  /// end of its turn (with `ETAPA CONCLUÍDA` or not, as the ladder's
+  /// `corrigir`) runs the gate again, with the attempts restarted, and a
+  /// pass goes on as usual (next step, Review, autopilot).
   Future<void> fixGate(int specId) async {
     if (_ref.read(gateRunningProvider).contains(specId)) {
       throw const SpecRunException('A verificação ainda está rodando.');
@@ -3465,6 +3498,9 @@ class SpecRunner {
       throw const SpecRunException('Nenhuma etapa aguardando verificação.');
     }
     await repo.setGate(specId, steps, report: raw, attempts: 0);
+    // As the ladder's `corrigir`: the end of this turn runs the gate even
+    // without `ETAPA CONCLUÍDA`, or the step would wait in silence.
+    (await _trailOf(specId, steps.first, 0)).awaiting = [...steps];
     await _manager.send(s.id, gateRetryMessage(report, steps));
   }
 
@@ -3499,6 +3535,7 @@ class SpecRunner {
     await repo.setWaived(specId, [step], report: null);
     await repo.setGate(specId, [step], report: raw, attempts: 0);
     await repo.set(specId, step, StepStatus.needsInput, sessionId: s.id);
+    (await _trailOf(specId, step, 0)).awaiting = [step];
     await _manager.send(s.id, gateRetryMessage(report, [step]));
   }
 
@@ -4287,10 +4324,18 @@ class _GateTrail {
 
 /// A decision of the ladder and, for a stop by the cap or the quota, why.
 class _GateStep {
-  const _GateStep(this.decision, {this.why, this.topOfLadder = false});
+  const _GateStep(this.decision, {this.stop, this.topOfLadder = false});
 
   final GateDecision decision;
-  final String? why;
+
+  /// Why the step stops, when it does (R13): kept in its report.
+  final GateStop? stop;
+
+  /// The cap or the quota stopped it (R7, R8): the note says so.
+  String? get why =>
+      stop?.kind == GateStopKind.cap || stop?.kind == GateStopKind.quota
+      ? stop!.why
+      : null;
 
   /// The ladder's `escalar` was skipped because no rung is left (the top,
   /// no escalation left): the stop explains it ([SpecRunner._afterFailure]).

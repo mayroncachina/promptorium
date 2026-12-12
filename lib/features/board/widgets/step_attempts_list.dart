@@ -458,9 +458,21 @@ class StepAttemptsSection extends ConsumerWidget {
   }
 }
 
-/// The stopped step (SPEC-119 R13): what the ladder tried before [report]
-/// stopped it, as a sentence ("Rerodou 1×, corrigiu 2×…") and the list.
-/// Nothing when the step had no automatic attempt.
+/// "Teto da etapa:" + "412 mil de 400 mil tokens nas tentativas…": why a
+/// step stopped on [report] (SPEC-119 R13), as the bold start and the rest.
+/// A report kept before the reason was ([GateReport.stop] null) says only
+/// that the step waits.
+(String, String) gateStopText(GateReport report) {
+  final stop = report.stop;
+  if (stop == null) return ('Aguarda você.', '');
+  return (stop.title, stop.body);
+}
+
+/// The stopped step (SPEC-119 R13): why it stopped ([GateReport.stop]: the
+/// ladder, the cap, the quota, the top of the model ladder, the person's
+/// check), what the ladder tried before, as a sentence ("Rerodou 1×,
+/// corrigiu 2×…"), and the list. Nothing when the step had no automatic
+/// attempt and no kept reason.
 class StoppedStepSummary extends ConsumerWidget {
   const StoppedStepSummary({
     super.key,
@@ -485,9 +497,16 @@ class StoppedStepSummary extends ConsumerWidget {
         const <StepRun>[];
     final attempts = gateAttemptsOf(rows);
     final failed = report.failures.firstOrNull;
-    if (attempts.isEmpty || failed == null) return const SizedBox.shrink();
-    final same = attempts.last.fingerprint == failureFingerprint(failed);
-    final summary = gateTrailSummary(attempts, report, sameFailure: same);
+    if (failed == null || (attempts.isEmpty && report.stop == null)) {
+      return const SizedBox.shrink();
+    }
+    final same =
+        attempts.isNotEmpty &&
+        attempts.last.fingerprint == failureFingerprint(failed);
+    final summary = attempts.isEmpty
+        ? ''
+        : gateTrailSummary(attempts, report, sameFailure: same);
+    final (title, body) = gateStopText(report);
     final text = summary.isEmpty
         ? ''
         // The notes are Markdown; here the check name goes plain.
@@ -513,12 +532,14 @@ class StoppedStepSummary extends ConsumerWidget {
               TextSpan(
                 children: [
                   TextSpan(
-                    text: '$step: a escada chegou em "parar". ',
+                    text: '$step · $title ',
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       color: AppColors.amberLight,
                     ),
                   ),
+                  if (body.isNotEmpty)
+                    TextSpan(text: text.isEmpty ? body : '$body '),
                   TextSpan(text: text),
                 ],
               ),

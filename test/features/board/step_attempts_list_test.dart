@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
+import 'package:promptorium/features/board/board_screen.dart' show GateStopBox;
 import 'package:promptorium/features/board/gate_policy.dart';
 import 'package:promptorium/features/board/step_gate.dart';
 import 'package:promptorium/features/board/widgets/step_attempts_list.dart';
@@ -209,5 +211,138 @@ void main() {
       ),
     );
     expect(find.byKey(const ValueKey('step-attempts')), findsNothing);
+  });
+
+  group('stopped step: the real reason (R13)', () {
+    final failed = GateReport(
+      at: _t0,
+      checks: const [GateCheck(name: 'testes', ok: false, output: 'x')],
+    );
+    final fix = [
+      _row(
+        StepRunResult.retried,
+        reaction: 'corrigir',
+        check: 'testes',
+        fingerprint: 'f1',
+        tokens: 101000,
+      ),
+      _row(StepRunResult.failed, minute: 6),
+    ];
+
+    Future<String> summaryOf(WidgetTester tester, GateReport report) async {
+      await tester.binding.setSurfaceSize(const Size(700, 500));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            stepAttemptRunsProvider.overrideWith(
+              (ref, key) => Stream.value(fix),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: Scaffold(
+              body: StoppedStepSummary(specId: 1, step: 'R3', report: report),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      return tester
+          .widget<Text>(find.byKey(const ValueKey('stopped-step-summary-R3')))
+          .textSpan!
+          .toPlainText();
+    }
+
+    test('GateStop survives the report\'s JSON', () {
+      final stops = [
+        const GateStop(GateStopKind.ladder),
+        const GateStop(GateStopKind.cap, spent: 101000, cap: 1000),
+        GateStop(
+          GateStopKind.quota,
+          percent: 91,
+          limit: 90,
+          resetsAt: DateTime.utc(2026, 12, 10, 4, 12),
+        ),
+        const GateStop(GateStopKind.top, detail: 'Opus é o topo da escada'),
+        const GateStop(GateStopKind.manual),
+      ];
+      for (final stop in stops) {
+        final back = GateReport.decode(failed.withStop(stop).encode())!;
+        expect(back.stop, stop);
+        expect(back.summary, 'testes');
+      }
+      expect(GateReport.decode(failed.encode())!.stop, isNull);
+    });
+
+    testWidgets('the cap: not "a escada chegou em parar"', (tester) async {
+      final text = await summaryOf(
+        tester,
+        failed.withStop(
+          const GateStop(GateStopKind.cap, spent: 101000, cap: 1000),
+        ),
+      );
+      expect(text, startsWith('R3 · Teto da etapa: 101 mil de 1 mil tokens'));
+      expect(text, contains('Nenhuma tentativa nova começou.'));
+      expect(text, contains('Corrigiu 1×'));
+      expect(text, isNot(contains('chegou em "parar"')));
+    });
+
+    testWidgets('the quota', (tester) async {
+      final text = await summaryOf(
+        tester,
+        failed.withStop(
+          const GateStop(GateStopKind.quota, percent: 91, limit: 90),
+        ),
+      );
+      expect(
+        text,
+        startsWith(
+          'R3 · Cota: janela de 5 h em 91% (limite 90%). O app não tentou '
+          'de novo.',
+        ),
+      );
+    });
+
+    testWidgets('the ladder, and a report kept before the reason', (
+      tester,
+    ) async {
+      expect(
+        await summaryOf(
+          tester,
+          failed.withStop(const GateStop(GateStopKind.ladder)),
+        ),
+        startsWith('R3 · A escada chegou em "parar". Corrigiu 1×'),
+      );
+      expect(
+        await summaryOf(tester, failed),
+        startsWith('R3 · Aguarda você. Corrigiu 1×'),
+      );
+    });
+
+    testWidgets('the card says the reason too (mockup 6)', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: GateStopBox(
+              step: 'R4',
+              report: failed.withStop(
+                const GateStop(GateStopKind.cap, spent: 412000, cap: 400000),
+              ),
+            ),
+          ),
+        ),
+      );
+      final text = tester
+          .widget<Text>(find.byType(Text))
+          .textSpan!
+          .toPlainText();
+      expect(
+        text,
+        'R4 · Teto da etapa: 412 mil de 400 mil tokens nas tentativas. '
+        'Nenhuma tentativa nova começou.',
+      );
+    });
   });
 }

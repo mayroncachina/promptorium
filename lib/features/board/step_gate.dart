@@ -75,13 +75,26 @@ class GateCheck {
 /// Result of [StepGate.run] (stored as JSON in `spec_steps.gate_report`).
 @immutable
 class GateReport {
-  const GateReport({required this.checks, required this.at, this.attempt = 0});
+  const GateReport({
+    required this.checks,
+    required this.at,
+    this.attempt = 0,
+    this.stop,
+  });
 
   final List<GateCheck> checks;
   final DateTime at;
 
   /// Automatic resends already made when this report was taken.
   final int attempt;
+
+  /// Why the step stopped on this report (SPEC-119 R13); null = it did not
+  /// stop, or it stopped before the reason was kept.
+  final GateStop? stop;
+
+  /// This report with the reason the step stopped on it.
+  GateReport withStop(GateStop? stop) =>
+      GateReport(checks: checks, at: at, attempt: attempt, stop: stop);
 
   bool get ok => checks.every((c) => c.ok);
 
@@ -110,6 +123,7 @@ class GateReport {
     'em': at.toIso8601String(),
     'tentativa': attempt,
     'checks': [for (final c in checks) c.toJson()],
+    if (stop != null) 'parada': stop!.toJson(),
   });
 
   static GateReport? decode(String? text) {
@@ -124,12 +138,160 @@ class GateReport {
           for (final c in (j['checks'] as List? ?? const []))
             if (c is Map) GateCheck.fromJson(c.cast<String, Object?>()),
         ],
+        stop: GateStop.fromJson(j['parada']),
       );
     } on FormatException {
       return null;
     }
   }
 }
+
+/// What stopped a step on a failed gate (SPEC-119 R13).
+enum GateStopKind {
+  /// The ladder reached `parar`.
+  ladder('escada'),
+
+  /// The step's token cap (R7).
+  cap('teto'),
+
+  /// The 5 h window of the provider (R8).
+  quota('cota'),
+
+  /// The ladder's `escalar` had no model left (R4).
+  top('topo'),
+
+  /// "Verificar de novo": the person's check, without a reaction.
+  manual('manual');
+
+  const GateStopKind(this.key);
+
+  /// The value in `gate_report`.
+  final String key;
+
+  static GateStopKind? fromKey(Object? key) =>
+      values.where((k) => k.key == key).firstOrNull;
+}
+
+/// Why a step stopped on a failed gate (SPEC-119 R13), kept in its report
+/// (`spec_steps.gate_report`) so the panel, the modal and the card say the
+/// real reason after a restart too.
+@immutable
+class GateStop {
+  const GateStop(
+    this.kind, {
+    this.spent,
+    this.cap,
+    this.percent,
+    this.limit,
+    this.resetsAt,
+    this.detail,
+  });
+
+  final GateStopKind kind;
+
+  /// Tokens of the attempts and the cap ([GateStopKind.cap]).
+  final int? spent;
+  final int? cap;
+
+  /// Use of the 5 h window, its limit and its renewal ([GateStopKind.quota]).
+  final int? percent;
+  final int? limit;
+  final DateTime? resetsAt;
+
+  /// Why the model ladder ended ([GateStopKind.top]).
+  final String? detail;
+
+  /// For the timeline: "teto de 400 mil tokens da etapa (412 mil gastos)".
+  String get why => switch (kind) {
+    GateStopKind.ladder => 'a escada chegou em "parar"',
+    GateStopKind.cap =>
+      'teto de ${gateThousands(cap ?? 0)} tokens da etapa '
+          '(${gateThousands(spent ?? 0)} gastos)',
+    GateStopKind.quota =>
+      'janela de 5 h em ${percent ?? 0}% (limite ${limit ?? 0}%)',
+    GateStopKind.top => detail ?? 'a escada de modelos chegou ao topo',
+    GateStopKind.manual => 'você pediu para verificar de novo',
+  };
+
+  /// The bold start of the explanation (mockup 6: "Teto da etapa:").
+  String get title => switch (kind) {
+    GateStopKind.ladder => 'A escada chegou em "parar".',
+    GateStopKind.cap => 'Teto da etapa:',
+    GateStopKind.quota => 'Cota:',
+    GateStopKind.top => 'Topo da escada de modelos:',
+    GateStopKind.manual => 'Verificação pedida por você:',
+  };
+
+  /// What follows [title] (empty for the ladder: the summary of the
+  /// attempts says it).
+  String get body {
+    switch (kind) {
+      case GateStopKind.ladder:
+        return '';
+      case GateStopKind.cap:
+        return '${gateThousands(spent ?? 0)} de ${gateThousands(cap ?? 0)} '
+            'tokens nas tentativas. Nenhuma tentativa nova começou.';
+      case GateStopKind.quota:
+        final at = resetsAt?.toLocal();
+        String two(int n) => n.toString().padLeft(2, '0');
+        return 'janela de 5 h em ${percent ?? 0}% (limite ${limit ?? 0}%).'
+            '${at == null ? '' : ' Renova às ${two(at.hour)}:${two(at.minute)}.'}'
+            ' O app não tentou de novo.';
+      case GateStopKind.top:
+        final d = detail ?? 'não há modelo acima';
+        return '${d[0].toUpperCase()}${d.substring(1)}.';
+      case GateStopKind.manual:
+        return 'a falha espera você; o app não reage sozinho a um '
+            '"Verificar de novo".';
+    }
+  }
+
+  Map<String, Object?> toJson() => {
+    'tipo': kind.key,
+    if (spent != null) 'gasto': spent,
+    if (cap != null) 'teto': cap,
+    if (percent != null) 'cota': percent,
+    if (limit != null) 'limite': limit,
+    if (resetsAt != null) 'renova': resetsAt!.toIso8601String(),
+    if (detail != null) 'motivo': detail,
+  };
+
+  static GateStop? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final kind = GateStopKind.fromKey(j['tipo']);
+    if (kind == null) return null;
+    int? n(Object? v) => v is num ? v.toInt() : null;
+    return GateStop(
+      kind,
+      spent: n(j['gasto']),
+      cap: n(j['teto']),
+      percent: n(j['cota']),
+      limit: n(j['limite']),
+      resetsAt: j['renova'] is String
+          ? DateTime.tryParse(j['renova'] as String)
+          : null,
+      detail: j['motivo'] is String ? j['motivo'] as String : null,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is GateStop &&
+      other.kind == kind &&
+      other.spent == spent &&
+      other.cap == cap &&
+      other.percent == percent &&
+      other.limit == limit &&
+      other.resetsAt == resetsAt &&
+      other.detail == detail;
+
+  @override
+  int get hashCode =>
+      Object.hash(kind, spent, cap, percent, limit, resetsAt, detail);
+}
+
+/// "412 mil" / "800".
+String gateThousands(int n) => n >= 1000 ? '${(n / 1000).round()} mil' : '$n';
 
 /// Last [lines] lines of [text] (the end of a test run has the summary).
 String tailLines(String text, int lines) {
