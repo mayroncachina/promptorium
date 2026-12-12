@@ -27,6 +27,8 @@ import '../sessions/handoff/continue_link.dart';
 import '../sessions/handoff/session_summary.dart' show sessionSummary;
 import '../sessions/timeline_provider.dart';
 import '../sessions/restore/restore_service.dart' show restoreServiceProvider;
+import '../context/run_context_collector.dart' show RunAddition;
+import '../sessions/run_context_capture.dart';
 import '../sessions/session_manager.dart';
 import '../project/spec_auto_planner.dart';
 import '../project/project_config.dart';
@@ -1170,6 +1172,7 @@ class SpecRunner {
     );
     ProviderCapabilities capsOf(DuelAttempt? attempt) =>
         attempt == null ? caps : capabilitiesFor(attempt.provider);
+    final memory = ProjectMemory.loadSync(ws.path).toPrompt();
     NewSessionRequest request({
       required String path,
       required String branch,
@@ -1177,41 +1180,68 @@ class SpecRunner {
       int? duelId,
       Map<String, String>? environment,
       DuelAttempt? attempt,
-    }) => NewSessionRequest(
-      workspace: ws,
-      provider: runOf(attempt).provider,
-      title: '${specSessionTitle(spec!, steps, todo)}$suffix',
-      prompt: specStepPrompt(
-        spec: spec,
+    }) {
+      final subagents = capsOf(attempt).supports(ProviderCapability.subagents)
+          ? specSubagents
+          : const <SpecSubagent>[];
+      final prompt = specStepPrompt(
+        spec: spec!,
         specText: text,
         steps: steps,
         todo: todo,
-        subagents: capsOf(attempt).supports(ProviderCapability.subagents)
-            ? specSubagents
-            : const [],
+        subagents: subagents,
         testCommand: config.testCommand,
         previousAttempt: previousAttempt,
         previousAttemptHeading: previousAttemptHeading,
         context: context,
-        memory: ProjectMemory.loadSync(ws.path).toPrompt(),
+        memory: memory,
         debtReminder: debtReminder,
-      ),
-      parentSessionId: handoff?.record.fromId,
-      startEvent: handoff?.record.toJson(),
-      agent: capsOf(attempt).supports(ProviderCapability.agentFiles)
-          ? runAgent
-          : null,
-      model: attempt == null ? runModel : runOf(attempt).model,
-      effort: attempt == null ? runEffort : runOf(attempt).effort,
-      permissionMode: attempt == null ? runMode : runOf(attempt).mode,
-      specId: specId,
-      steps: todo.join(','),
-      worktreePath: path,
-      branch: branch,
-      baseBranch: wt.base,
-      environment: environment ?? env,
-      duelId: duelId,
-    );
+      );
+      final subagentLines = subagentPlan(subagents, steps: steps, todo: todo);
+      return NewSessionRequest(
+        workspace: ws,
+        provider: runOf(attempt).provider,
+        title: '${specSessionTitle(spec, steps, todo)}$suffix',
+        prompt: prompt,
+        // SPEC-121 R7, R8: what the app added, by label (hash only).
+        runContext: RunContextExtras(
+          stepKind: plan?.kind.name,
+          quotaDivert: decision?.reason?.stored,
+          additions: [
+            RunAddition('modelo do prompt da etapa', prompt),
+            if (subagentLines.isNotEmpty)
+              RunAddition(
+                'instruções de subagente: ${subagentLines.length}',
+                subagentLines.join('\n'),
+              ),
+            if (memory.trim().isNotEmpty)
+              RunAddition('memória do projeto', memory),
+            if (previousAttempt != null && previousAttempt.trim().isNotEmpty)
+              RunAddition('tentativa anterior', previousAttempt),
+            if (context != null && context.trim().isNotEmpty)
+              RunAddition('texto livre do Executar', context),
+            if (debtReminder != null && debtReminder.trim().isNotEmpty)
+              RunAddition('lembrete de débitos', debtReminder),
+          ],
+        ),
+        parentSessionId: handoff?.record.fromId,
+        startEvent: handoff?.record.toJson(),
+        agent: capsOf(attempt).supports(ProviderCapability.agentFiles)
+            ? runAgent
+            : null,
+        model: attempt == null ? runModel : runOf(attempt).model,
+        effort: attempt == null ? runEffort : runOf(attempt).effort,
+        permissionMode: attempt == null ? runMode : runOf(attempt).mode,
+        specId: specId,
+        steps: todo.join(','),
+        worktreePath: path,
+        branch: branch,
+        baseBranch: wt.base,
+        environment: environment ?? env,
+        duelId: duelId,
+      );
+    }
+
     if (!duel) {
       final id = await _manager.create(
         request(path: wt.path, branch: wt.branch),
@@ -2926,6 +2956,7 @@ class SpecRunner {
               fingerprint: decision.fingerprint,
             );
         trail.openRows.add(id);
+        await _linkContext(id, session.id);
       }
     } catch (e) {
       debugPrint('sessão ${s.id}: tentativa não gravada — $e');
@@ -2966,7 +2997,12 @@ class SpecRunner {
               tokens: tokens ~/ rows.length,
               model: keepModel ? null : session.model,
               provider: keepModel ? null : session.provider,
+              // E2E B7: the session of the row is the one of its record
+              // (a `refazer` answered in a new session).
+              sessionId: keepModel ? null : session.id,
             );
+        // SPEC-121: the run that answered is the session that ran it.
+        if (!keepModel) await _linkContext(id, session.id);
       }
     } catch (e) {
       debugPrint('sessão ${s.id}: tentativa não fechada — $e');
@@ -3332,7 +3368,7 @@ class SpecRunner {
       final share = session.costUsd / parts;
       final stored = _ref.read(quotaDiverterProvider).divertOf(specId);
       for (final step in steps) {
-        await _ref
+        final runId = await _ref
             .read(stepRunsRepoProvider)
             .add(
               specId: specId,
@@ -3357,6 +3393,7 @@ class SpecRunner {
                               : null))
                       ?.stored,
             );
+        await _linkContext(runId, session.id);
       }
     } catch (e) {
       debugPrint('sessão ${s.id}: tentativa não gravada — $e');
@@ -3953,6 +3990,19 @@ class SpecRunner {
         'Cota do ${planProviderLabel(runProvider)} renovou · '
         '${todo.join(', ')} volta ao plano: ${rule.fullLabel}.',
       );
+    }
+  }
+
+  /// SPEC-121 R11: points [stepRunId] to the context record of the run of
+  /// [sessionId]. Never throws (the record is a help, not the run).
+  Future<void> _linkContext(int stepRunId, String sessionId) async {
+    try {
+      final cid = await _manager.runContextOf(sessionId);
+      if (cid != null) {
+        await _ref.read(runContextsRepoProvider).linkStepRun(stepRunId, cid);
+      }
+    } catch (e) {
+      debugPrint('tentativa $stepRunId: contexto não ligado — $e');
     }
   }
 

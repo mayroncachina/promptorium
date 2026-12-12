@@ -132,7 +132,7 @@ void main() {
         home: Scaffold(
           body: StepAttemptsList(
             rows: canvas,
-            trailing: (a) => Text('x${a.id}'),
+            trailing: (a, n) => n == 0 ? null : Text('x${a.id}'),
           ),
         ),
       ),
