@@ -13677,6 +13677,17 @@ class $SpecDuelsTable extends SpecDuels
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _verdictMeta = const VerificationMeta(
+    'verdict',
+  );
+  @override
+  late final GeneratedColumn<String> verdict = GeneratedColumn<String>(
+    'verdict',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -13694,6 +13705,7 @@ class $SpecDuelsTable extends SpecDuels
     state,
     chosen,
     createdAt,
+    verdict,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13808,6 +13820,12 @@ class $SpecDuelsTable extends SpecDuels
         createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     }
+    if (data.containsKey('verdict')) {
+      context.handle(
+        _verdictMeta,
+        verdict.isAcceptableOrUnknown(data['verdict']!, _verdictMeta),
+      );
+    }
     return context;
   }
 
@@ -13877,6 +13895,10 @@ class $SpecDuelsTable extends SpecDuels
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      verdict: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}verdict'],
+      ),
     );
   }
 
@@ -13912,6 +13934,10 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
   /// `A` / `B` once chosen.
   final String? chosen;
   final DateTime createdAt;
+
+  /// The judge's verdict (schema v46, SPEC-124 R11): JSON of
+  /// `JudgeVerdict`, null until one is asked.
+  final String? verdict;
   const SpecDuel({
     required this.id,
     required this.specId,
@@ -13928,6 +13954,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
     required this.state,
     this.chosen,
     required this.createdAt,
+    this.verdict,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -13957,6 +13984,9 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
       map['chosen'] = Variable<String>(chosen);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || verdict != null) {
+      map['verdict'] = Variable<String>(verdict);
+    }
     return map;
   }
 
@@ -13987,6 +14017,9 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
           ? const Value.absent()
           : Value(chosen),
       createdAt: Value(createdAt),
+      verdict: verdict == null && nullToAbsent
+          ? const Value.absent()
+          : Value(verdict),
     );
   }
 
@@ -14011,6 +14044,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
       state: serializer.fromJson<String>(json['state']),
       chosen: serializer.fromJson<String?>(json['chosen']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      verdict: serializer.fromJson<String?>(json['verdict']),
     );
   }
   @override
@@ -14032,6 +14066,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
       'state': serializer.toJson<String>(state),
       'chosen': serializer.toJson<String?>(chosen),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'verdict': serializer.toJson<String?>(verdict),
     };
   }
 
@@ -14051,6 +14086,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
     String? state,
     Value<String?> chosen = const Value.absent(),
     DateTime? createdAt,
+    Value<String?> verdict = const Value.absent(),
   }) => SpecDuel(
     id: id ?? this.id,
     specId: specId ?? this.specId,
@@ -14067,6 +14103,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
     state: state ?? this.state,
     chosen: chosen.present ? chosen.value : this.chosen,
     createdAt: createdAt ?? this.createdAt,
+    verdict: verdict.present ? verdict.value : this.verdict,
   );
   SpecDuel copyWithCompanion(SpecDuelsCompanion data) {
     return SpecDuel(
@@ -14085,6 +14122,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
       state: data.state.present ? data.state.value : this.state,
       chosen: data.chosen.present ? data.chosen.value : this.chosen,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      verdict: data.verdict.present ? data.verdict.value : this.verdict,
     );
   }
 
@@ -14105,7 +14143,8 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
           ..write('reportB: $reportB, ')
           ..write('state: $state, ')
           ..write('chosen: $chosen, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('verdict: $verdict')
           ..write(')'))
         .toString();
   }
@@ -14127,6 +14166,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
     state,
     chosen,
     createdAt,
+    verdict,
   );
   @override
   bool operator ==(Object other) =>
@@ -14146,7 +14186,8 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
           other.reportB == this.reportB &&
           other.state == this.state &&
           other.chosen == this.chosen &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.verdict == this.verdict);
 }
 
 class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
@@ -14165,6 +14206,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
   final Value<String> state;
   final Value<String?> chosen;
   final Value<DateTime> createdAt;
+  final Value<String?> verdict;
   const SpecDuelsCompanion({
     this.id = const Value.absent(),
     this.specId = const Value.absent(),
@@ -14181,6 +14223,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     this.state = const Value.absent(),
     this.chosen = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.verdict = const Value.absent(),
   });
   SpecDuelsCompanion.insert({
     this.id = const Value.absent(),
@@ -14198,6 +14241,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     this.state = const Value.absent(),
     this.chosen = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.verdict = const Value.absent(),
   }) : specId = Value(specId),
        steps = Value(steps),
        baseSha = Value(baseSha),
@@ -14221,6 +14265,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     Expression<String>? state,
     Expression<String>? chosen,
     Expression<DateTime>? createdAt,
+    Expression<String>? verdict,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -14238,6 +14283,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
       if (state != null) 'state': state,
       if (chosen != null) 'chosen': chosen,
       if (createdAt != null) 'created_at': createdAt,
+      if (verdict != null) 'verdict': verdict,
     });
   }
 
@@ -14257,6 +14303,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     Value<String>? state,
     Value<String?>? chosen,
     Value<DateTime>? createdAt,
+    Value<String?>? verdict,
   }) {
     return SpecDuelsCompanion(
       id: id ?? this.id,
@@ -14274,6 +14321,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
       state: state ?? this.state,
       chosen: chosen ?? this.chosen,
       createdAt: createdAt ?? this.createdAt,
+      verdict: verdict ?? this.verdict,
     );
   }
 
@@ -14325,6 +14373,9 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (verdict.present) {
+      map['verdict'] = Variable<String>(verdict.value);
+    }
     return map;
   }
 
@@ -14345,7 +14396,8 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
           ..write('reportB: $reportB, ')
           ..write('state: $state, ')
           ..write('chosen: $chosen, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('verdict: $verdict')
           ..write(')'))
         .toString();
   }
@@ -40447,6 +40499,7 @@ typedef $$SpecDuelsTableCreateCompanionBuilder = SpecDuelsCompanion Function({
   Value<String> state,
   Value<String?> chosen,
   Value<DateTime> createdAt,
+  Value<String?> verdict,
 });
 typedef $$SpecDuelsTableUpdateCompanionBuilder = SpecDuelsCompanion Function({
   Value<int> id,
@@ -40464,6 +40517,7 @@ typedef $$SpecDuelsTableUpdateCompanionBuilder = SpecDuelsCompanion Function({
   Value<String> state,
   Value<String?> chosen,
   Value<DateTime> createdAt,
+  Value<String?> verdict,
 });
 
 final class $$SpecDuelsTableReferences
@@ -40564,6 +40618,11 @@ class $$SpecDuelsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get verdict => $composableBuilder(
+    column: $table.verdict,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -40670,6 +40729,11 @@ class $$SpecDuelsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get verdict => $composableBuilder(
+    column: $table.verdict,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SpecsTableOrderingComposer get specId {
     final $$SpecsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -40745,6 +40809,9 @@ class $$SpecDuelsTableAnnotationComposer
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
+  GeneratedColumn<String> get verdict =>
+      $composableBuilder(column: $table.verdict, builder: (column) => column);
+
   $$SpecsTableAnnotationComposer get specId {
     final $$SpecsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -40812,6 +40879,7 @@ class $$SpecDuelsTableTableManager
                 Value<String> state = const Value.absent(),
                 Value<String?> chosen = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> verdict = const Value.absent(),
               }) => SpecDuelsCompanion(
                 id: id,
                 specId: specId,
@@ -40828,6 +40896,7 @@ class $$SpecDuelsTableTableManager
                 state: state,
                 chosen: chosen,
                 createdAt: createdAt,
+                verdict: verdict,
               ),
           createCompanionCallback:
               ({
@@ -40846,6 +40915,7 @@ class $$SpecDuelsTableTableManager
                 Value<String> state = const Value.absent(),
                 Value<String?> chosen = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> verdict = const Value.absent(),
               }) => SpecDuelsCompanion.insert(
                 id: id,
                 specId: specId,
@@ -40862,6 +40932,7 @@ class $$SpecDuelsTableTableManager
                 state: state,
                 chosen: chosen,
                 createdAt: createdAt,
+                verdict: verdict,
               ),
           withReferenceMapper: (p0) => p0
               .map(

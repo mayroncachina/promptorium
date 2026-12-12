@@ -47,6 +47,7 @@ import '../issues/issue_state_watcher.dart';
 import '../bugs/bug_issue_watcher.dart' show bugIssueCheckProvider;
 import '../issues/widgets/issue_badge.dart';
 import 'widgets/card_extras.dart';
+import 'duel_judge.dart' show duelVerdictOf, judgeBadgeText;
 import 'widgets/duel_dialog.dart';
 import 'widgets/duel_start_dialog.dart';
 import 'widgets/gate_fix_badge.dart';
@@ -290,8 +291,13 @@ String boardAttentionReason(
   bool prepFailed = false,
   bool changedOnDisk = false,
   bool duelReady = false,
+  String? judge,
 }) {
-  if (duelReady) return 'A/B prontas para comparar';
+  // SPEC-124 D8: the verdict asked by "Pedir parecer sozinho" shows on the
+  // card; the choice stays the person's.
+  if (duelReady) {
+    return judge == null ? 'A/B prontas para comparar' : 'A/B prontas · $judge';
+  }
   if (changedOnDisk) return 'spec alterada no disco';
   if (prepFailed) return 'falha ao preparar o worktree';
   if (waitingApproval) return 'aguardando aprovação';
@@ -1850,6 +1856,10 @@ class SpecCard extends ConsumerWidget {
         prepFailed: prep?.error != null,
         changedOnDisk: changedOnDisk,
         duelReady: duel?.state == 'pronto',
+        judge: switch (duel == null ? null : duelVerdictOf(duel)) {
+          final v? => judgeBadgeText(v),
+          null => null,
+        },
       );
     }
 
