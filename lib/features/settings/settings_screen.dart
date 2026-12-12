@@ -218,6 +218,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       'O Claude Code, o Codex e os agentes que falam o Agent '
                       'Client Protocol, no seletor do Prompt.',
                   children: [
+                    // SPEC-124 D10: who runs each kind, with the judge's
+                    // row and its options.
+                    ProviderKindCard(judgeDetails: true),
                     CodexStatusCard(),
                     CodexAgentModelsCard(),
                     AcpProvidersCard(),
