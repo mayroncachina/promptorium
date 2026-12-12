@@ -7,7 +7,7 @@ import '../context_sources.dart';
 import 'context_chart.dart';
 import 'context_indicator.dart';
 
-enum ContextTab { usage, sources }
+enum ContextTab { usage, sources, run }
 
 /// The Contexto panel (SPEC-087 R2–R6, P1): Uso (bar, composition, auto
 /// compaction, Evolução) and Fontes (observed evidence). [actions] is the
@@ -30,7 +30,12 @@ class ContextPanel extends StatefulWidget {
     this.tab,
     this.onTab,
     this.codexSkills,
+    this.runContext,
   });
+
+  /// "Execução": the record of the context of the run (SPEC-121 R10);
+  /// null = no tab (a conversation).
+  final Widget? runContext;
 
   final ContextSnapshot snapshot;
   final ContextSources sources;
@@ -175,12 +180,26 @@ class _ContextPanelState extends State<ContextPanel> {
                         onTap: () => _setTab(ContextTab.sources),
                         tabKey: const ValueKey('context-tab-sources'),
                       ),
+                      if (widget.runContext != null) ...[
+                        const SizedBox(width: 16),
+                        _TabButton(
+                          label: 'Execução',
+                          on: tab == ContextTab.run,
+                          onTap: () => _setTab(ContextTab.run),
+                          tabKey: const ValueKey('context-tab-run'),
+                        ),
+                      ],
                     ],
                   ),
                 ),
                 const Divider(height: 1),
                 Expanded(
-                  child: tab == ContextTab.usage
+                  child: tab == ContextTab.run && widget.runContext != null
+                      ? ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: [widget.runContext!],
+                        )
+                      : tab == ContextTab.usage
                       ? _UsageTab(
                           snapshot: s,
                           alive: widget.alive,

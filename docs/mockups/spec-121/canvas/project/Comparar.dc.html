@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Comparar contexto de duas tentativas</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="ctx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="specs" uso="92%" reinicia="1h40" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><span class="chip teal">SPEC-140</span><b>Exportar relatório</b></span><button class="tab">Spec</button><button class="tab on">Etapas</button><button class="tab">Revisão</button></div>
+</main>
+<div class="scrim"></div>
+<div class="dialog" style="left:213px;top:130px;width:940px;height:480px" role="dialog" aria-label="Comparar contexto">
+<div class="row"><b class="h">Comparar contexto · R3 · Botão no relatório</b><span class="hint end">3 diferenças</span></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+<div class="card" style="gap:4px"><span class="sect">Antes</span><span>Ontem 16:20 · tentativa 0 · <span class="chip claude">opus</span> · <span class="teal">passou</span></span><span class="hash">registro 3c8d4b0</span></div>
+<div class="card" style="gap:4px"><span class="sect">Depois</span><span>Hoje 09:14 · tentativa 0 · <span class="chip claude">sonnet</span> · <span class="red">reprovou</span></span><span class="hash">registro 7e2a91c</span></div>
+</div>
+<div class="tbl">
+<div class="dl hrow head" style="grid-template-columns:150px 1fr 18px 1fr 92px"><span>Grupo</span><span>Antes</span><span></span><span>Depois</span><span></span></div>
+<div class="dl" style="grid-template-columns:150px 1fr 18px 1fr 92px"><span><b>Instruções</b><br><span class="mono sm muted">AGENTS.md</span></span><span class="was">a3f9c21 · 212 linhas</span><span class="arw">→</span><span><span class="now">71c2e0a · 180 linhas</span><br><span class="sm muted">commit 4e1d0b2 "enxuga instruções"</span></span><button class="btn s" style="justify-self:start">Ver diff</button></div>
+<div class="dl" style="grid-template-columns:150px 1fr 18px 1fr 92px"><span><b>Skills</b><br><span class="mono sm muted">flutter-dev</span></span><span class="was">projeto · 8c03e1d · carregado</span><span class="arw">→</span><span><span class="now">saiu</span><br><span class="sm muted">desligada às 10h12</span></span><span></span></div>
+<div class="dl" style="grid-template-columns:150px 1fr 18px 1fr 92px"><span><b>Execução</b><br><span class="mono sm muted">modelo</span></span><span class="was">opus</span><span class="arw">→</span><span><span class="now">sonnet</span><br><span class="sm muted">desvio de cota: janela de 5 h do Claude em 92%</span></span><span></span></div>
+</div>
+<div class="row sm"><span class="muted">Sem mudança:</span><span>Spec · Memória · MCP · Acréscimos do app</span><button class="btn s end">Mostrar tudo</button></div>
+<div class="info">Cada linha diz o antes e o depois. Só hashes e metadados foram guardados; o texto de um arquivo versionado vem do git pelo blob.</div>
+<div class="row" style="margin-top:auto"><button class="btn s">Trocar os lados</button><button class="btn s">Copiar resumo</button><button class="btn pri end">Fechar</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

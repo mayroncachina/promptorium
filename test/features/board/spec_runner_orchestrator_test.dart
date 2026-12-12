@@ -35,6 +35,7 @@ SpecStep _row(
   gateAttempts: 0,
   userPicked: false,
   escalations: 0,
+  waivedAck: false,
   kind: kind,
   planModel: model,
   planEffort: effort,

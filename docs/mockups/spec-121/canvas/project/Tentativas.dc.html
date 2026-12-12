@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tentativas da etapa · contexto mudou</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="ctx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="specs" uso="92%" reinicia="1h40" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><span class="chip teal">SPEC-140</span><b>Exportar relatório</b></span><button class="tab">Spec</button><button class="tab on">Etapas</button><button class="tab">Revisão</button></div>
+<div class="body" style="grid-template-columns:190px 1fr 610px">
+<section class="col br" style="gap:6px">
+<span class="sect">Etapas</span>
+<button class="item"><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>R1 · Modelo do CSV</button>
+<button class="item"><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>R2 · Serviço</button>
+<button class="item on"><span class="st no">!</span>R3 · Botão no relatório</button>
+<button class="item"><span class="st wait"></span>R4 · Testes de widget</button>
+<button class="item"><span class="st wait"></span>R5 · Lint e docs</button>
+</section>
+<section class="col br" style="gap:9px">
+<div class="row"><b class="h">R3 · Botão no relatório</b><span class="chip amber">aguardando você</span></div>
+<span class="sect">Linha do tempo · hoje</span>
+<div class="tl"><span class="t">09:14</span><span class="st wait"></span><span>Execução nova · <span class="chip claude">sonnet</span> pelo desvio de cota</span></div>
+<div class="tl"><span class="t">09:14</span><span class="st wait"></span><span><span class="chg">contexto mudou</span> desde ontem: AGENTS.md, skills, modelo</span></div>
+<div class="tl"><span class="t">09:31</span><span class="st no">×</span><span>Verificação: ✗ <b>lint</b> · avoid_print em report_screen.dart</span></div>
+<div class="tl"><span class="t">09:38</span><span class="st no">×</span><span><span class="rx ag">corrigir 1 de 1</span> · 41 mil tokens · mesma falha</span></div>
+<div class="tl"><span class="t">09:38</span><span class="st wait"></span><span class="amber">Parou: aguarda você. corrigiu 1×; a falha de lint não mudou.</span></div>
+<div class="info" style="margin-top:4px">Ontem esta etapa passou de primeira com opus. Marque duas tentativas e compare o contexto de cada uma.</div>
+<div class="row" style="margin-top:auto"><button class="btn s">Corrigir e verificar</button><button class="btn s">Refazer etapa…</button><button class="btn s">Ver replay</button></div>
+</section>
+<aside class="col" style="gap:10px">
+<div class="row"><span class="sect">Tentativas · 3</span><button class="btn s teal end">Comparar as 2 marcadas</button></div>
+<div class="tbl">
+<div class="hrow head" style="grid-template-columns:14px 16px 1fr 62px 52px 70px 176px"><span></span><span>#</span><span>Reação</span><span>Modelo</span><span>Tokens</span><span>Resultado</span><span>Contexto</span></div>
+<div class="hrow" style="grid-template-columns:1fr;padding:5px 12px;background:#12161C"><span class="hint">Hoje 09:14 · execução atual</span></div>
+<div class="hrow" style="grid-template-columns:14px 16px 1fr 62px 52px 70px 176px;background:#122033"><span class="chk on"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="mono">0</span><span class="sm">execução</span><span class="chip claude">sonnet</span><span class="mono sm">—</span><span class="red sm">reprovou</span><span class="row" style="gap:6px"><span class="chg">contexto mudou</span><button class="btn s">Comparar</button></span></div>
+<div class="hrow" style="grid-template-columns:14px 16px 1fr 62px 52px 70px 176px"><span class="chk"></span><span class="mono">1</span><span class="rx ag">corrigir</span><span class="chip claude">sonnet</span><span class="mono sm">41 mil</span><span class="red sm">igual</span><span class="muted sm">igual à anterior</span></div>
+<div class="hrow" style="grid-template-columns:1fr;padding:5px 12px;background:#12161C"><span class="hint">Ontem 16:20 · execução anterior</span></div>
+<div class="hrow" style="grid-template-columns:14px 16px 1fr 62px 52px 70px 176px;background:#122033"><span class="chk on"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="mono">0</span><span class="sm">execução</span><span class="chip claude">opus</span><span class="mono sm">—</span><span class="teal sm">passou</span><span class="muted sm">primeiro registro</span></div>
+</div>
+<span class="hint">O selo compara cada tentativa com a anterior. "Comparar" na linha abre a diferença com a tentativa de antes; marque duas para escolher o par.</span>
+<div class="card" style="gap:6px"><span class="sect">O que mudou na tentativa 0 de hoje</span>
+<div class="row sm"><span class="muted">Instruções</span><span class="mono end">AGENTS.md a3f9c21 → 71c2e0a</span></div>
+<div class="row sm"><span class="muted">Skills</span><span class="mono end">flutter-dev saiu</span></div>
+<div class="row sm"><span class="muted">Execução</span><span class="mono end">opus → sonnet · desvio de cota</span></div>
+<div class="row sm"><span class="muted">Iguais</span><span class="end">Spec · Memória · MCP · Acréscimos do app</span></div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

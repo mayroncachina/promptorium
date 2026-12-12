@@ -1,0 +1,171 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:promptorium/core/claude/managed_hooks.dart';
+import 'package:promptorium/core/permissions/action_classifier.dart';
+import 'package:promptorium/core/secrets/secret_rules.dart';
+
+import '../git/git_test_utils.dart';
+import '../secrets/fake_secrets.dart';
+
+/// SPEC-118 R7, D9: the hook "Níveis de permissão" answers in the order
+/// HUMAN ONLY → Vigia de segredos → `allow` for AUTO, and `allow` only in
+/// "Por níveis".
+void main() {
+  final hasPython = Process.runSync('which', ['python3']).exitCode == 0;
+  late Directory tmp;
+  late String repo;
+  late ManagedHooks hooks;
+
+  Future<void> prepare({required bool levels}) async {
+    final plan = hooks.plan(
+      's1',
+      enabled: {ManagedHook.block, ManagedHook.secrets},
+      rules: builtinBlockRules,
+      secrets: secretRulesJson(salt: 'sal'),
+      permissions: ActionClassifier(
+        PermissionContext(
+          sessionDir: repo,
+          home: '/home/pessoa',
+          sessionBranch: 'spec/031-stripe',
+        ),
+      ).hookJson(),
+      allowAuto: levels,
+    );
+    await hooks.prepareClaude(plan);
+  }
+
+  setUp(() async {
+    tmp = Directory.systemTemp.createTempSync('promptorium-hook-levels-');
+    repo = await createRepo(tmp);
+    hooks = ManagedHooks(runBase: '${tmp.path}/run');
+  });
+
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  /// The hook's answer to [tool] with [input]; null = no answer (ASK).
+  Future<Map<String, dynamic>?> run(
+    String tool,
+    Map<String, Object?> input,
+  ) async {
+    final p = await Process.start('python3', [
+      '${hooks.dirOf('s1')}/promptorium_hook.py',
+    ], workingDirectory: repo);
+    p.stdin.add(
+      utf8.encode(
+        jsonEncode({
+          'hook_event_name': 'PreToolUse',
+          'tool_name': tool,
+          'tool_input': input,
+          'cwd': repo,
+        }),
+      ),
+    );
+    await p.stdin.close();
+    final out = await p.stdout.transform(utf8.decoder).join();
+    await p.stderr.drain<void>();
+    expect(await p.exitCode, 0);
+    if (out.trim().isEmpty) return null;
+    return (jsonDecode(out) as Map)['hookSpecificOutput']
+        as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>?> bash(String cmd) =>
+      run('Bash', {'command': cmd});
+
+  String log() {
+    final f = File(hooks.logOf('s1'));
+    return f.existsSync() ? f.readAsStringSync() : '';
+  }
+
+  test('"Por níveis": AUTO allowed, ASK silent, HUMAN ONLY denied with the '
+      'reason and the rule in the log', () async {
+    await prepare(levels: true);
+    expect((await bash('git status'))!['permissionDecision'], 'allow');
+    expect(
+      (await run('Edit', {
+        'file_path': '$repo/lib/a.dart',
+      }))!['permissionDecision'],
+      'allow',
+    );
+    expect(await bash('npm install'), isNull);
+    expect(await bash('git push origin spec/031-stripe'), isNull);
+    final deny = (await bash('git push origin main'))!;
+    expect(deny['permissionDecision'], 'deny');
+    expect(
+      deny['permissionDecisionReason'],
+      'Promptorium: push para main é feito pela pessoa. Pare aqui e avise.',
+    );
+    // Reading ~/.ssh is HUMAN ONLY by any tool.
+    expect(
+      (await run('Read', {
+        'file_path': '/home/pessoa/.ssh/id_ed25519',
+      }))!['permissionDecision'],
+      'deny',
+    );
+    final a = HookActivity.fromLogLine(log().trim().split('\n').first)!;
+    expect(a.hook, ManagedHook.block);
+    expect(a.error, isTrue);
+    expect(
+      a.text,
+      'Recusado pelo Promptorium · HUMAN ONLY · `git push origin main` · '
+      'Categoria Só a pessoa · regra push para main',
+    );
+  }, skip: !hasPython);
+
+  test('the most strict part wins: ls && rm -rf ~ is denied', () async {
+    await prepare(levels: true);
+    expect((await bash('ls && rm -rf ~'))!['permissionDecision'], 'deny');
+  }, skip: !hasPython);
+
+  test('an AUTO git commit still passes by the Vigia (D9): a secret denies '
+      'instead of allow', () async {
+    await prepare(levels: true);
+    File('$repo/k.ts').writeAsStringSync("k = '$fakeStripe'\n");
+    final out = (await bash('git add k.ts && git commit -m chave'))!;
+    expect(out['permissionDecision'], 'deny');
+    expect(out['permissionDecisionReason'], contains('Vigia de segredos'));
+    // A clean commit is AUTO: allowed.
+    File('$repo/k.ts').writeAsStringSync('k = null\n');
+    final clean = (await bash('git add k.ts && git commit -m limpo'))!;
+    expect(clean['permissionDecision'], 'allow');
+  }, skip: !hasPython);
+
+  test('YOLO, Editar…: no allow, only the HUMAN ONLY is denied', () async {
+    await prepare(levels: false);
+    expect(await bash('git status'), isNull);
+    expect(await bash('npm install'), isNull);
+    expect((await bash('git push origin main'))!['permissionDecision'], 'deny');
+    expect((await bash('git push --force'))!['permissionDecision'], 'deny');
+  }, skip: !hasPython);
+
+  test('settings route every tool to the hook only in "Por níveis"', () async {
+    await prepare(levels: true);
+    var s = jsonDecode(
+      File('${hooks.dirOf('s1')}/settings.json').readAsStringSync(),
+    ) as Map;
+    expect((s['hooks'] as Map)['PreToolUse'][0]['matcher'], '*');
+    await prepare(levels: false);
+    s = jsonDecode(
+      File('${hooks.dirOf('s1')}/settings.json').readAsStringSync(),
+    ) as Map;
+    expect((s['hooks'] as Map)['PreToolUse'][0]['matcher'], 'Bash');
+  });
+
+  test(
+    'without the levels data the hook falls back to the block rules',
+    () async {
+      await hooks.prepareClaude(
+        hooks.plan(
+          's1',
+          enabled: {ManagedHook.block},
+          rules: builtinBlockRules,
+        ),
+      );
+      expect((await bash('git push --force'))!['permissionDecision'], 'deny');
+      expect(await bash('git push origin main'), isNull);
+    },
+    skip: !hasPython,
+  );
+}

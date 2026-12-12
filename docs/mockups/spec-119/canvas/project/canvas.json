@@ -1,0 +1,13 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-09T14:00:00Z"},"title":"SPEC-119 Política do gate","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1366,"h":768,"title":"1 · Projeto › Configuração › Quando a verificação falha"},
+"Escada.dc.html":{"x":1446,"y":0,"w":1366,"h":768,"title":"2 · Editar a escada · erros"},
+"Previa.dc.html":{"x":2892,"y":0,"w":1366,"h":768,"title":"3 · Prévia do Executar tudo"},
+"Tentativas.dc.html":{"x":0,"y":888,"w":1366,"h":768,"title":"4 · Linha do tempo e Tentativas da etapa"},
+"Parada.dc.html":{"x":1446,"y":888,"w":1366,"h":768,"title":"5 · Etapa parada · resumo do que foi tentado"},
+"Limites.dc.html":{"x":2892,"y":888,"w":1366,"h":768,"title":"6 · Parada por teto e por cota"},
+"Seguiu.dc.html":{"x":0,"y":1776,"w":1366,"h":768,"title":"7 · Seguiu com falha · Pronto para merge?"},
+"Historico.dc.html":{"x":1446,"y":1776,"w":1366,"h":768,"title":"8 · Histórico do Orquestrador"},
+"Shell.dc.html":{"x":2892,"y":1776,"w":1366,"h":768,"title":"Moldura do app (componente)"}},
+"order":["Main.dc.html","Escada.dc.html","Previa.dc.html","Tentativas.dc.html","Parada.dc.html","Limites.dc.html","Seguiu.dc.html","Historico.dc.html","Shell.dc.html"],
+"notes":{},"designSystems":[]}

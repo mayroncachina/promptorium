@@ -2,6 +2,79 @@
 
 Todas as mudanças relevantes do Promptorium.
 
+## [0.31.0] - 2026-12-12
+
+### Funcionalidades
+
+- **spec-119:** T1 política do gate e config (R1–R5, R17) (beb7b05)
+- **spec-119:** T2 runner pela política do gate (R2, R6–R8, R6a, R10) (cb0c5fc)
+- **spec-119:** T3 registro das tentativas, migração v42 (R9–R13) (a23e29b)
+- **spec-119:** T4a configuração e prévia da política (R14, R15) (cb26adc)
+- **spec-119:** T4b selo seguiu com falha e Pronto para merge (R9) (5aa53cf)
+- **spec-121:** T1 modelo, coletor e banco do registro do contexto (v43) (0130291)
+- **spec-121:** T2 registro do contexto em cada execução (R1, R7, R8) (e32dbbb)
+- **spec-121:** T3 diferença entre execuções e Ver diff (R12–R14) (6ff760b)
+- **spec-121:** T4 telas do registro do contexto (R10–R14) (d478e69)
+- **permissoes:** SPEC-118 T2 classificador, perfis e regras (3740c18)
+- **permissoes:** SPEC-118 T3 modo Por níveis e decisão nos provedores (76aa973)
+- **permissoes:** SPEC-118 T4 telas de Permissões, cartão e regras do app (v44) (738187c)
+- **permissoes:** SPEC-118 T3b decisão por nível compartilhada e motivo da recusa no ACP (b85596c)
+- **permissoes:** SPEC-118 T3b modo Por níveis nas VIBEs (4b58b92)
+- **permissoes:** SPEC-118 T3b Vigia de segredos no hook da VIBE em Por níveis (becd86c)
+
+### Correções
+
+- **gate:** Mesma falha só contra o último corrigir; escalar sem degrau é pulado (74e7f2b)
+- **gate:** Corrigir sem marcador verifica; Com avisos; banner e tentativas (cda9fd4)
+- **spec-119:** Topo da escada explica, cota sem reserva, corrigir com erro e teto do conflito (513f1db)
+- **spec-119:** Escalar guarda o modelo que falhou (1295bed)
+- **spec-119:** Rerodar não conta como reenvio (a300ec5)
+- **spec-119:** Parser corta antes de validar e grava as linhas inválidas (daea5ce)
+- **spec-119:** Executar não usa o ref do card depois que ele sai da tela (04f4aa4)
+- **spec-119:** A etapa parada diz o motivo real da parada (R13) (6bdbcec)
+- **spec-119:** Corrigir e verificar manual verifica mesmo sem ETAPA CONCLUÍDA (23cd8cb)
+- **spec-121:** Registro salvo sem corrida, selo pela diferença real, execução 0 com o próprio registro (5e87f55)
+- **spec-121:** Projeção item a item, git em subpasta e memória de onde o prompt lê (fd5f3e2)
+- **spec-121:** Acréscimos do app por processo, inclusive depois de reiniciar (e7ad3f0)
+- **spec-121:** "antes de rodar" com o modelo da próxima execução (3480a1d)
+- **spec-121:** Servidores MCP configurados e desligados no registro (1285b78)
+- **spec-121:** Chave mascarada estável entre execuções (811c1fd)
+- **contexto:** SPEC-121 correções do E2E (21a8d95)
+- **permissoes:** SPEC-118 E2E cartão ASK da VIBE com nível e regra do app; sessão iniciada diz por níveis (ca2b778)
+- **permissoes:** SPEC-118 E2E modo lembrado, contagem de regras e Por níveis sem sandbox (ee9cbfe)
+- **permissoes:** SPEC-118 E2E rótulo das provas anteriores e tokens sem corte nas Tentativas (da7987a)
+
+### Documentação
+
+- **spec:** SPEC-119 política quando o gate falha (1c73f90)
+- **spec-119:** Fecha perguntas em aberto (grill de 09/12) (e176917)
+- **spec-119:** Canvas e telas (b349520)
+- **spec-119:** Telas na spec (8b2976f)
+- **spec-119:** A cota para a partir de cota-maxima; desvio só com reserva pronta (19674d8)
+- **spec:** SPEC-121 registro do contexto de cada execução (74ca339)
+- **spec-121:** Decisões do grill, escopo cortado e Tentativas da SPEC-119 (3b51321)
+- **spec-121:** Canvas e telas (f2b05f6)
+- **spec-121:** Telas na spec (c811933)
+- **spec:** SPEC-118 níveis de permissão por ação (6101b84)
+- **spec-118:** Decisões do grill; CHECKED, conferente e registro vão para a SPEC-126 (f42c3ad)
+- **spec-118:** Canvas e telas (2180145)
+- **permissoes:** SPEC-118 T1 sondagem do hook de níveis e do Codex untrusted (8164d4d)
+- **mockups:** SPEC-118 prints do E2E do app compilado (985737a)
+
+### Testes
+
+- **spec-121:** Import desnecessário (6d948f1)
+- **permissoes:** SPEC-118 T3 modos do Codex incluem Por níveis (9cb08ce)
+- **permissoes:** SPEC-118 cartão de aprovação sem banco no teste (56e47ee)
+
+### Manutenção
+
+- **spec-119:** Desfaz formatação fora do escopo (6a3c301)
+
+### Merge
+
+- Pai da SPEC-118 (T4) na T3; liga o modo Por níveis ao cartão e o Abrir Permissões à seção (3181aa4)
+
 ## [0.30.0] - 2026-12-06
 
 ### Funcionalidades

@@ -1,0 +1,10 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-10T12:00:00Z"},"title":"SPEC-121 Registro do contexto","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1366,"h":768,"title":"1 · Replay · Contexto desta execução"},
+"Tentativas.dc.html":{"x":1446,"y":0,"w":1366,"h":768,"title":"2 · Tentativas da etapa · contexto mudou e Comparar"},
+"Comparar.dc.html":{"x":2892,"y":0,"w":1366,"h":768,"title":"3 · Comparar duas tentativas"},
+"Diff.dc.html":{"x":0,"y":888,"w":1366,"h":768,"title":"4 · Ver diff do AGENTS.md · e sem blob"},
+"Refazer.dc.html":{"x":1446,"y":888,"w":1366,"h":768,"title":"5 · Refazer etapa · o que mudou desde a última tentativa"},
+"Shell.dc.html":{"x":2892,"y":888,"w":1366,"h":768,"title":"Moldura do app (componente)"}},
+"order":["Main.dc.html","Tentativas.dc.html","Comparar.dc.html","Diff.dc.html","Refazer.dc.html","Shell.dc.html"],
+"notes":{},"designSystems":[]}

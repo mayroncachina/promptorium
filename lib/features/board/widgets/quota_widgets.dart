@@ -99,6 +99,8 @@ final stepRunDivertsProvider = StreamProvider.family<Map<String, StepRun>, int>(
       ref.watch(stepRunsRepoProvider).watchBySpec(specId).map((runs) {
         final last = <String, StepRun>{};
         for (final r in runs) {
+          // The rows of the gate policy (SPEC-119) are not ends of attempts.
+          if (r.reaction != null) continue;
           last[r.step] = r;
         }
         return {

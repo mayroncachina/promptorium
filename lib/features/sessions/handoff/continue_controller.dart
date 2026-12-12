@@ -45,7 +45,10 @@ abstract final class ContinueReasons {
 /// Whether the button shows and why it is disabled (R1, P4).
 @immutable
 class ContinueAvailability {
-  const ContinueAvailability.hidden() : visible = false, reason = null, target = null;
+  const ContinueAvailability.hidden()
+    : visible = false,
+      reason = null,
+      target = null;
   const ContinueAvailability.ready(this.target) : visible = true, reason = null;
   const ContinueAvailability.disabled(this.target, this.reason)
     : visible = true;
@@ -115,9 +118,13 @@ ClaudePermissionMode? convertAccess(
       AgentAccess.fromClaudeMode(ClaudePermissionMode.fromCli(originMode)) ??
       AgentAccess.edit;
   if (target == 'codex' && noSandbox) {
-    return worktree ? ClaudePermissionMode.skipPermissions : null;
+    if (!worktree) return null;
+    // SPEC-118 E2E: "Por níveis" needs no sandbox either (R6).
+    return access == AgentAccess.levels
+        ? ClaudePermissionMode.levels
+        : ClaudePermissionMode.skipPermissions;
   }
-  if (access == AgentAccess.yolo && !worktree) {
+  if (access.worktreeOnly && !worktree) {
     return ClaudePermissionMode.acceptEdits;
   }
   return access.legacyMode;
@@ -131,6 +138,8 @@ String accessWords(ClaudePermissionMode? mode) =>
       AgentAccess.edit => 'Editar · escreve com confirmação',
       AgentAccess.refine => 'Perguntar · cada ação pede aprovação',
       AgentAccess.yolo => 'YOLO · sem aprovações, só no worktree',
+      AgentAccess.levels =>
+        'Por níveis · AUTO roda, ASK pergunta, só no worktree',
     };
 
 /// "Parser de front-matter (Codex)": the title of the new session, without

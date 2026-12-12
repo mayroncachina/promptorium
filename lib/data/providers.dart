@@ -17,6 +17,7 @@ import 'repos/project_plans_repo.dart';
 import 'repos/spec_drafts_repo.dart';
 import 'repos/review_comments_repo.dart';
 import 'repos/saved_prompts_repo.dart';
+import 'repos/run_contexts_repo.dart';
 import 'repos/sessions_repo.dart';
 import 'repos/restore_points_repo.dart';
 import 'repos/secret_waivers_repo.dart';
@@ -110,6 +111,11 @@ final specDuelsRepoProvider = Provider(
 );
 final stepRunsRepoProvider = Provider(
   (ref) => StepRunsRepo(ref.watch(appDatabaseProvider)),
+);
+
+/// Records of the context of the runs (SPEC-121).
+final runContextsRepoProvider = Provider(
+  (ref) => RunContextsRepo(ref.watch(appDatabaseProvider)),
 );
 
 /// Sessions a quota divert replaced (SPEC-109 R5), of every workspace.

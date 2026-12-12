@@ -5,9 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/claude/managed_hooks.dart';
+import '../../core/permissions/permission_rules_store.dart'
+    show PermissionSettings;
 import '../../core/claude/run_prefs.dart';
 import '../../core/update/update_check.dart';
 import '../../data/providers.dart';
+import '../../data/repos/permission_rules_repo.dart';
 import '../board/orchestrator/orchestrator_rules.dart';
 import '../notifications/agent_alerts.dart' show AlertSettingKeys;
 import '../project/project_config.dart';
@@ -79,6 +82,25 @@ enum SettingsSection {
     'diário',
     'voltar',
     'cartão',
+  ]),
+
+  /// SPEC-118 R10: the permission levels.
+  permissions('Permissões', SettingsGroup.app, [
+    'permissão',
+    'permissões',
+    'níveis',
+    'auto',
+    'ask',
+    'human only',
+    'aprovar',
+    'aprovação',
+    'sempre permitir',
+    'perfil',
+    'equilibrado',
+    'livre',
+    'provar',
+    'regras',
+    'bloquear',
   ]),
   notifications('Notificações', SettingsGroup.app, [
     'notificação',
@@ -224,6 +246,9 @@ bool sectionChanged(
             RestoreSettingKeys.maxDays,
             RestoreSettingKeys.maxFileMb,
           ].any(settings.containsKey),
+    SettingsSection.permissions =>
+      parsePermissionSettings(settings[PermissionSettingKeys.settings]) !=
+          const PermissionSettings(),
     SettingsSection.resume => [
       AppSettingKeys.resumeOnOpen,
       AppSettingKeys.resumeAwayMinutes,

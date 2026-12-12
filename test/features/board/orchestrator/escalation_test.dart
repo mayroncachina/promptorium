@@ -38,6 +38,13 @@ OrchestratorPrefs _prefs({int escalations = 2, bool ask = false}) =>
       AppSettingKeys.orchestratorAskBeforeOpus: ask ? '1' : '0',
     });
 
+/// The ends of attempts (SPEC-035 R17), without the rows of the gate
+/// policy's own attempts (SPEC-119 R11).
+Future<List<StepRun>> ends(OrchestratorFixture f) async => [
+  for (final r in await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id))
+    if (r.reaction == null) r,
+];
+
 void main() {
   group('nextRung', () {
     const haiku = StepRule('haiku', 'low');
@@ -286,7 +293,7 @@ void main() {
       final second = (await f.sessions()).last;
       expect(second.model, 'sonnet');
       expect(await f.notes(second.id), contains(startsWith('Escalada 1 de 2')));
-      var runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+      var runs = await ends(f);
       expect(runs.map((r) => (r.step, r.model, r.result, r.sessionId)), [
         ('R1', 'haiku', StepRunResult.escalated, first),
       ]);
@@ -304,7 +311,7 @@ void main() {
           'para Haiku · low.',
         ),
       );
-      runs = await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id);
+      runs = await ends(f);
       expect(runs.last.result, StepRunResult.passed);
       expect(runs.last.model, 'sonnet');
     });
@@ -324,10 +331,7 @@ void main() {
       expect(f.cli.processes, hasLength(1));
       expect((await f.row('R1')).escalations, 0);
       expect(await f.notes(first), isNot(contains(startsWith('Escalada'))));
-      expect(
-        (await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id)).single.result,
-        StepRunResult.failed,
-      );
+      expect((await ends(f)).single.result, StepRunResult.failed);
     });
 
     test('Manual does not escalate', () async {
@@ -341,8 +345,7 @@ void main() {
       );
       await settle();
       expect(f.cli.processes, hasLength(1));
-      final run = (await f.c.read(stepRunsRepoProvider).bySpec(f.spec.id))
-          .single;
+      final run = (await ends(f)).single;
       expect((run.kind, run.result), (null, StepRunResult.failed));
     });
 

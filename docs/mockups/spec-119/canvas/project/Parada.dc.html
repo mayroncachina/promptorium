@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Etapa parada</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="board" uso="47%" reinicia="1h50" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab on">Quadro</button><button class="tab">Grafo</button><button class="tab">Lista</button></div>
+<div class="body" style="grid-template-columns:repeat(4,minmax(0,1fr));opacity:.35">
+<section class="col br"><span class="sect">Backlog</span><div class="card"><b>SPEC-142 · Atalhos do editor</b></div></section>
+<section class="col br"><span class="sect">Em execução · 2</span><div class="card on"><b>SPEC-140 · Exportar relatório</b><span class="chip amber">aguardando você</span></div><div class="card"><b>SPEC-141 · Filtro por tag</b><span class="sm muted">R2 · rodando</span></div></section>
+<section class="col br"><span class="sect">Revisão</span></section>
+<section class="col"><span class="sect">Feito</span></section>
+</div>
+</main>
+<div class="scrim"></div>
+<div class="dialog" style="left:323px;top:96px;width:720px" role="dialog" aria-label="Etapa parada">
+<div class="row"><span class="chip teal">SPEC-140</span><b style="font-size:17px">R4 · Testes de widget</b><span class="chip amber end">aguardando você</span></div>
+<div class="warn" style="font-size:13px"><b>A escada chegou em "parar".</b> Rerodou 1×, corrigiu 2×, refez 1×, escalou para opus 1×; a falha de <b>testes</b> não mudou.</div>
+<span class="sect">O que foi tentado</span>
+<div class="tbl">
+<div class="hrow" style="grid-template-columns:28px 120px 1fr 90px 70px"><span class="mono">1</span><span class="rx free">rerodar</span><span class="sm">mesma falha · teste não é instável</span><span class="muted sm">sem agente</span><span class="mono sm">0</span></div>
+<div class="hrow" style="grid-template-columns:28px 120px 1fr 90px 70px"><span class="mono">2</span><span class="rx ag">corrigir</span><span class="sm">mudou o widget, falha nova no golden</span><span class="chip claude">sonnet</span><span class="mono sm">41 mil</span></div>
+<div class="hrow" style="grid-template-columns:28px 120px 1fr 90px 70px"><span class="mono">3</span><span class="rx ag">corrigir</span><span class="sm">mesma falha do golden</span><span class="chip claude">sonnet</span><span class="mono sm">29 mil</span></div>
+<div class="hrow" style="grid-template-columns:28px 120px 1fr 90px 70px"><span class="mono">4</span><span class="rx ag">refazer</span><span class="sm">sessão nova · mesma falha do golden</span><span class="chip claude">sonnet</span><span class="mono sm">96 mil</span></div>
+<div class="hrow" style="grid-template-columns:28px 120px 1fr 90px 70px"><span class="mono">5</span><span class="rx up">escalar</span><span class="sm">opus · mesma falha do golden</span><span class="chip claude">opus</span><span class="mono sm">88 mil</span></div>
+</div>
+<pre class="ed" style="font-size:11px">✗ export_button_test.dart: golden "export_button_dark.png" difere em 3,1%
+  esperado: test/goldens/export_button_dark.png
+  obtido:   test/failures/export_button_dark_masterImage.png</pre>
+<span class="hint">Gasto nas tentativas: 254 mil de 400 mil tokens. O sino avisou às 23:58. As outras specs do Executar tudo seguiram.</span>
+<div class="row" style="flex-wrap:wrap"><button class="btn">Verificar de novo</button><button class="btn">Refazer etapa</button><button class="btn ai">Escalar</button><button class="btn end">Fechar</button><button class="btn pri">Corrigir e verificar</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
