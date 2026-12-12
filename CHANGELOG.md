@@ -2,6 +2,85 @@
 
 Todas as mudanças relevantes do Promptorium.
 
+## [0.30.0] - 2026-12-06
+
+### Funcionalidades
+
+- **issues:** SPEC-116 contrato do cliente de issues e chaves novas do config (2f8c62c)
+- **issues:** SPEC-116 T1 cliente de issues no GitHub e no GitLab (342424e)
+- **issues:** SPEC-116 T3 corpo no formato do projeto, milestone, labels e telas (a9bb551)
+- **issues:** SPEC-116 T2 issue ao criar a spec na Nova spec e na Configuração (e72fbf0)
+- **issues:** SPEC-116 Nova spec usa o corpo do projeto e as telas (T2+T3); Closes no MR do GitLab espera o DT-55 (8b569b8)
+- **issues:** SPEC-116 T4 sincronização e estado detalhado da issue (1d51259)
+- **bugs:** SPEC-117 contrato do bug finder (7ea35fd)
+- **bugs:** SPEC-117 T2 provar com teste em worktree descartável (506c32a)
+- **bugs:** SPEC-117 T5 agendamento das varreduras (4c81f45)
+- **bugs:** SPEC-117 T4 ações dos achados (961ec57)
+- **bugs:** SPEC-117 T1 linha "Bug finder" em Provedores (55bc2ac)
+- **bugs:** SPEC-117 T1 tabelas do bug finder, migração v41 e store (f70f53a)
+- **bugs:** SPEC-117 T1 bugs: no config.yml (0f7adf9)
+- **bugs:** SPEC-117 T1 serviço da varredura (3e5001b)
+- **bugs:** SPEC-117 integração das tarefas (provedor Bug finder no provar, BugsConfig no agendamento, intervalo após merge) (3c6a893)
+- **bugs:** SPEC-117 T3 telas do bug finder (d90dc8e)
+- **bugs:** SPEC-117 telas lêem bugs.focos e gravam bugs.agendar no config.yml (6189370)
+
+### Correções
+
+- **issues:** SPEC-116 ajustes do merge T2+T3 (222f874)
+- **issues:** SPEC-116 T5 aviso de falha mostra o que o gh/glab disse (8fe9b94)
+- **issues:** SPEC-116 T5 tela HTML que chega depois vira imagem na issue (64f4fbf)
+- **issues:** SPEC-116 T5 spec recém-ligada não oferece "Atualizar a issue" (50faf11)
+- **issues:** SPEC-116 T5 selo da issue inteiro na lista de Specs (1c3cec6)
+- **issues:** SPEC-116 T5 requisito vazio do modelo não entra na issue (e8862e8)
+- **issues:** SPEC-116 T5 HTML que já estava como link vira imagem ao renderizar (74544e5)
+- **issues:** SPEC-116 T5 GitLab logado não vira "glab não está logado" (398be6b)
+- **issues:** SPEC-116 T5 CSS e imagens do HTML vão no commit das telas (fe4be67)
+- **issues:** SPEC-116 T5 selo da issue inteiro na Bandeja (b28ecac)
+- **issues:** SPEC-116 T5 grupo da Bandeja diz GitLab no GitLab (cb86133)
+- **issues:** SPEC-116 T6 sem gh/glab o aviso diz que não está instalado (50a62ab)
+- **issues:** SPEC-116 T6 arquivo da spec no remote antes da issue (R7) (3d0688b)
+- **issues:** SPEC-116 T6 "Criar issue" manual com milestone e labels (ff7559f)
+- **issues:** SPEC-116 T6 duas criações ao mesmo tempo abrem uma issue (R17) (2f5f20c)
+- **issues:** SPEC-116 T6 "Criar em branco" mostra a pasta das specs do projeto (ddc6bb0)
+- **issues:** SPEC-116 T6 opção do Closes #N diz MR no GitLab (556f79e)
+- **issues:** SPEC-116 T6 labels de cancelada editáveis na Configuração (R19) (1ac6811)
+- **issues:** SPEC-116 T6 campo Versão na Nova spec (R8) (fee1a43)
+- **issues:** SPEC-116 T7 linha issue: N commitada depois da issue (R7) (bd2dee7)
+- **bugs:** SPEC-117 T6 o mesmo bug visto por outro foco vira uma suspeita só (281cf79)
+- **bugs:** SPEC-117 T6 atividade mostra "Escreve o resultado" em vez de StructuredOutput (3c37dd1)
+- **bugs:** SPEC-117 T6 "falha hoje" mostra o erro do teste, não o OK do depois (cb6318c)
+- **bugs:** SPEC-117 T6 a aba Bugs confere as issues dos achados ao abrir (c0893b9)
+- **bugs:** SPEC-117 T6 "Virar débito" abre o registro preenchido (R18) (1244a53)
+- **bugs:** SPEC-117 T6 aviso com ação some sozinho (7cc8814)
+- **bugs:** SPEC-117 T6 diálogo de issues: título segue o botão e a prévia agrupada mostra o título real (90a2a38)
+- **bugs:** SPEC-117 T6 barra de progresso reserva espaço para o "Provar com teste" (26bbaf6)
+- **bugs:** SPEC-117 T6 link do agente abre Modelo e consumo (f5856f2)
+- **bugs:** SPEC-117 T6 foco fora da varredura não vira "não encontrado de novo" (2bd509c)
+- **bugs:** SPEC-117 T6 mesmo bug com outro título herda a impressão digital (4113521)
+- **bugs:** SPEC-117 T6 painel da rápida não fala de conferência (d6d549a)
+- **bugs:** SPEC-117 T6 mostra as suspeitas não conferidas (9a897f6)
+- **bugs:** SPEC-117 T6 agendada toca o sino uma vez só (99f06be)
+- **bugs:** SPEC-117 T6 SHA inteiro da semanal vira 7 caracteres no título (c7929de)
+- **bugs:** SPEC-117 T6 título parecido prefere o achado com issue (5459b3b)
+
+### Documentação
+
+- **spec:** SPEC-116 issue ao criar a spec, GitHub e GitLab (fb7ceb9)
+- **spec:** SPEC-116 aponta a issue #473 (958d599)
+- **spec:** SPEC-116 no formato atual das issues e telas sem depender do canvas (d450beb)
+- **spec:** SPEC-116 telas de qualquer agente, inclusive depois da issue (e7fc220)
+- **spec:** SPEC-116 uma spec, uma issue (R16, R17) (c77259e)
+- **spec:** SPEC-116 P7–P10 decididas (9c31167)
+- **spec:** SPEC-116 canvas segue no Claude Design (artefato no Claude) (78796c3)
+- **spec:** SPEC-116 link do canvas no Claude Design (e02b784)
+- **spec:** SPEC-116 estado detalhado da issue (R18–R21) e R16–R17 no lugar (dd2bd31)
+- **spec:** SPEC-116 telas do canvas validado (e5b1353)
+- **issues:** SPEC-116 T5 ponta a ponta e guia de uso (1cac97b)
+- **issues:** SPEC-116 T6 lacunas, nota do R7 e telas (08d0791)
+- **spec:** SPEC-117 bug finder, spec e canvas (a7ed966)
+- **spec:** SPEC-117 issue #482 (d965dbb)
+- **bugs:** SPEC-117 T6 ponta a ponta, prints e guia do bug finder (463937a)
+
 ## [0.29.0] - 2026-12-05
 
 ### Funcionalidades
