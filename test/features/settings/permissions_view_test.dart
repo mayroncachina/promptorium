@@ -162,6 +162,7 @@ void main() {
     );
     expect(final_.level, PermissionLevel.humanOnly);
     expect(find.text('o mais estrito entre as 2 partes vence'), findsOneWidget);
+    expect(find.byKey(const ValueKey('perm-probe-history')), findsNothing);
     expect(
       find.text(
         'Promptorium: rm -rf na home é feito pela pessoa. Pare aqui '
@@ -183,8 +184,12 @@ void main() {
       find.textContaining('regra do projeto "supabase db push*"'),
       findsOneWidget,
     );
-    // The command before stays as a small card.
+    // The command before stays as a small card, under its label.
     expect(find.text('ls && rm -rf ~'), findsOneWidget);
+    expect(
+      find.text('Provas anteriores · toque para provar de novo'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Regras: the config.yml rules with their state, the loosening '

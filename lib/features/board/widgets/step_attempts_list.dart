@@ -130,6 +130,10 @@ class StepAttemptsList extends StatelessWidget {
   /// two lines instead of six columns cut to "…".
   static const compactWidth = 440.0;
 
+  /// Minimum width of the tokens column of the wide table (SPEC-118 E2E):
+  /// fits "148 mil" in the mono font, so the columns stay aligned.
+  static const tokensWidth = 72.0;
+
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, c) => _build(c.maxWidth < compactWidth));
@@ -225,7 +229,14 @@ class StepAttemptsList extends StatelessWidget {
                 ),
                 Expanded(flex: 4, child: cells[2]),
                 Expanded(flex: 4, child: cells[3]),
-                Expanded(flex: 3, child: cells[4]),
+                // SPEC-118 E2E: the tokens never shrink to "148 m…": a
+                // column at least [tokensWidth] wide that grows with its
+                // value (not flexible, so the others give way).
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: tokensWidth),
+                  child: cells[4],
+                ),
+                const SizedBox(width: 8),
                 Expanded(flex: 4, child: cells[5]),
                 ?extra,
               ],
