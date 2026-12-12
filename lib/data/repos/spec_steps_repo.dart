@@ -113,6 +113,32 @@ class SpecStepsRepo {
     }
   });
 
+  /// The step went on with a failed gate (`seguir`, SPEC-119 R9): [report]
+  /// is the failed report, kept until the person sees it; null clears it
+  /// (a later pass, a reset).
+  Future<void> setWaived(
+    int specId,
+    Iterable<String> steps, {
+    required String? report,
+  }) => _db.transaction(() async {
+    for (final step in steps) {
+      await (_db.update(
+        _t,
+      )..where((s) => s.specId.equals(specId) & s.step.equals(step))).write(
+        SpecStepsCompanion(
+          waived: Value(report),
+          waivedAck: const Value(false),
+        ),
+      );
+    }
+  });
+
+  /// "Aceito" in "Pronto para merge?" (SPEC-119 R9).
+  Future<void> ackWaived(int specId, String step) =>
+      (_db.update(_t)
+            ..where((s) => s.specId.equals(specId) & s.step.equals(step)))
+          .write(const SpecStepsCompanion(waivedAck: Value(true)));
+
   /// Back to the start of the step: pending, no gate.
   Future<void> reset(int specId, Iterable<String> steps) =>
       _db.transaction(() async {
@@ -125,6 +151,8 @@ class SpecStepsRepo {
               doneAt: Value(null),
               gateReport: Value(null),
               gateAttempts: Value(0),
+              waived: Value(null),
+              waivedAck: Value(false),
             ),
           );
         }

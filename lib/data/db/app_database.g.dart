@@ -3193,6 +3193,30 @@ class $SpecStepsTable extends SpecSteps
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _waivedMeta = const VerificationMeta('waived');
+  @override
+  late final GeneratedColumn<String> waived = GeneratedColumn<String>(
+    'waived',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _waivedAckMeta = const VerificationMeta(
+    'waivedAck',
+  );
+  @override
+  late final GeneratedColumn<bool> waivedAck = GeneratedColumn<bool>(
+    'waived_ack',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("waived_ack" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     specId,
@@ -3213,6 +3237,8 @@ class $SpecStepsTable extends SpecSteps
     planReason,
     userPicked,
     escalations,
+    waived,
+    waivedAck,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3341,6 +3367,18 @@ class $SpecStepsTable extends SpecSteps
         ),
       );
     }
+    if (data.containsKey('waived')) {
+      context.handle(
+        _waivedMeta,
+        waived.isAcceptableOrUnknown(data['waived']!, _waivedMeta),
+      );
+    }
+    if (data.containsKey('waived_ack')) {
+      context.handle(
+        _waivedAckMeta,
+        waivedAck.isAcceptableOrUnknown(data['waived_ack']!, _waivedAckMeta),
+      );
+    }
     return context;
   }
 
@@ -3424,6 +3462,14 @@ class $SpecStepsTable extends SpecSteps
         DriftSqlType.int,
         data['${effectivePrefix}escalations'],
       )!,
+      waived: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}waived'],
+      ),
+      waivedAck: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}waived_ack'],
+      )!,
     );
   }
 
@@ -3492,6 +3538,13 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
 
   /// Rungs climbed after failed gates in the current execution (R9).
   final int escalations;
+
+  /// The step went on with a failed gate (`seguir`, R9): the failed report,
+  /// as JSON; null = it did not.
+  final String? waived;
+
+  /// The person saw the waived failure in "Pronto para merge?" ("Aceito").
+  final bool waivedAck;
   const SpecStep({
     required this.specId,
     required this.step,
@@ -3511,6 +3564,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     this.planReason,
     required this.userPicked,
     required this.escalations,
+    this.waived,
+    required this.waivedAck,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3561,6 +3616,10 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     }
     map['user_picked'] = Variable<bool>(userPicked);
     map['escalations'] = Variable<int>(escalations);
+    if (!nullToAbsent || waived != null) {
+      map['waived'] = Variable<String>(waived);
+    }
+    map['waived_ack'] = Variable<bool>(waivedAck);
     return map;
   }
 
@@ -3604,6 +3663,10 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
           : Value(planReason),
       userPicked: Value(userPicked),
       escalations: Value(escalations),
+      waived: waived == null && nullToAbsent
+          ? const Value.absent()
+          : Value(waived),
+      waivedAck: Value(waivedAck),
     );
   }
 
@@ -3633,6 +3696,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
       planReason: serializer.fromJson<String?>(json['planReason']),
       userPicked: serializer.fromJson<bool>(json['userPicked']),
       escalations: serializer.fromJson<int>(json['escalations']),
+      waived: serializer.fromJson<String?>(json['waived']),
+      waivedAck: serializer.fromJson<bool>(json['waivedAck']),
     );
   }
   @override
@@ -3659,6 +3724,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
       'planReason': serializer.toJson<String?>(planReason),
       'userPicked': serializer.toJson<bool>(userPicked),
       'escalations': serializer.toJson<int>(escalations),
+      'waived': serializer.toJson<String?>(waived),
+      'waivedAck': serializer.toJson<bool>(waivedAck),
     };
   }
 
@@ -3681,6 +3748,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     Value<String?> planReason = const Value.absent(),
     bool? userPicked,
     int? escalations,
+    Value<String?> waived = const Value.absent(),
+    bool? waivedAck,
   }) => SpecStep(
     specId: specId ?? this.specId,
     step: step ?? this.step,
@@ -3700,6 +3769,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     planReason: planReason.present ? planReason.value : this.planReason,
     userPicked: userPicked ?? this.userPicked,
     escalations: escalations ?? this.escalations,
+    waived: waived.present ? waived.value : this.waived,
+    waivedAck: waivedAck ?? this.waivedAck,
   );
   SpecStep copyWithCompanion(SpecStepsCompanion data) {
     return SpecStep(
@@ -3737,6 +3808,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
       escalations: data.escalations.present
           ? data.escalations.value
           : this.escalations,
+      waived: data.waived.present ? data.waived.value : this.waived,
+      waivedAck: data.waivedAck.present ? data.waivedAck.value : this.waivedAck,
     );
   }
 
@@ -3760,7 +3833,9 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
           ..write('planHash: $planHash, ')
           ..write('planReason: $planReason, ')
           ..write('userPicked: $userPicked, ')
-          ..write('escalations: $escalations')
+          ..write('escalations: $escalations, ')
+          ..write('waived: $waived, ')
+          ..write('waivedAck: $waivedAck')
           ..write(')'))
         .toString();
   }
@@ -3785,6 +3860,8 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
     planReason,
     userPicked,
     escalations,
+    waived,
+    waivedAck,
   );
   @override
   bool operator ==(Object other) =>
@@ -3807,7 +3884,9 @@ class SpecStep extends DataClass implements Insertable<SpecStep> {
           other.planHash == this.planHash &&
           other.planReason == this.planReason &&
           other.userPicked == this.userPicked &&
-          other.escalations == this.escalations);
+          other.escalations == this.escalations &&
+          other.waived == this.waived &&
+          other.waivedAck == this.waivedAck);
 }
 
 class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
@@ -3829,6 +3908,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
   final Value<String?> planReason;
   final Value<bool> userPicked;
   final Value<int> escalations;
+  final Value<String?> waived;
+  final Value<bool> waivedAck;
   final Value<int> rowid;
   const SpecStepsCompanion({
     this.specId = const Value.absent(),
@@ -3849,6 +3930,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     this.planReason = const Value.absent(),
     this.userPicked = const Value.absent(),
     this.escalations = const Value.absent(),
+    this.waived = const Value.absent(),
+    this.waivedAck = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SpecStepsCompanion.insert({
@@ -3870,6 +3953,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     this.planReason = const Value.absent(),
     this.userPicked = const Value.absent(),
     this.escalations = const Value.absent(),
+    this.waived = const Value.absent(),
+    this.waivedAck = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : specId = Value(specId),
        step = Value(step);
@@ -3892,6 +3977,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     Expression<String>? planReason,
     Expression<bool>? userPicked,
     Expression<int>? escalations,
+    Expression<String>? waived,
+    Expression<bool>? waivedAck,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3913,6 +4000,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
       if (planReason != null) 'plan_reason': planReason,
       if (userPicked != null) 'user_picked': userPicked,
       if (escalations != null) 'escalations': escalations,
+      if (waived != null) 'waived': waived,
+      if (waivedAck != null) 'waived_ack': waivedAck,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3936,6 +4025,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     Value<String?>? planReason,
     Value<bool>? userPicked,
     Value<int>? escalations,
+    Value<String?>? waived,
+    Value<bool>? waivedAck,
     Value<int>? rowid,
   }) {
     return SpecStepsCompanion(
@@ -3957,6 +4048,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
       planReason: planReason ?? this.planReason,
       userPicked: userPicked ?? this.userPicked,
       escalations: escalations ?? this.escalations,
+      waived: waived ?? this.waived,
+      waivedAck: waivedAck ?? this.waivedAck,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4020,6 +4113,12 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
     if (escalations.present) {
       map['escalations'] = Variable<int>(escalations.value);
     }
+    if (waived.present) {
+      map['waived'] = Variable<String>(waived.value);
+    }
+    if (waivedAck.present) {
+      map['waived_ack'] = Variable<bool>(waivedAck.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4047,6 +4146,8 @@ class SpecStepsCompanion extends UpdateCompanion<SpecStep> {
           ..write('planReason: $planReason, ')
           ..write('userPicked: $userPicked, ')
           ..write('escalations: $escalations, ')
+          ..write('waived: $waived, ')
+          ..write('waivedAck: $waivedAck, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -14404,6 +14505,61 @@ class $StepRunsTable extends StepRuns with TableInfo<$StepRunsTable, StepRun> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _reactionMeta = const VerificationMeta(
+    'reaction',
+  );
+  @override
+  late final GeneratedColumn<String> reaction = GeneratedColumn<String>(
+    'reaction',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _gateCheckMeta = const VerificationMeta(
+    'gateCheck',
+  );
+  @override
+  late final GeneratedColumn<String> gateCheck = GeneratedColumn<String>(
+    'gate_check',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fingerprintMeta = const VerificationMeta(
+    'fingerprint',
+  );
+  @override
+  late final GeneratedColumn<String> fingerprint = GeneratedColumn<String>(
+    'fingerprint',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _attemptTokensMeta = const VerificationMeta(
+    'attemptTokens',
+  );
+  @override
+  late final GeneratedColumn<int> attemptTokens = GeneratedColumn<int>(
+    'attempt_tokens',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _endedAtMeta = const VerificationMeta(
+    'endedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> endedAt = GeneratedColumn<DateTime>(
+    'ended_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -14420,6 +14576,11 @@ class $StepRunsTable extends StepRuns with TableInfo<$StepRunsTable, StepRun> {
     tokensIn,
     tokensOut,
     diverted,
+    reaction,
+    gateCheck,
+    fingerprint,
+    attemptTokens,
+    endedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -14514,6 +14675,42 @@ class $StepRunsTable extends StepRuns with TableInfo<$StepRunsTable, StepRun> {
         diverted.isAcceptableOrUnknown(data['diverted']!, _divertedMeta),
       );
     }
+    if (data.containsKey('reaction')) {
+      context.handle(
+        _reactionMeta,
+        reaction.isAcceptableOrUnknown(data['reaction']!, _reactionMeta),
+      );
+    }
+    if (data.containsKey('gate_check')) {
+      context.handle(
+        _gateCheckMeta,
+        gateCheck.isAcceptableOrUnknown(data['gate_check']!, _gateCheckMeta),
+      );
+    }
+    if (data.containsKey('fingerprint')) {
+      context.handle(
+        _fingerprintMeta,
+        fingerprint.isAcceptableOrUnknown(
+          data['fingerprint']!,
+          _fingerprintMeta,
+        ),
+      );
+    }
+    if (data.containsKey('attempt_tokens')) {
+      context.handle(
+        _attemptTokensMeta,
+        attemptTokens.isAcceptableOrUnknown(
+          data['attempt_tokens']!,
+          _attemptTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ended_at')) {
+      context.handle(
+        _endedAtMeta,
+        endedAt.isAcceptableOrUnknown(data['ended_at']!, _endedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -14581,6 +14778,26 @@ class $StepRunsTable extends StepRuns with TableInfo<$StepRunsTable, StepRun> {
         DriftSqlType.string,
         data['${effectivePrefix}diverted'],
       ),
+      reaction: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reaction'],
+      ),
+      gateCheck: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gate_check'],
+      ),
+      fingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fingerprint'],
+      ),
+      attemptTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempt_tokens'],
+      ),
+      endedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ended_at'],
+      ),
     );
   }
 
@@ -14623,6 +14840,25 @@ class StepRun extends DataClass implements Insertable<StepRun> {
   /// was reached), `threshold` (preventive) or `second_opinion`; null = it
   /// was.
   final String? diverted;
+
+  /// The ladder's reaction of an automatic attempt (`GateReaction.key`:
+  /// `rerodar`, `corrigir`, `refazer`, `escalar`, `seguir`); null = not an
+  /// attempt of the ladder (the rows of before, the end of a session).
+  final String? reaction;
+
+  /// Ladder key of the failure the attempt answered (`testes`, `lint`…).
+  final String? gateCheck;
+
+  /// `failureFingerprint` of that failure (R5).
+  final String? fingerprint;
+
+  /// Tokens the attempt spent, known when its gate ran again (null = not
+  /// yet, or not an attempt).
+  final int? attemptTokens;
+
+  /// When the attempt's gate ran again (its duration starts at
+  /// [createdAt]).
+  final DateTime? endedAt;
   const StepRun({
     required this.id,
     required this.specId,
@@ -14638,6 +14874,11 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     this.tokensIn,
     this.tokensOut,
     this.diverted,
+    this.reaction,
+    this.gateCheck,
+    this.fingerprint,
+    this.attemptTokens,
+    this.endedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -14674,6 +14915,21 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     if (!nullToAbsent || diverted != null) {
       map['diverted'] = Variable<String>(diverted);
     }
+    if (!nullToAbsent || reaction != null) {
+      map['reaction'] = Variable<String>(reaction);
+    }
+    if (!nullToAbsent || gateCheck != null) {
+      map['gate_check'] = Variable<String>(gateCheck);
+    }
+    if (!nullToAbsent || fingerprint != null) {
+      map['fingerprint'] = Variable<String>(fingerprint);
+    }
+    if (!nullToAbsent || attemptTokens != null) {
+      map['attempt_tokens'] = Variable<int>(attemptTokens);
+    }
+    if (!nullToAbsent || endedAt != null) {
+      map['ended_at'] = Variable<DateTime>(endedAt);
+    }
     return map;
   }
 
@@ -14705,6 +14961,21 @@ class StepRun extends DataClass implements Insertable<StepRun> {
       diverted: diverted == null && nullToAbsent
           ? const Value.absent()
           : Value(diverted),
+      reaction: reaction == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reaction),
+      gateCheck: gateCheck == null && nullToAbsent
+          ? const Value.absent()
+          : Value(gateCheck),
+      fingerprint: fingerprint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fingerprint),
+      attemptTokens: attemptTokens == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attemptTokens),
+      endedAt: endedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endedAt),
     );
   }
 
@@ -14730,6 +15001,11 @@ class StepRun extends DataClass implements Insertable<StepRun> {
       tokensIn: serializer.fromJson<int?>(json['tokensIn']),
       tokensOut: serializer.fromJson<int?>(json['tokensOut']),
       diverted: serializer.fromJson<String?>(json['diverted']),
+      reaction: serializer.fromJson<String?>(json['reaction']),
+      gateCheck: serializer.fromJson<String?>(json['gateCheck']),
+      fingerprint: serializer.fromJson<String?>(json['fingerprint']),
+      attemptTokens: serializer.fromJson<int?>(json['attemptTokens']),
+      endedAt: serializer.fromJson<DateTime?>(json['endedAt']),
     );
   }
   @override
@@ -14752,6 +15028,11 @@ class StepRun extends DataClass implements Insertable<StepRun> {
       'tokensIn': serializer.toJson<int?>(tokensIn),
       'tokensOut': serializer.toJson<int?>(tokensOut),
       'diverted': serializer.toJson<String?>(diverted),
+      'reaction': serializer.toJson<String?>(reaction),
+      'gateCheck': serializer.toJson<String?>(gateCheck),
+      'fingerprint': serializer.toJson<String?>(fingerprint),
+      'attemptTokens': serializer.toJson<int?>(attemptTokens),
+      'endedAt': serializer.toJson<DateTime?>(endedAt),
     };
   }
 
@@ -14770,6 +15051,11 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     Value<int?> tokensIn = const Value.absent(),
     Value<int?> tokensOut = const Value.absent(),
     Value<String?> diverted = const Value.absent(),
+    Value<String?> reaction = const Value.absent(),
+    Value<String?> gateCheck = const Value.absent(),
+    Value<String?> fingerprint = const Value.absent(),
+    Value<int?> attemptTokens = const Value.absent(),
+    Value<DateTime?> endedAt = const Value.absent(),
   }) => StepRun(
     id: id ?? this.id,
     specId: specId ?? this.specId,
@@ -14785,6 +15071,13 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     tokensIn: tokensIn.present ? tokensIn.value : this.tokensIn,
     tokensOut: tokensOut.present ? tokensOut.value : this.tokensOut,
     diverted: diverted.present ? diverted.value : this.diverted,
+    reaction: reaction.present ? reaction.value : this.reaction,
+    gateCheck: gateCheck.present ? gateCheck.value : this.gateCheck,
+    fingerprint: fingerprint.present ? fingerprint.value : this.fingerprint,
+    attemptTokens: attemptTokens.present
+        ? attemptTokens.value
+        : this.attemptTokens,
+    endedAt: endedAt.present ? endedAt.value : this.endedAt,
   );
   StepRun copyWithCompanion(StepRunsCompanion data) {
     return StepRun(
@@ -14802,6 +15095,15 @@ class StepRun extends DataClass implements Insertable<StepRun> {
       tokensIn: data.tokensIn.present ? data.tokensIn.value : this.tokensIn,
       tokensOut: data.tokensOut.present ? data.tokensOut.value : this.tokensOut,
       diverted: data.diverted.present ? data.diverted.value : this.diverted,
+      reaction: data.reaction.present ? data.reaction.value : this.reaction,
+      gateCheck: data.gateCheck.present ? data.gateCheck.value : this.gateCheck,
+      fingerprint: data.fingerprint.present
+          ? data.fingerprint.value
+          : this.fingerprint,
+      attemptTokens: data.attemptTokens.present
+          ? data.attemptTokens.value
+          : this.attemptTokens,
+      endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
     );
   }
 
@@ -14821,7 +15123,12 @@ class StepRun extends DataClass implements Insertable<StepRun> {
           ..write('provider: $provider, ')
           ..write('tokensIn: $tokensIn, ')
           ..write('tokensOut: $tokensOut, ')
-          ..write('diverted: $diverted')
+          ..write('diverted: $diverted, ')
+          ..write('reaction: $reaction, ')
+          ..write('gateCheck: $gateCheck, ')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('attemptTokens: $attemptTokens, ')
+          ..write('endedAt: $endedAt')
           ..write(')'))
         .toString();
   }
@@ -14842,6 +15149,11 @@ class StepRun extends DataClass implements Insertable<StepRun> {
     tokensIn,
     tokensOut,
     diverted,
+    reaction,
+    gateCheck,
+    fingerprint,
+    attemptTokens,
+    endedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -14860,7 +15172,12 @@ class StepRun extends DataClass implements Insertable<StepRun> {
           other.provider == this.provider &&
           other.tokensIn == this.tokensIn &&
           other.tokensOut == this.tokensOut &&
-          other.diverted == this.diverted);
+          other.diverted == this.diverted &&
+          other.reaction == this.reaction &&
+          other.gateCheck == this.gateCheck &&
+          other.fingerprint == this.fingerprint &&
+          other.attemptTokens == this.attemptTokens &&
+          other.endedAt == this.endedAt);
 }
 
 class StepRunsCompanion extends UpdateCompanion<StepRun> {
@@ -14878,6 +15195,11 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
   final Value<int?> tokensIn;
   final Value<int?> tokensOut;
   final Value<String?> diverted;
+  final Value<String?> reaction;
+  final Value<String?> gateCheck;
+  final Value<String?> fingerprint;
+  final Value<int?> attemptTokens;
+  final Value<DateTime?> endedAt;
   const StepRunsCompanion({
     this.id = const Value.absent(),
     this.specId = const Value.absent(),
@@ -14893,6 +15215,11 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     this.tokensIn = const Value.absent(),
     this.tokensOut = const Value.absent(),
     this.diverted = const Value.absent(),
+    this.reaction = const Value.absent(),
+    this.gateCheck = const Value.absent(),
+    this.fingerprint = const Value.absent(),
+    this.attemptTokens = const Value.absent(),
+    this.endedAt = const Value.absent(),
   });
   StepRunsCompanion.insert({
     this.id = const Value.absent(),
@@ -14909,6 +15236,11 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     this.tokensIn = const Value.absent(),
     this.tokensOut = const Value.absent(),
     this.diverted = const Value.absent(),
+    this.reaction = const Value.absent(),
+    this.gateCheck = const Value.absent(),
+    this.fingerprint = const Value.absent(),
+    this.attemptTokens = const Value.absent(),
+    this.endedAt = const Value.absent(),
   }) : specId = Value(specId),
        step = Value(step),
        model = Value(model),
@@ -14928,6 +15260,11 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     Expression<int>? tokensIn,
     Expression<int>? tokensOut,
     Expression<String>? diverted,
+    Expression<String>? reaction,
+    Expression<String>? gateCheck,
+    Expression<String>? fingerprint,
+    Expression<int>? attemptTokens,
+    Expression<DateTime>? endedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -14944,6 +15281,11 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
       if (tokensIn != null) 'tokens_in': tokensIn,
       if (tokensOut != null) 'tokens_out': tokensOut,
       if (diverted != null) 'diverted': diverted,
+      if (reaction != null) 'reaction': reaction,
+      if (gateCheck != null) 'gate_check': gateCheck,
+      if (fingerprint != null) 'fingerprint': fingerprint,
+      if (attemptTokens != null) 'attempt_tokens': attemptTokens,
+      if (endedAt != null) 'ended_at': endedAt,
     });
   }
 
@@ -14962,6 +15304,11 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     Value<int?>? tokensIn,
     Value<int?>? tokensOut,
     Value<String?>? diverted,
+    Value<String?>? reaction,
+    Value<String?>? gateCheck,
+    Value<String?>? fingerprint,
+    Value<int?>? attemptTokens,
+    Value<DateTime?>? endedAt,
   }) {
     return StepRunsCompanion(
       id: id ?? this.id,
@@ -14978,6 +15325,11 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
       tokensIn: tokensIn ?? this.tokensIn,
       tokensOut: tokensOut ?? this.tokensOut,
       diverted: diverted ?? this.diverted,
+      reaction: reaction ?? this.reaction,
+      gateCheck: gateCheck ?? this.gateCheck,
+      fingerprint: fingerprint ?? this.fingerprint,
+      attemptTokens: attemptTokens ?? this.attemptTokens,
+      endedAt: endedAt ?? this.endedAt,
     );
   }
 
@@ -15028,6 +15380,21 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
     if (diverted.present) {
       map['diverted'] = Variable<String>(diverted.value);
     }
+    if (reaction.present) {
+      map['reaction'] = Variable<String>(reaction.value);
+    }
+    if (gateCheck.present) {
+      map['gate_check'] = Variable<String>(gateCheck.value);
+    }
+    if (fingerprint.present) {
+      map['fingerprint'] = Variable<String>(fingerprint.value);
+    }
+    if (attemptTokens.present) {
+      map['attempt_tokens'] = Variable<int>(attemptTokens.value);
+    }
+    if (endedAt.present) {
+      map['ended_at'] = Variable<DateTime>(endedAt.value);
+    }
     return map;
   }
 
@@ -15047,7 +15414,12 @@ class StepRunsCompanion extends UpdateCompanion<StepRun> {
           ..write('provider: $provider, ')
           ..write('tokensIn: $tokensIn, ')
           ..write('tokensOut: $tokensOut, ')
-          ..write('diverted: $diverted')
+          ..write('diverted: $diverted, ')
+          ..write('reaction: $reaction, ')
+          ..write('gateCheck: $gateCheck, ')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('attemptTokens: $attemptTokens, ')
+          ..write('endedAt: $endedAt')
           ..write(')'))
         .toString();
   }
@@ -30448,6 +30820,8 @@ typedef $$SpecStepsTableCreateCompanionBuilder = SpecStepsCompanion Function({
   Value<String?> planReason,
   Value<bool> userPicked,
   Value<int> escalations,
+  Value<String?> waived,
+  Value<bool> waivedAck,
   Value<int> rowid,
 });
 typedef $$SpecStepsTableUpdateCompanionBuilder = SpecStepsCompanion Function({
@@ -30469,6 +30843,8 @@ typedef $$SpecStepsTableUpdateCompanionBuilder = SpecStepsCompanion Function({
   Value<String?> planReason,
   Value<bool> userPicked,
   Value<int> escalations,
+  Value<String?> waived,
+  Value<bool> waivedAck,
   Value<int> rowid,
 });
 
@@ -30586,6 +30962,16 @@ class $$SpecStepsTableFilterComposer
 
   ColumnFilters<int> get escalations => $composableBuilder(
     column: $table.escalations,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get waived => $composableBuilder(
+    column: $table.waived,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get waivedAck => $composableBuilder(
+    column: $table.waivedAck,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -30707,6 +31093,16 @@ class $$SpecStepsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get waived => $composableBuilder(
+    column: $table.waived,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get waivedAck => $composableBuilder(
+    column: $table.waivedAck,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SpecsTableOrderingComposer get specId {
     final $$SpecsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -30807,6 +31203,12 @@ class $$SpecStepsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get waived =>
+      $composableBuilder(column: $table.waived, builder: (column) => column);
+
+  GeneratedColumn<bool> get waivedAck =>
+      $composableBuilder(column: $table.waivedAck, builder: (column) => column);
+
   $$SpecsTableAnnotationComposer get specId {
     final $$SpecsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -30877,6 +31279,8 @@ class $$SpecStepsTableTableManager
                 Value<String?> planReason = const Value.absent(),
                 Value<bool> userPicked = const Value.absent(),
                 Value<int> escalations = const Value.absent(),
+                Value<String?> waived = const Value.absent(),
+                Value<bool> waivedAck = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SpecStepsCompanion(
                 specId: specId,
@@ -30897,6 +31301,8 @@ class $$SpecStepsTableTableManager
                 planReason: planReason,
                 userPicked: userPicked,
                 escalations: escalations,
+                waived: waived,
+                waivedAck: waivedAck,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -30919,6 +31325,8 @@ class $$SpecStepsTableTableManager
                 Value<String?> planReason = const Value.absent(),
                 Value<bool> userPicked = const Value.absent(),
                 Value<int> escalations = const Value.absent(),
+                Value<String?> waived = const Value.absent(),
+                Value<bool> waivedAck = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SpecStepsCompanion.insert(
                 specId: specId,
@@ -30939,6 +31347,8 @@ class $$SpecStepsTableTableManager
                 planReason: planReason,
                 userPicked: userPicked,
                 escalations: escalations,
+                waived: waived,
+                waivedAck: waivedAck,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -39381,6 +39791,11 @@ typedef $$StepRunsTableCreateCompanionBuilder = StepRunsCompanion Function({
   Value<int?> tokensIn,
   Value<int?> tokensOut,
   Value<String?> diverted,
+  Value<String?> reaction,
+  Value<String?> gateCheck,
+  Value<String?> fingerprint,
+  Value<int?> attemptTokens,
+  Value<DateTime?> endedAt,
 });
 typedef $$StepRunsTableUpdateCompanionBuilder = StepRunsCompanion Function({
   Value<int> id,
@@ -39397,6 +39812,11 @@ typedef $$StepRunsTableUpdateCompanionBuilder = StepRunsCompanion Function({
   Value<int?> tokensIn,
   Value<int?> tokensOut,
   Value<String?> diverted,
+  Value<String?> reaction,
+  Value<String?> gateCheck,
+  Value<String?> fingerprint,
+  Value<int?> attemptTokens,
+  Value<DateTime?> endedAt,
 });
 
 final class $$StepRunsTableReferences
@@ -39493,6 +39913,31 @@ class $$StepRunsTableFilterComposer
 
   ColumnFilters<String> get diverted => $composableBuilder(
     column: $table.diverted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reaction => $composableBuilder(
+    column: $table.reaction,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gateCheck => $composableBuilder(
+    column: $table.gateCheck,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attemptTokens => $composableBuilder(
+    column: $table.attemptTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -39594,6 +40039,31 @@ class $$StepRunsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get reaction => $composableBuilder(
+    column: $table.reaction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get gateCheck => $composableBuilder(
+    column: $table.gateCheck,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attemptTokens => $composableBuilder(
+    column: $table.attemptTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SpecsTableOrderingComposer get specId {
     final $$SpecsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -39666,6 +40136,25 @@ class $$StepRunsTableAnnotationComposer
   GeneratedColumn<String> get diverted =>
       $composableBuilder(column: $table.diverted, builder: (column) => column);
 
+  GeneratedColumn<String> get reaction =>
+      $composableBuilder(column: $table.reaction, builder: (column) => column);
+
+  GeneratedColumn<String> get gateCheck =>
+      $composableBuilder(column: $table.gateCheck, builder: (column) => column);
+
+  GeneratedColumn<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get attemptTokens => $composableBuilder(
+    column: $table.attemptTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get endedAt =>
+      $composableBuilder(column: $table.endedAt, builder: (column) => column);
+
   $$SpecsTableAnnotationComposer get specId {
     final $$SpecsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -39732,6 +40221,11 @@ class $$StepRunsTableTableManager
                 Value<int?> tokensIn = const Value.absent(),
                 Value<int?> tokensOut = const Value.absent(),
                 Value<String?> diverted = const Value.absent(),
+                Value<String?> reaction = const Value.absent(),
+                Value<String?> gateCheck = const Value.absent(),
+                Value<String?> fingerprint = const Value.absent(),
+                Value<int?> attemptTokens = const Value.absent(),
+                Value<DateTime?> endedAt = const Value.absent(),
               }) => StepRunsCompanion(
                 id: id,
                 specId: specId,
@@ -39747,6 +40241,11 @@ class $$StepRunsTableTableManager
                 tokensIn: tokensIn,
                 tokensOut: tokensOut,
                 diverted: diverted,
+                reaction: reaction,
+                gateCheck: gateCheck,
+                fingerprint: fingerprint,
+                attemptTokens: attemptTokens,
+                endedAt: endedAt,
               ),
           createCompanionCallback:
               ({
@@ -39764,6 +40263,11 @@ class $$StepRunsTableTableManager
                 Value<int?> tokensIn = const Value.absent(),
                 Value<int?> tokensOut = const Value.absent(),
                 Value<String?> diverted = const Value.absent(),
+                Value<String?> reaction = const Value.absent(),
+                Value<String?> gateCheck = const Value.absent(),
+                Value<String?> fingerprint = const Value.absent(),
+                Value<int?> attemptTokens = const Value.absent(),
+                Value<DateTime?> endedAt = const Value.absent(),
               }) => StepRunsCompanion.insert(
                 id: id,
                 specId: specId,
@@ -39779,6 +40283,11 @@ class $$StepRunsTableTableManager
                 tokensIn: tokensIn,
                 tokensOut: tokensOut,
                 diverted: diverted,
+                reaction: reaction,
+                gateCheck: gateCheck,
+                fingerprint: fingerprint,
+                attemptTokens: attemptTokens,
+                endedAt: endedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(

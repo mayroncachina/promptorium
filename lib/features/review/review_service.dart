@@ -44,6 +44,7 @@ import '../../data/repos/debt_links_repo.dart' show DebtPiggybackState;
 import 'auto_reviewer.dart' show AutoReviewer, ReviewPhase;
 import 'reviewer_provider.dart' show executionProviderOf, reviewerAuthorLabel;
 import '../board/board_rules.dart';
+import '../board/widgets/gate_waived_badge.dart' show waivedItemDetail;
 import 'widgets/spec_review_panel.dart';
 
 export 'review_logic.dart';
@@ -2789,6 +2790,8 @@ class ReviewService {
     }
     final unknown = <String, String>{};
     List<String> pending = [], failed = [];
+    var waived = const <String>[];
+    var waivedDetail = '';
     var open = 0, uncommitted = 0;
     var debtComments = const <String>[];
     var reviewerFailed = false;
@@ -2841,12 +2844,19 @@ class ReviewService {
             .read(specStepsRepoProvider)
             .watchBySpec(spec.id)
             .first;
-        failed = stepsOf(
-          spec,
-          rows,
-        ).where((s) => s.gate != null && !s.gate!.ok).map((s) => s.id).toList();
+        final views = stepsOf(spec, rows);
+        // A step that went on (`seguir`) is not a failed gate: it has its
+        // own item (SPEC-119 R9).
+        failed = views
+            .where((s) => s.gate != null && !s.gate!.ok && s.waived == null)
+            .map((s) => s.id)
+            .toList();
+        final pendingWaived = views.where((s) => s.waivedPending).toList();
+        waived = [for (final s in pendingWaived) s.id];
+        waivedDetail = waivedItemDetail(pendingWaived);
       } catch (e) {
         unknown['verificacoes'] = '$e';
+        unknown['seguiram'] = '$e';
       }
     }
     try {
@@ -2939,6 +2949,8 @@ class ReviewService {
       reviewerAuthor: reviewerAuthor,
       pendingCriteria: pending,
       failedGates: failed,
+      waivedSteps: waived,
+      waivedDetail: waivedDetail,
       openComments: open,
       debtComments: debtComments,
       rootProblem: root,

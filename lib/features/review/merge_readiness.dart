@@ -64,6 +64,8 @@ class ReadinessInputs {
     this.reviewerAuthor,
     this.pendingCriteria = const [],
     this.failedGates = const [],
+    this.waivedSteps = const [],
+    this.waivedDetail = '',
     this.prProblem,
     this.openComments = 0,
     this.debtComments = const [],
@@ -108,6 +110,11 @@ class ReadinessInputs {
   /// segunda opinião · pediu correções"; null for rounds of before.
   final String? reviewerAuthor;
   final List<String> pendingCriteria, failedGates;
+
+  /// Steps that went on with a failed check and wait for the person to
+  /// accept or fix them (SPEC-119 R9); [waivedDetail] says which checks.
+  final List<String> waivedSteps;
+  final String waivedDetail;
   final String? prProblem, stackedOn, rootProblem, worktreeProblem;
   final int openComments, uncommitted;
 
@@ -230,6 +237,19 @@ MergeReadiness evaluateReadiness(ReadinessInputs f) {
         action: 'Abrir etapa',
         targets: f.failedGates,
       ),
+      // SPEC-119 R9: pending until the person accepts or fixes each one;
+      // a warning, not a blocker (D3: never reaches the merge unseen).
+      if (f.waivedSteps.isNotEmpty || f.unknown.containsKey('seguiram'))
+        item(
+          'seguiram',
+          'Etapas que seguiram com falha · ${f.waivedSteps.length}',
+          f.waivedSteps.isEmpty
+              ? null
+              : f.waivedDetail.isEmpty
+              ? '${f.waivedSteps.join(', ')} · pendente até você abrir e decidir'
+              : '${f.waivedDetail} · pendente até você abrir e decidir',
+          targets: f.waivedSteps,
+        ),
       _withDebts(
         item(
           'comentarios',

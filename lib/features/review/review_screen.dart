@@ -9,6 +9,7 @@ import '../../ui/widgets/app_toast.dart';
 import '../project/project_config.dart';
 import 'merge_options.dart';
 import 'merge_readiness.dart';
+import '../board/spec_runner.dart' show specRunnerProvider;
 import '../board/widgets/spec_steps_panel.dart' show selectedStepProvider;
 import 'comment_anchor.dart';
 import '../debts/widgets/review_comment_debt.dart' show ReviewDebtScope;
@@ -915,6 +916,52 @@ class _ReviewMainState extends ConsumerState<_ReviewMain> {
     }
   }
 
+  /// The spec's step [step] in Specs (its trace and report).
+  void _openStep(String? step) {
+    final spec = widget.item.spec;
+    if (spec == null) return;
+    ref.read(selectedSpecProvider.notifier).select(spec.id);
+    if (step != null) {
+      ref.read(selectedStepProvider.notifier).select(spec.id, step);
+    }
+    ref.read(navigationProvider.notifier).go(AppSection.specs);
+  }
+
+  /// "Aceito" and "Corrigir agora" of the first step that went on with a
+  /// failed check (SPEC-119 R9): one at a time, the next shows after.
+  Widget _waivedActions(String step, {required bool busy}) {
+    final spec = widget.item.spec;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextButton(
+          key: ValueKey('review-waived-ack-$step'),
+          onPressed: busy || spec == null
+              ? null
+              : () => _run('Aceito', () async {
+                  await ref
+                      .read(specStepsRepoProvider)
+                      .ackWaived(spec.id, step);
+                  ref.invalidate(mergeReadinessProvider(_id));
+                  _toast('$step: falha aceita');
+                }),
+          child: const Text('Aceito'),
+        ),
+        TextButton(
+          key: ValueKey('review-waived-fix-$step'),
+          onPressed: busy || spec == null
+              ? null
+              : () => _run('Corrigir agora', () async {
+                  await ref.read(specRunnerProvider).fixWaived(spec.id, step);
+                  ref.invalidate(mergeReadinessProvider(_id));
+                  _toast('$step: falha enviada ao agente');
+                }),
+          child: const Text('Corrigir agora'),
+        ),
+      ],
+    );
+  }
+
   /// A merge (SPEC-071 R4): holds the workspace's merge lock (the list and
   /// every merge button wait) and gets the container and the messenger
   /// before the first await — the merged item leaves the queue, and this
@@ -1235,23 +1282,16 @@ class _ReviewMainState extends ConsumerState<_ReviewMain> {
       final panel = _specPanelKey.currentContext;
       if (panel != null) unawaited(Scrollable.ensureVisible(panel));
     },
-    'verificacoes' => () {
-      final spec = widget.item.spec;
-      final step = ref
+    'verificacoes' => () => _openStep(
+      ref
           .read(mergeReadinessProvider(_id))
           .value
           ?.items
           .where((i) => i.id == 'verificacoes')
           .firstOrNull
           ?.targets
-          .firstOrNull;
-      if (spec == null) return;
-      ref.read(selectedSpecProvider.notifier).select(spec.id);
-      if (step != null) {
-        ref.read(selectedStepProvider.notifier).select(spec.id, step);
-      }
-      ref.read(navigationProvider.notifier).go(AppSection.specs);
-    },
+          .firstOrNull,
+    ),
     'empilhada' => () async {
       final items = await ref.read(
         reviewQueueProvider(widget.workspaceId).future,
@@ -1973,7 +2013,12 @@ class _ReviewMainState extends ConsumerState<_ReviewMain> {
                             ReadinessLevel.naoVerificado => 'Não verificado',
                           }} · ${i.detail}',
                   ),
-                  trailing: i.action == null
+                  onTap: i.id == 'seguiram' && i.targets.isNotEmpty
+                      ? () => _openStep(i.targets.first)
+                      : null,
+                  trailing: i.id == 'seguiram' && i.targets.isNotEmpty
+                      ? _waivedActions(i.targets.first, busy: busy)
+                      : i.action == null
                       ? null
                       : TextButton(
                           onPressed: _readinessAction(i.id),

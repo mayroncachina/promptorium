@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/providers.dart';
 import '../../../ui/theme/tokens.dart';
+import '../../board/board_screen.dart' show specStepsProvider;
 import '../auto_reviewer.dart' show ReviewPhase;
 import '../comment_anchor.dart';
 import '../conflict_resolution.dart';
@@ -60,6 +61,22 @@ MergeStatus watchMergeStatus(
                 i.level == ReadinessLevel.bloqueio),
       ) ??
       false;
+  // SPEC-119 R9: a step that went on with a failure and still waits for
+  // the person keeps every item of the list off "Pronto para merge", not
+  // only the selected one.
+  final waived =
+      (readiness?.items.any(
+            (i) => i.id == 'seguiram' && i.effective == ReadinessLevel.aviso,
+          ) ??
+          false) ||
+      spec != null &&
+          (ref.watch(specStepsProvider(s.workspaceId)).value ?? const []).any(
+            (r) =>
+                r.specId == spec.id &&
+                r.status == StepStatus.done &&
+                r.waived != null &&
+                !r.waivedAck,
+          );
   final forecast = ref.watch(conflictForecastProvider(s.id));
   final files = forecast.hasError
       ? const <String>[]
@@ -93,6 +110,7 @@ MergeStatus watchMergeStatus(
     staleBase: mark?.startsWith('desatualizada') ?? false,
     conflictFiles: files,
     pending: (criteria?.isNotEmpty ?? false) || comments > 0 || flagged,
+    waived: waived,
     ciFailed: pr != null && pr.open ? pr.failedChecks.length : 0,
   );
 }
@@ -106,6 +124,7 @@ MergeStatus watchMergeStatus(
   MergeState.baseDesatualizada => (Icons.sync_problem, AppColors.amber),
   MergeState.revisando => (Icons.rate_review_outlined, AppColors.blue),
   MergeState.pendencias => (Icons.error_outline, AppColors.amber),
+  MergeState.comAvisos => (Icons.warning_amber_rounded, AppColors.amber),
   MergeState.ciFalhou => (Icons.close, AppColors.red),
   MergeState.rebaseManual => (Icons.schedule, AppColors.amber),
   MergeState.resolvendo => (Icons.autorenew, AppColors.amber),
