@@ -535,6 +535,15 @@ String summaryAlertBody(ShowSummaryAlert a) {
     AlertKind.plan => n > 1 ? '$n planos prontos' : 'plano pronto',
     AlertKind.needsInput => n > 1 ? '$n etapas paradas' : 'etapa parada',
     AlertKind.secret => n > 1 ? '$n segredos' : 'um segredo',
+    // Not agent requests (SPEC-123): never in a notification with a robot.
+    AlertKind.review ||
+    AlertKind.pr ||
+    AlertKind.interrupted ||
+    AlertKind.conflict ||
+    AlertKind.issue ||
+    AlertKind.bug ||
+    AlertKind.questions ||
+    AlertKind.debt => n > 1 ? '$n pendências' : 'uma pendência',
   };
   final parts = [
     for (final k in AlertKind.values)
