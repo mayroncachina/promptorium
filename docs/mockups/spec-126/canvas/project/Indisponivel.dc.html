@@ -18,7 +18,7 @@
 <dc-import name="Shell" active="board" uso="43%" reinicia="2h02" hint-size="1366px,768px"></dc-import>
 <main class="main">
 <div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><span class="chip lilac">VIBE</span><b>VIBE-004 · Adicionar o left-pad</b><span class="chip claude">haiku</span><span class="chip amber">Por níveis · Equilibrado</span></span><button class="tab on">Conversa</button><button class="tab">Arquivos</button></div>
-<div class="body" style="grid-template-columns:1fr 440px">
+<div class="body" style="grid-template-columns:1fr 560px">
 <section class="col br" style="gap:9px">
 <div class="card" style="align-self:flex-end;max-width:520px"><span class="sm muted">Você · 11:20</span><span>Adicione o left-pad ao projeto e rode os testes.</span></div>
 <button class="grp"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span style="color:#E7E9EE">3 ações liberadas</span><span class="sm">cat package.json · rg left-pad · git status</span><span class="mono sm end">11:20</span></button>
@@ -27,7 +27,7 @@
 <div class="tl"><span class="t">11:21</span><span class="st run"></span><span class="amber">Precisa de você · pedido de aprovação ao lado</span></div>
 <span class="hint" style="margin-left:54px">Falhou, deu erro ou passou de 20 s: nunca libera sozinho e não recusa. A próxima ação CHECKED tenta o conferente de novo.</span>
 <div style="flex:1"></div>
-<div class="ctxbar"><span><b class="mono">12 mil</b> / 200 mil · 6%</span><span>auto compactar: 160 mil</span><span class="conf end">Conferente</span><span><b>0 conferidas</b> · 1 sem resposta</span></div>
+<div class="ctxbar"><span><b class="mono">12 mil</b> / 200 mil · 6%</span><span>auto compactar: 160 mil</span><span>medido no turno 2</span><b class="end">Contexto ›</b></div>
 </section>
 <aside class="col" style="gap:10px;background:rgba(14,16,20,.4)">
 <span class="sect">Pedidos · 2</span>
@@ -43,14 +43,15 @@
 <div class="row" style="gap:8px"><button class="btn s">Sempre permitir neste projeto</button><span class="hint mono" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">npm install left-pad*</span></div>
 </div>
 <div class="card" style="gap:7px">
-<div class="row"><span class="sect">Autopilot</span><span class="chip amber end">precisa de você</span></div>
-<span class="sm"><b>SPEC-044 · Fila de e-mails</b> pausou em T3</span>
-<pre class="ed" style="margin:0;font-size:11.5px">curl -X POST https://hooks.example.dev/deploy -H "Authorization: Bearer ••••••••"</pre>
+<div class="row"><span class="sect">Autopilot</span><span class="sm"><b>SPEC-044 · Fila de e-mails</b> pausou em T3</span><span class="chip amber end">precisa de você</span></div>
+<pre class="ed" style="margin:0;font-size:11.5px">curl -X POST -H "Authorization: Bearer ••••••" hooks.example.dev/deploy</pre>
 <div class="row" style="gap:6px"><span class="sm muted">Rede que executa ou envia</span><span class="lv chk end">CHECKED</span><span class="verdict bad">perigoso</span></div>
 <span class="sm">Envia uma credencial para um endereço fora do projeto.</span>
 <span class="hint">Só esta spec espera; as outras seguem. Também em Pedidos, na Home.</span>
 <div class="row" style="gap:6px"><button class="btn s">Abrir a spec</button><button class="btn s">Negar</button><button class="btn s pri">Aprovar</button></div>
 </div>
+<span class="sect">Detalhes</span>
+<div class="card" style="gap:6px"><div class="row sm"><span class="muted">Tokens acumulados</span><span class="end"><span class="mono">12 mil</span></span></div><div class="row sm"><span class="conf">Conferente</span><span class="end" style="white-space:nowrap"><b>0 conferidas</b> · 1 sem resposta</span></div></div>
 </aside>
 </div>
 </main>

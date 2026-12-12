@@ -1,6 +1,6 @@
 # Canvas da SPEC-126 (cópia arquivada)
 
-Cópia dos arquivos do canvas do Claude Design, de 12/12/2026, aguardando validação antes de implementar:
+Cópia dos arquivos do canvas do Claude Design, validado pelo usuário em 12/12/2026:
 <https://claude.ai/artifact/AqCZPBgnbfRju9TWXfTJU6>.
 
 | Arquivo | Artboard | PNG |

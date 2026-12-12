@@ -38,14 +38,14 @@ Na SPEC-118, as categorias marcadas com † (instalar dependências, apagar dent
 ### Conferente
 
 - R4 · **Execução de conferência.** Uma execução auxiliar estruturada (`runStructured`, SPEC-100), sem ferramentas, com schema próprio. Recebe **só** a ação, a pasta da sessão, a categoria, o motivo que o agente deu e o título da etapa; nunca as mensagens da sessão. Devolve **seguro** ou **perigoso**, uma frase de motivo e o que poderia dar errado. Os valores de segredo do comando vão mascarados (SPEC-085 R8).
-- R5 · **Provedor.** Uma linha nova, "Conferente de comandos", em Configurações › Provedores (`ProviderKind.checker`). O padrão é o Claude Code com Haiku e esforço baixo. O rodapé da sessão soma as conferências: "9 conferidas · ~14 mil tokens".
+- R5 · **Provedor.** Uma linha nova, "Conferente de comandos", em Configurações › Provedores (`ProviderKind.checker`). O padrão é o Claude Code com Haiku e esforço baixo. Em Detalhes, no painel da direita da sessão, a linha "Conferente" soma as conferências ao lado de Tokens acumulados: "9 conferidas · ~14 mil tokens" (D6).
 - R6 · **Rápido e com memória.** A mesma ação na mesma sessão reaproveita o parecer (hash do comando normalizado e da pasta). O conferente tem 20 s; se falhar ou passar do tempo, a ação vira ASK, com "Conferente indisponível" no cartão.
 - R7 · **Nunca afrouxa sozinho.** O conferente só libera o que já é CHECKED. Ele nunca muda um ASK ou HUMAN ONLY.
 
 ### Telas e registro
 
 - R8 · **Permissões.** A seção da SPEC-118 ganha o perfil Cuidadoso, o nível CHECKED na tabela de categorias, e "Provar um comando" passa a dizer quando a ação seria conferida.
-- R9 · **Cartão de aprovação.** No CHECKED que o conferente reprovou, o `ApprovalCard` mostra o parecer (motivo e o que poderia dar errado). Com o conferente indisponível, mostra "Conferente indisponível".
+- R9 · **Cartão de aprovação.** No CHECKED que o conferente reprovou, o `ApprovalCard` mostra o parecer (motivo e o que poderia dar errado) e não oferece "Sempre permitir neste projeto"; aprovar uma vez continua possível (D5). Com o conferente indisponível, mostra "Conferente indisponível".
 - R10 · **Timeline.** Ações AUTO ficam agrupadas numa linha recolhida. CHECKED liberado mostra um selo "conferido". HUMAN ONLY recusado vira um cartão cinza com a regra. Nada disso mostra segredo.
 - R11 · **Registro.** Cada decisão fica guardada: sessão, ferramenta, comando mascarado, categoria, nível, quem decidiu (regra, conferente ou pessoa), parecer, tokens e data. Em Permissões, "Ver registro" lista as últimas 200, com filtro por nível. O registro é apagado junto com a sessão.
 - R12 · **Fluxos automáticos.** No Autopilot e nas etapas sem a pessoa por perto, um CHECKED reprovado se comporta como o ASK da SPEC-118 R13: pausa só aquela spec e entra em Pedidos.
@@ -56,6 +56,8 @@ Na SPEC-118, as categorias marcadas com † (instalar dependências, apagar dent
 - D2 · **Falhou ou demorou, vira ASK.** Nunca libera sem conferência e não trava o agente com uma recusa que ele vai tentar contornar.
 - D3 · **O conferente vê pouco.** Só a ação, a pasta, a categoria, o motivo do agente e o título da etapa: menos tokens e menos chance de o texto do agente convencer o conferente.
 - D4 · **O perfil Cuidadoso só existe com o CHECKED**, porque é ele que o diferencia do Equilibrado.
+- D5 · **Com parecer "perigoso", o cartão não mostra "Sempre permitir neste projeto"**; aprovar uma vez continua possível.
+- D6 · **O total do conferente da sessão ("N conferidas · ~X mil tokens") fica em Detalhes**, no painel da direita, ao lado de Tokens acumulados, não na barra de contexto.
 
 ## Perguntas em aberto
 
@@ -80,7 +82,7 @@ Nenhuma. As decisões vieram do grill de 09/12/2026, na divisão da SPEC-118.
 
 ## Telas
 
-A desenhar no canvas:
+Canvas validado pelo usuário em 12/12/2026: <https://claude.ai/artifact/AqCZPBgnbfRju9TWXfTJU6> (cópia e PNGs em `docs/mockups/spec-126/`).
 
 1. Cartão de aprovação com o parecer do conferente.
 2. Cartão com "Conferente indisponível".
@@ -97,7 +99,7 @@ A desenhar no canvas:
 
 ## Critérios de aceite
 
-- [ ] Um comando CHECKED seguro roda sem cartão e com o selo "conferido"; um perigoso mostra o cartão com o parecer.
+- [ ] Um comando CHECKED seguro roda sem cartão e com o selo "conferido"; um perigoso mostra o cartão com o parecer, sem "Sempre permitir neste projeto".
 - [ ] Com o conferente desligado, falhando ou passando de 20 s, o CHECKED vira ASK, com "Conferente indisponível".
 - [ ] O conferente nunca libera um ASK ou HUMAN ONLY.
 - [ ] A entrada do conferente não contém mensagens da sessão nem valores de segredo.
