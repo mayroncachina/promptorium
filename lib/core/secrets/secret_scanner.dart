@@ -439,6 +439,64 @@ SecretScan scanSecrets(
   return SecretScan(findings: findings, waived: waived, partial: partial);
 }
 
+/// [text] with every secret value masked as [maskSecret] does (R8), line
+/// by line and with the same rules, placeholders and entropy as
+/// [scanSecrets]; nothing is cut. A private key masks the rest of the text
+/// from its `BEGIN` line. Used where a command leaves the app: the
+/// conferente's input (SPEC-126 R4).
+String maskSecretsInText(
+  String text, {
+  List<SecretRule> rules = defaultSecretRules,
+}) {
+  final on = [
+    for (final r in rules)
+      if (r.kind != SecretRuleKind.file && r.pattern != null) r,
+  ];
+  final lines = text.split('\n');
+  final out = <String>[];
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    final hits = <(int, int, String)>[];
+    var block = false;
+    for (final r in on) {
+      final re = RegExp(r.pattern!, caseSensitive: !r.caseInsensitive);
+      for (final m in re.allMatches(line)) {
+        final value = m.group(r.valueGroup);
+        if (value == null || value.isEmpty) continue;
+        final start = r.valueGroup == 0
+            ? m.start
+            : m.start + m.group(0)!.indexOf(value);
+        final end = r.block ? line.length : start + value.length;
+        if (hits.any((h) => start < h.$2 && h.$1 < end)) continue;
+        final low = value.toLowerCase();
+        if (secretPlaceholders.any(low.contains)) continue;
+        if (r.kind == SecretRuleKind.entropy) {
+          final limit = _hex.hasMatch(value) ? r.minEntropyHex : r.minEntropy;
+          if (shannonEntropy(value) <= limit) continue;
+        }
+        if (r.block) {
+          final rest = [line.substring(start), ...lines.skip(i + 1)];
+          hits.add((
+            start,
+            end,
+            maskSecret(rest.join('\n'), r, header: m.group(0)),
+          ));
+          block = true;
+        } else {
+          hits.add((start, end, maskSecret(value, r)));
+        }
+      }
+    }
+    var masked = line;
+    for (final h in [...hits]..sort((a, b) => b.$1.compareTo(a.$1))) {
+      masked = masked.replaceRange(h.$1, h.$2, h.$3);
+    }
+    out.add(masked);
+    if (block) break;
+  }
+  return out.join('\n');
+}
+
 /// [scanSecrets], findings only (SPEC-085 "Componentes").
 List<SecretFinding> scanDiff(
   String diff, {
