@@ -20,8 +20,40 @@ import '../sessions/session_manager.dart';
 /// the screen, the session or conversation and the card of the request,
 /// with the keyboard focus on its main button.
 
-/// What the agent waits for (R1).
-enum AlertKind { approval, question, plan, needsInput, secret }
+/// What the agent waits for (R1). The kinds after [secret] are the new
+/// destinations of the box "Para você" (SPEC-123 R1): they never come out
+/// of [agentRequests], only out of the registry `needsMe`.
+enum AlertKind {
+  approval,
+  question,
+  plan,
+  needsInput,
+  secret,
+
+  /// A spec / session in "Aguardando review".
+  review,
+
+  /// A watched PR with a problem.
+  pr,
+
+  /// A session interrupted or failed.
+  interrupted,
+
+  /// A merge / rebase conflict of a step or of a session.
+  conflict,
+
+  /// The warning of the issue of a spec (SPEC-116 R21).
+  issue,
+
+  /// A finding of the bug finder (SPEC-117), in the tab Bugs.
+  bug,
+
+  /// The open questions of a spec, in its panel (SPEC-028).
+  questions,
+
+  /// A line of "Débitos e decisões" (SPEC-112).
+  debt,
+}
 
 /// The request behind a notification. Kept in memory while it is open.
 @immutable
@@ -33,6 +65,7 @@ class AlertTarget {
     this.conversationId,
     this.specId,
     this.requestId,
+    this.ref,
   });
 
   final int workspaceId;
@@ -45,12 +78,23 @@ class AlertTarget {
   /// stopped step.
   final String? requestId;
 
+  /// What the screen of a new destination selects (SPEC-123): the
+  /// fingerprint of a finding, the `DT-09` / `DP-04` / link id of a debt
+  /// line, the number of an issue.
+  final String? ref;
+
   /// The screen of the request.
-  AppSection get section => kind == AlertKind.needsInput
-      ? AppSection.tasks
-      : conversationId != null
-      ? AppSection.prompt
-      : AppSection.sessions;
+  AppSection get section => switch (kind) {
+    AlertKind.needsInput || AlertKind.issue => AppSection.tasks,
+    AlertKind.review || AlertKind.pr => AppSection.review,
+    AlertKind.conflict =>
+      sessionId == null ? AppSection.tasks : AppSection.review,
+    AlertKind.bug => AppSection.project,
+    AlertKind.questions => AppSection.specs,
+    AlertKind.debt => AppSection.debts,
+    AlertKind.interrupted => AppSection.sessions,
+    _ => conversationId != null ? AppSection.prompt : AppSection.sessions,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -60,7 +104,8 @@ class AlertTarget {
       other.sessionId == sessionId &&
       other.conversationId == conversationId &&
       other.specId == specId &&
-      other.requestId == requestId;
+      other.requestId == requestId &&
+      other.ref == ref;
 
   @override
   int get hashCode => Object.hash(
@@ -70,6 +115,7 @@ class AlertTarget {
     conversationId,
     specId,
     requestId,
+    ref,
   );
 }
 
@@ -161,6 +207,10 @@ Future<void> openAlertTarget(
         read(boardSelectedSpecProvider.notifier).select(spec);
         read(boardFocusSpecProvider.notifier).select(spec);
       }
+    // The new destinations of SPEC-123 (Bugs, Specs, Débitos): the screen
+    // and its selection come with the box (T3).
+    case AppSection.project || AppSection.specs || AppSection.debts:
+      break;
     default:
       read(selectedSessionProvider.notifier).select(target.sessionId);
   }
