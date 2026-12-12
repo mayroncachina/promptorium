@@ -125,23 +125,14 @@ A caixa **só organiza**. As ações levam ao lugar onde a decisão já existe o
 - D2 · **A caixa não decide nada nova.** Toda ação é a mesma da tela de origem, chamada pelo mesmo código.
 - D3 · **Crítica grave não é item.** Ela qualifica o gate onde aparece (R2), para não duplicar o pedido.
 - D4 · **O sino continua.** O sino é histórico; a caixa é o que falta fazer. Abrir um não marca o outro.
+- D5 · **A caixa mora no Início** (P1a): a lista "Para você" vira a caixa de todos os workspaces, sem item novo no menu.
+- D6 · **Escopo padrão: todos os workspaces** (P2a), com o filtro "Só este workspace".
+- D7 · **Adiar não tira o pulso do card** (P3a): silencia caixa, contador, radar e notificação; o pulso continua sendo o lembrete (SPEC-030 R5).
+- D8 · **DPs só de spec em andamento** (P4a).
 
 ## Perguntas em aberto
 
-- P1 · **Onde mora a caixa.**
-  - a) Reformar Início: a lista "Para você" vira a caixa de todos os workspaces. **(recomendada)** Não acrescenta item ao menu e aproveita o lugar que já tem esse papel.
-  - b) Item novo no menu, "Precisa de mim", acima de Início.
-  - c) Painel lateral que abre por cima de qualquer tela com `Ctrl+J`, sem tela própria.
-- P2 · **Escopo padrão.**
-  - a) Todos os workspaces, com o filtro "Só este workspace". **(recomendada)** É o que o radar e as Atividades já fazem.
-  - b) Só o workspace ativo, com "Ver todos".
-- P3 · **Adiar para o pulso do card?**
-  - a) Não: o card continua pulsando; adiar silencia só caixa, contador, radar e notificação. **(recomendada)** Mantém a SPEC-030 R5, em que o pulso é o lembrete.
-  - b) Sim: o card adiado fica com o brilho fixo, sem pulso, até o item voltar.
-- P4 · **Decisões pendentes (DP) antigas.**
-  - a) Só as ligadas a uma spec em andamento. **(recomendada)** Evita encher a caixa com DPs de meses.
-  - b) Todas as DPs abertas há mais de 14 dias, na faixa 4.
-  - c) Nenhuma; ficam só na tela Débitos e decisões.
+Nenhuma. Respondidas no grill de 12/12/2026 (veja as Decisões).
 
 ## Fora do escopo
 
