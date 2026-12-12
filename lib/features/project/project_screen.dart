@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/app_dialog.dart';
 import '../../ui/widgets/app_icon.dart';
+import '../bugs/widgets/bug_screen_providers.dart' show bugFocusProvider;
 import '../bugs/widgets/bugs_tab.dart';
 import '../instructions/instructions_view.dart';
 import '../sessions/widgets/session_style.dart';
@@ -53,51 +54,61 @@ class ProjectScreen extends ConsumerWidget {
             // tab.
             child: _OnInstructionsRequest(
               onRequest: (ctx) => DefaultTabController.of(ctx).index = 3,
-              child: Column(
-                children: [
-                  const TabBar(
-                    key: ValueKey('project-tabs'),
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    tabs: [
-                      Tab(key: ValueKey('project-tab-health'), text: 'Saúde'),
-                      // SPEC-117 R1: the bug finder, right after Saúde.
-                      Tab(key: ValueKey('project-tab-bugs'), text: 'Bugs'),
-                      Tab(text: 'Configuração'),
-                      Tab(
-                        key: ValueKey('project-tab-instructions'),
-                        text: 'Instruções',
-                      ),
-                      Tab(key: ValueKey('project-tab-memory'), text: 'Memória'),
-                      Tab(
-                        key: ValueKey('project-tab-metrics'),
-                        text: 'Métricas',
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        ProjectHealthView(workspace: ws),
-                        BugsTab(key: ValueKey('bugs-${ws.id}'), workspace: ws),
-                        ProjectConfigView(
-                          key: ValueKey('project-config-${ws.id}'),
-                          workspace: ws,
-                          intro:
-                              'Este repositório já tem código: não é preciso '
-                              'planejar do zero. Ajuste como o Promptorium '
-                              'trabalha nele; as specs você cria na tela Specs.',
-                          onPlan: () => ref
-                              .read(projectPlannerProvider.notifier)
-                              .start(ws),
+              // SPEC-123: a finding opened from the box goes to Bugs.
+              child: _OnBugFocus(
+                workspaceId: ws.id,
+                child: Column(
+                  children: [
+                    const TabBar(
+                      key: ValueKey('project-tabs'),
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      tabs: [
+                        Tab(key: ValueKey('project-tab-health'), text: 'Saúde'),
+                        // SPEC-117 R1: the bug finder, right after Saúde.
+                        Tab(key: ValueKey('project-tab-bugs'), text: 'Bugs'),
+                        Tab(text: 'Configuração'),
+                        Tab(
+                          key: ValueKey('project-tab-instructions'),
+                          text: 'Instruções',
                         ),
-                        const InstructionsView(),
-                        ProjectMemoryView(workspace: ws),
-                        SpecMetricsView(workspace: ws),
+                        Tab(
+                          key: ValueKey('project-tab-memory'),
+                          text: 'Memória',
+                        ),
+                        Tab(
+                          key: ValueKey('project-tab-metrics'),
+                          text: 'Métricas',
+                        ),
                       ],
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          ProjectHealthView(workspace: ws),
+                          BugsTab(
+                            key: ValueKey('bugs-${ws.id}'),
+                            workspace: ws,
+                          ),
+                          ProjectConfigView(
+                            key: ValueKey('project-config-${ws.id}'),
+                            workspace: ws,
+                            intro:
+                                'Este repositório já tem código: não é preciso '
+                                'planejar do zero. Ajuste como o Promptorium '
+                                'trabalha nele; as specs você cria na tela Specs.',
+                            onPlan: () => ref
+                                .read(projectPlannerProvider.notifier)
+                                .start(ws),
+                          ),
+                          const InstructionsView(),
+                          ProjectMemoryView(workspace: ws),
+                          SpecMetricsView(workspace: ws),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -144,6 +155,42 @@ class ProjectScreen extends ConsumerWidget {
         _ => const SizedBox.shrink(),
       },
     );
+  }
+}
+
+/// Goes to the tab Bugs when the box asks for a finding of [workspaceId]
+/// (SPEC-123); the tab itself opens the finding.
+class _OnBugFocus extends ConsumerStatefulWidget {
+  const _OnBugFocus({required this.workspaceId, required this.child});
+
+  final int workspaceId;
+  final Widget child;
+
+  @override
+  ConsumerState<_OnBugFocus> createState() => _OnBugFocusState();
+}
+
+class _OnBugFocusState extends ConsumerState<_OnBugFocus> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  void _check() {
+    if (!mounted) return;
+    if (ref.read(bugFocusProvider)?.workspaceId != widget.workspaceId) return;
+    DefaultTabController.of(context).index = 1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(bugFocusProvider, (_, r) {
+      if (r != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+      }
+    });
+    return widget.child;
   }
 }
 

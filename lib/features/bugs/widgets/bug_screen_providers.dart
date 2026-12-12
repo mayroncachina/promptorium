@@ -7,6 +7,24 @@ import '../../../data/db/app_database.dart' show Workspace;
 import '../../project/project_config.dart';
 import '../bug_contract.dart';
 
+/// A finding to open in Projeto › Bugs (the box "Para você", SPEC-123):
+/// the workspace and the fingerprint. The tab takes it when it can see the
+/// finding in a scan.
+typedef BugFocusRequest = ({int workspaceId, String fingerprint});
+
+class BugFocusRequests extends Notifier<BugFocusRequest?> {
+  @override
+  BugFocusRequest? build() => null;
+
+  void request(BugFocusRequest r) => state = r;
+
+  void clear() => state = null;
+}
+
+final bugFocusProvider = NotifierProvider<BugFocusRequests, BugFocusRequest?>(
+  BugFocusRequests.new,
+);
+
 /// The history of a workspace (R1), newest first.
 final bugScansProvider = FutureProvider.autoDispose.family<List<BugScan>, int>(
   (ref, workspaceId) =>

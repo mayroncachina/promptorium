@@ -13,8 +13,14 @@ import '../activities/activities_screen.dart'
 import '../activities/activity.dart' show ActivityTab;
 import '../board/board_screen.dart'
     show boardFocusSpecProvider, boardSelectedSpecProvider;
+import '../bugs/widgets/bug_screen_providers.dart' show bugFocusProvider;
+import '../debts/debt_table.dart' show DebtKind;
+import '../debts/widgets/debts_screen.dart'
+    show debtsTabProvider, debtsWorkspaceProvider, selectedDecisionProvider;
 import '../prompt/conversation_manager.dart';
 import '../sessions/session_manager.dart';
+import '../specs/spec_service.dart'
+    show pendingQuestionsProvider, selectedSpecProvider;
 
 /// Where the click on a notification leads (SPEC-086 R7): the workspace,
 /// the screen, the session or conversation and the card of the request,
@@ -207,10 +213,27 @@ Future<void> openAlertTarget(
         read(boardSelectedSpecProvider.notifier).select(spec);
         read(boardFocusSpecProvider.notifier).select(spec);
       }
-    // The new destinations of SPEC-123 (Bugs, Specs, Débitos): the screen
-    // and its selection come with the box (T3).
-    case AppSection.project || AppSection.specs || AppSection.debts:
-      break;
+    // The new destinations of SPEC-123: the finding in Projeto › Bugs, the
+    // questions of the spec, the line of "Débitos e decisões".
+    case AppSection.project:
+      if (target.ref case final fp? when target.kind == AlertKind.bug) {
+        read(bugFocusProvider.notifier)
+            .request((workspaceId: target.workspaceId, fingerprint: fp));
+      }
+    case AppSection.specs:
+      if (target.specId case final spec?) {
+        read(selectedSpecProvider.notifier).select(spec);
+        if (target.kind == AlertKind.questions) {
+          read(pendingQuestionsProvider.notifier).select(spec);
+        }
+      }
+    case AppSection.debts:
+      read(debtsWorkspaceProvider.notifier).select(target.workspaceId);
+      final code = target.ref ?? '';
+      final decision = code.startsWith('${DebtKind.decision.prefix}-');
+      read(debtsTabProvider.notifier)
+          .select(decision ? DebtKind.decision : DebtKind.debt);
+      if (decision) read(selectedDecisionProvider.notifier).select(code);
     default:
       read(selectedSessionProvider.notifier).select(target.sessionId);
   }

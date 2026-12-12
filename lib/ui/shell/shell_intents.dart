@@ -37,6 +37,11 @@ class AnswerOldestApprovalIntent extends Intent {
   final bool approve;
 }
 
+/// Ctrl+J: the box "Para você" with the first item selected (SPEC-123 R7).
+class OpenNeedsMeIntent extends Intent {
+  const OpenNeedsMeIntent();
+}
+
 /// Ctrl+\: Sessões side by side (second pane on / off).
 class ToggleSplitIntent extends Intent {
   const ToggleSplitIntent();
@@ -71,6 +76,8 @@ final Map<ShortcutActivator, Intent> shellShortcuts = {
   const SingleActivator(LogicalKeyboardKey.slash, control: true):
       const OpenShortcutsIntent(),
   const SingleActivator(LogicalKeyboardKey.f1): const OpenAboutIntent(),
+  const SingleActivator(LogicalKeyboardKey.keyJ, control: true):
+      const OpenNeedsMeIntent(),
   const SingleActivator(LogicalKeyboardKey.backslash, control: true):
       const ToggleSplitIntent(),
   const SingleActivator(LogicalKeyboardKey.keyA, control: true, shift: true):
