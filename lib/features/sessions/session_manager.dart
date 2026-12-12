@@ -41,6 +41,9 @@ import '../../core/permissions/action_classifier.dart';
 import '../../core/permissions/permission_gate.dart';
 import '../../core/permissions/command_checker.dart';
 import '../../core/permissions/levels_mode.dart' show loadPermissionContext;
+import '../../core/permissions/permission_log.dart';
+import '../../core/permissions/command_checker_run.dart'
+    show commandCheckCacheProvider;
 import '../../core/permissions/permission_rules_store.dart';
 import '../../core/process/shell_runner.dart';
 import '../../core/secrets/secret_guard.dart';
@@ -1459,6 +1462,7 @@ class SessionManager extends Notifier<SessionManagerState> {
     Map<String, dynamic>? updatedInput,
   }) async {
     final p = _procs[id];
+    final levels = p?.pendingLevels[requestId];
     final req = _take(id, requestId);
     if (p == null || req == null) return;
     // SPEC-052 R4: criar_* only ever "nesta sessão".
@@ -1472,6 +1476,20 @@ class SessionManager extends Notifier<SessionManagerState> {
       updatedPermissions: always && suggestion != null ? [suggestion] : null,
       updatedInput: updatedInput,
     );
+    // SPEC-126 R11: the person decided the card.
+    if (levels != null) {
+      unawaited(
+        _logDecision(
+          id,
+          permissionLogEntry(
+            req,
+            levels,
+            by: DecidedBy.person,
+            outcome: DecisionOutcome.approved,
+          ),
+        ),
+      );
+    }
     await _afterAnswer(id);
   }
 
@@ -1481,9 +1499,23 @@ class SessionManager extends Notifier<SessionManagerState> {
     String message = 'O usuário negou esta ação no Promptorium.',
   }) async {
     final p = _procs[id];
+    final levels = p?.pendingLevels[requestId];
     final req = _take(id, requestId);
     if (p == null || req == null) return;
     await p.process.deny(requestId, message);
+    if (levels != null) {
+      unawaited(
+        _logDecision(
+          id,
+          permissionLogEntry(
+            req,
+            levels,
+            by: DecidedBy.person,
+            outcome: DecisionOutcome.denied,
+          ),
+        ),
+      );
+    }
     await _afterAnswer(id);
   }
 
@@ -2613,6 +2645,8 @@ class SessionManager extends Notifier<SessionManagerState> {
             error: a.error,
             provider: a.provider == 'codex' ? 'codex' : null,
           );
+          // SPEC-126 R11: a HUMAN ONLY the levels hook refused.
+          unawaited(_logDecision(id, refusalLogEntry(a.text)));
         }
         if (a.waived.isNotEmpty) {
           try {
@@ -2965,6 +2999,8 @@ class SessionManager extends Notifier<SessionManagerState> {
     // Only this process: a resume may already have started the next one.
     if (identical(_procs[id], p)) {
       _procs.remove(id);
+      // SPEC-126 R6: the verdicts of the session go with its process.
+      if (ref.mounted) ref.read(commandCheckCacheProvider).forget(id);
       if (p.markedRoot != null && ref.mounted) {
         ref.read(markedSessionsProvider.notifier).remove(id);
         await ref.read(agentGitHooksProvider)?.clearOrigin(id);
@@ -3212,11 +3248,38 @@ class SessionManager extends Notifier<SessionManagerState> {
       );
     }
     if (answer == LevelAnswer.conferred) {
-      // SPEC-126 R3: the seal of the timeline (T3) reads it by tool call.
+      // SPEC-126 R3: the seal of the timeline reads it by tool call.
       p.conferred[e.toolUseId ?? e.requestId] = d;
       _publish();
     }
+    // SPEC-126 R11: AUTO and conferido (HUMAN ONLY in [_levelRefused]).
+    unawaited(_logDecision(id, levelAnswerLogEntry(e, d, answer)));
     return answer != LevelAnswer.card;
+  }
+
+  /// SPEC-126 R11: keeps [entry] in the record of the permission
+  /// decisions, with the session, its title and its project. Never fails
+  /// the session: a record that cannot be written is only logged.
+  Future<void> _logDecision(String id, PermissionLogEntry? entry) async {
+    if (entry == null || !ref.mounted) return;
+    try {
+      final row = await _repo.getById(id);
+      if (row == null) return;
+      final ws = await ref
+          .read(workspacesRepoProvider)
+          .getById(row.workspaceId);
+      await ref
+          .read(permissionDecisionsRepoProvider)
+          .add(
+            entry.copyWith(
+              sessionId: id,
+              sessionTitle: _procs[id]?.title ?? sessionTitle(row),
+              projectPath: ws?.path,
+            ),
+          );
+    } catch (err) {
+      debugPrint('sessão $id: decisão não registrada — $err');
+    }
   }
 
   /// The live hook of [id] answers `allow` for AUTO only in "Por níveis"
@@ -3254,6 +3317,8 @@ class SessionManager extends Notifier<SessionManagerState> {
     );
     await _note(id, text, error: true, provider: provider);
     if (ref.mounted) ref.read(hookActivityProvider.notifier).add(a);
+    // SPEC-126 R11: every HUMAN ONLY refusal, whoever declined it.
+    unawaited(_logDecision(id, refusalLogEntry(text)));
   }
 
   Future<void> _secretBlocked(String id, Map<String, Object?> j) async {
