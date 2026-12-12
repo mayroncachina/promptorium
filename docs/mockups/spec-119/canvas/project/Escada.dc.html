@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Editar a escada</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab">Bugs</button><button class="tab on">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<div class="body" style="grid-template-columns:1fr 400px">
+<section class="col" style="gap:12px">
+<div class="row"><b class="h">Quando a verificação falha</b></div>
+<div class="row" style="gap:12px"><div class="seg" role="group" aria-label="Preset"><button>Cuidadoso</button><button>Padrão</button><button>Autônomo</button><button class="on">Personalizado</button></div><span class="hint">Mudou uma linha: o preset vira Personalizado.</span></div>
+<div class="tbl">
+<div class="hrow head" style="grid-template-columns:130px 1fr 60px"><span>Verificação</span><span>Escada de reações</span><span></span></div>
+<div class="hrow" style="grid-template-columns:130px 1fr 60px;background:#1d1910"><span><b>testes</b><br><span class="mono sm muted">flutter test</span></span><span class="lad"><span class="rx free">rerodar 1</span><span class="arw">›</span><span class="rx ag">corrigir 2</span><span class="arw">›</span><span class="rx bad">seguir</span></span><span class="chip amber">editando</span></div>
+<div class="hrow" style="grid-template-columns:130px 1fr 60px"><span><b>lint</b><br><span class="mono sm muted">flutter analyze</span></span><span class="lad"><span class="rx ag">corrigir 1</span><span class="arw">›</span><span class="rx go">seguir</span></span><button class="btn s">Editar</button></div>
+<div class="hrow" style="grid-template-columns:130px 1fr 60px"><span><b>build</b><br><span class="mono sm muted">flutter build linux</span></span><span class="lad"><span class="rx ag">corrigir 1</span><span class="arw">›</span><span class="rx ag">refazer 1</span><span class="arw">›</span><span class="rx bad" style="border-style:dashed">+ parar</span></span><button class="btn s">Editar</button></div>
+<div class="hrow" style="grid-template-columns:130px 1fr 60px"><span><b>contagem</b></span><span class="lad"><span class="rx ag">corrigir 1</span><span class="arw">›</span><span class="rx stop">parar</span></span><button class="btn s">Editar</button></div>
+<div class="hrow" style="grid-template-columns:130px 1fr 60px"><span><b>padrao</b><br><span class="sm muted">as demais</span></span><span class="lad"><span class="rx ag">corrigir 1</span><span class="arw">›</span><span class="rx up">escalar</span><span class="arw">›</span><span class="rx stop">parar</span></span><button class="btn s">Editar</button></div>
+</div>
+<div class="err"><b>testes:</b> "seguir" não vale aqui. Teste quebrado nunca segue sozinho; só lint, build, contagem e verificar podem seguir. Enquanto estiver assim, a linha usa o padrão.</div>
+<div class="warn"><b>build:</b> a escada não termina em "parar" nem em "seguir". O app acrescenta "parar" no fim.</div>
+<span class="hint">Política com erro nunca desliga a verificação: a linha com erro volta ao padrão até ser corrigida.</span>
+</section>
+<aside class="col bl" style="gap:12px">
+<div class="row"><span class="sect">Escada de testes</span><button class="btn s end" aria-label="Fechar">Fechar</button></div>
+<div class="card" style="gap:9px">
+<div class="row"><span class="mono sm muted">1</span><span class="rx free">rerodar</span><span class="sm muted">vezes</span><input class="field mono" value="1" aria-label="vezes" style="width:52px;padding:4px 8px"><button class="btn s end" aria-label="Remover degrau">Remover</button></div>
+<div class="row"><span class="mono sm muted">2</span><span class="rx ag">corrigir</span><span class="sm muted">vezes</span><input class="field mono" value="2" aria-label="vezes" style="width:52px;padding:4px 8px"><button class="btn s end" aria-label="Remover degrau">Remover</button></div>
+<div class="row"><span class="mono sm muted">3</span><span class="rx bad">seguir</span><span class="sm red">não vale em testes</span><button class="btn s end" aria-label="Remover degrau">Remover</button></div>
+</div>
+<span class="sect">Adicionar degrau</span>
+<div class="lad"><button class="rx free">+ rerodar</button><button class="rx ag">+ corrigir</button><button class="rx ag">+ refazer</button><button class="rx up">+ escalar</button><button class="rx stop">+ parar</button><button class="rx go" disabled style="opacity:.4">+ seguir</button></div>
+<div class="card" style="gap:5px"><span class="sm"><b>rerodar</b> roda só o comando, sem o agente: 0 tokens. <b>corrigir</b> manda a falha à mesma sessão. <b>refazer</b> volta ao início da etapa numa sessão nova, com o mesmo modelo. <b>escalar</b> sobe de modelo.</span></div>
+<span class="sect">No config.yml</span>
+<pre class="ed" style="font-size:11px">verificacao:
+  quando-falhar:
+    testes: [rerodar 1, corrigir 2, <span class="ln del" style="display:inline;margin:0;padding:0 2px">seguir</span>]</pre>
+<div class="row" style="margin-top:auto"><button class="btn">Cancelar</button><button class="btn pri end" disabled style="opacity:.5">Gravar</button></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

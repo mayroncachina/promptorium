@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Histórico do Orquestrador</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="padding-right:14px"><b>Configurações › Orquestrador</b></span><button class="tab">Regras</button><button class="tab">Escada de modelos</button><button class="tab on">Histórico</button></div>
+<div class="body" style="grid-template-columns:1fr 320px">
+<section class="col" style="gap:12px">
+<div class="row"><b class="h">Como as etapas terminaram</b><span class="chip">últimos 30 dias · 148 etapas</span><span class="hint end">por tipo de etapa</span></div>
+<div class="tbl">
+<div class="hrow head" style="grid-template-columns:150px repeat(6,minmax(0,1fr)) 80px"><span>Tipo</span><span>De primeira</span><span>Após corrigir</span><span>Após refazer</span><span>Após escalar</span><span>Seguiram</span><span>Pararam</span><span>Tokens/tent.</span></div>
+<div class="hrow" style="grid-template-columns:150px repeat(6,minmax(0,1fr)) 80px"><b class="sm">Implementação</b><span class="mono teal">41</span><span class="mono">12</span><span class="mono">4</span><span class="mono lilac">3</span><span class="mono muted">—</span><span class="mono amber">2</span><span class="mono sm">71 mil</span></div>
+<div class="hrow" style="grid-template-columns:150px repeat(6,minmax(0,1fr)) 80px"><b class="sm">Testes</b><span class="mono teal">22</span><span class="mono">9</span><span class="mono">3</span><span class="mono lilac">1</span><span class="mono muted">—</span><span class="mono amber">3</span><span class="mono sm">64 mil</span></div>
+<div class="hrow" style="grid-template-columns:150px repeat(6,minmax(0,1fr)) 80px"><b class="sm">Interface</b><span class="mono teal">18</span><span class="mono">6</span><span class="mono">2</span><span class="mono lilac">2</span><span class="mono">1</span><span class="mono amber">1</span><span class="mono sm">83 mil</span></div>
+<div class="hrow" style="grid-template-columns:150px repeat(6,minmax(0,1fr)) 80px"><b class="sm">Docs e lint</b><span class="mono teal">11</span><span class="mono">3</span><span class="mono">0</span><span class="mono lilac">0</span><span class="mono">2</span><span class="mono amber">0</span><span class="mono sm">19 mil</span></div>
+<div class="hrow" style="grid-template-columns:150px repeat(6,minmax(0,1fr)) 80px"><b class="sm">Conflito</b><span class="mono teal">4</span><span class="mono">1</span><span class="mono">1</span><span class="mono muted">—</span><span class="mono muted">—</span><span class="mono amber">0</span><span class="mono sm">52 mil</span></div>
+</div>
+<span class="hint">"—" = a reação não vale para esse tipo (escalar não vale em conflito; seguir não vale onde só há testes ou commit).</span>
+<span class="sect">Por reação</span>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+<div class="card"><span class="rx free" style="align-self:flex-start">rerodar</span><b style="font-size:20px">17</b><span class="sm muted">9 passaram · 0 tokens</span></div>
+<div class="card"><span class="rx ag" style="align-self:flex-start">corrigir</span><b style="font-size:20px">46</b><span class="sm muted">31 passaram · 11 pularam por falha igual</span></div>
+<div class="card"><span class="rx ag" style="align-self:flex-start">refazer</span><b style="font-size:20px">14</b><span class="sm muted">10 passaram</span></div>
+<div class="card"><span class="rx up" style="align-self:flex-start">escalar</span><b style="font-size:20px">8</b><span class="sm muted">6 passaram</span></div>
+</div>
+</section>
+<aside class="col bl" style="gap:10px">
+<span class="sect">Paradas · 6</span>
+<div class="card" style="gap:4px"><div class="row sm"><b>Escada chegou em parar</b><span class="mono end">3</span></div><span class="hint">a falha não mudou depois de todas as reações</span></div>
+<div class="card" style="gap:4px"><div class="row sm"><b>Teto da etapa</b><span class="mono end">2</span></div><span class="hint">400 mil tokens nas tentativas</span></div>
+<div class="card" style="gap:4px"><div class="row sm"><b>Cota da janela de 5 h</b><span class="mono end">1</span></div><span class="hint">acima de 90%</span></div>
+<span class="sect" style="margin-top:6px">Seguiram com falha · 3</span>
+<div class="card" style="gap:4px"><div class="row sm"><span>lint</span><span class="mono end">2</span></div><div class="row sm"><span>build</span><span class="mono end">1</span></div><span class="hint">2 aceitas no "Pronto para merge?", 1 corrigida</span></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

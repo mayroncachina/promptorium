@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/claude/claude_args.dart';
 import '../../core/providers/permission_policy.dart';
+import '../../core/claude/usage_tracker.dart' show planWindowExpired;
 import '../../core/providers/quota_source.dart' show quotaSnapshotProvider;
 import '../../core/providers/provider_availability.dart';
 import '../../core/providers/provider_preferences.dart';
@@ -38,6 +39,7 @@ import '../debts/piggyback.dart';
 import '../review/ci_fixer.dart' show ciFixerProvider;
 import '../specs/spec_service.dart';
 import '../specs/workspace_watcher.dart';
+import '../settings/orchestrator_history.dart' show historyTokens;
 import 'autopilot.dart';
 import 'board_rules.dart';
 import 'duel_attempt.dart';
@@ -48,8 +50,10 @@ import 'orchestrator/quota_divert.dart';
 import 'orchestrator/quota_diverter.dart';
 import 'orchestrator/step_classifier.dart';
 import 'orchestrator/step_plan.dart';
+import 'gate_policy.dart';
 import 'step_gate.dart';
 import 'test_count.dart';
+import 'widgets/step_attempts_list.dart' show gateAttemptsOf, lastStepExecution;
 import '../activities/automation_pause.dart';
 
 class SpecRunException implements Exception {
@@ -2251,11 +2255,36 @@ class SpecRunner {
         config.git.markAgentCommits) {
       await _trailerCheck(s, [for (final m in mine) ?rows[m]]);
     }
+    // A `corrigir` turn that ended without the marker still goes to the
+    // gate: the failed check, not the marker, says if it worked.
+    final retried = <String>{
+      if (r.isSuccess && gated)
+        for (final MapEntry(:key, :value) in _trails.entries)
+          if (key.startsWith('$specId/')) ...value.awaiting,
+    }.intersection(mine.toSet());
+    // The `corrigir` turn ended, well or not: its steps stop waiting for
+    // it. After an error the step waits for the person, and a later turn
+    // without the marker must not resume the ladder on its own.
+    for (final MapEntry(:key, :value) in _trails.entries) {
+      if (!key.startsWith('$specId/') || value.awaiting.isEmpty) continue;
+      value.awaiting = [
+        for (final st in value.awaiting)
+          if (!mine.contains(st)) st,
+      ];
+    }
+    final unmarked = retried.difference(marked);
+    if (unmarked.isNotEmpty) {
+      await _manager.note(
+        sessionId,
+        'Sem ETAPA CONCLUÍDA na correção de ${unmarked.join(', ')}: '
+        'verifica mesmo assim.',
+      );
+    }
     final toVerify = <String>[];
     final passed = <String>[];
     for (final step in mine) {
       if (rows[step]?.status == StepStatus.done) continue;
-      final ok = marked.contains(step);
+      final ok = marked.contains(step) || retried.contains(step);
       final verify = ok && gated && !_skipsGate(step, views);
       if (verify) toVerify.add(step);
       if (ok && !verify) passed.add(step);
@@ -2511,13 +2540,15 @@ class SpecRunner {
   GatesRunning get _gates => _ref.read(gateRunningProvider.notifier);
 
   /// Runs the gate of [steps] (marked by the agent) in the spec's worktree:
-  /// passed → done; failed with attempts left → the failure goes back to
-  /// the same session; else the steps wait for the user. The last sub-step
-  /// of a requirement brings its commit; the commands and the criteria are
-  /// the requirement's, which is done when the gate passes (SPEC-033 R16).
-  /// In Automático, with the resends used up, the steps go up a rung of the
-  /// ladder before waiting ([_afterFailure], SPEC-035 R9); [escalate] false
-  /// ("Verificar de novo") only waits.
+  /// passed → done; failed → the reaction ladder of the project decides
+  /// (SPEC-119: rerun, fix in the same session, redo, escalate, stop or go
+  /// on with the failure). Without `quando-falhar` the ladder is today's:
+  /// resend `tentativas` times, then, in Automático, a rung of the model
+  /// ladder ([_afterFailure], SPEC-035 R9), then wait for the person. The
+  /// last sub-step of a requirement brings its commit; the commands and the
+  /// criteria are the requirement's, which is done when the gate passes
+  /// (SPEC-033 R16). [escalate] false ("Verificar de novo") only waits: no
+  /// automatic reaction.
   Future<void> _verify(
     Session s,
     List<String> steps,
@@ -2541,79 +2572,104 @@ class SpecRunner {
       final text = ws == null
           ? null
           : await _ref.read(specServiceProvider).read(ws, spec);
-      final report =
-          await StepGate(
-            git: _ref.read(gitServiceFactoryProvider)(s.worktreePath),
-            shell: _ref.read(shellRunnerProvider),
-          ).run(
-            specCode: spec.code,
-            steps: steps,
-            startSha: first?.startSha,
-            config: config,
-            attempt: attempts,
-            baseline: await testBaseline(specId),
-            extraCommands: text == null
-                ? const []
-                : stepVerifyCommands(text, requirements),
-            environment: ws == null
-                ? null
-                : worktreeEnvironment(
-                    root: ws.path,
-                    worktree: s.worktreePath,
-                    specCode: spec.code,
-                  ),
-          );
-      if (report.ok && ws != null) {
-        // How long the project's commands take (F8).
-        for (final c in report.checks) {
-          if (c.command == null || c.name == 'verificar') continue;
-          final secs = c.duration.inSeconds;
-          if (secs < slowCommandSeconds) continue;
-          await ProjectMemory.record(
-            ws.path,
-            MemoryEntry(
-              text: '`${c.command}` (${c.name}) passa em ~$secs s',
-              origin: 'verificação',
-              date: DateTime.now(),
-            ),
-            replacing: (e) => e.text.startsWith('`${c.command}` (${c.name})'),
-          );
+      final gate = StepGate(
+        git: _ref.read(gitServiceFactoryProvider)(s.worktreePath),
+        shell: _ref.read(shellRunnerProvider),
+      );
+      final extra = text == null
+          ? const <String>[]
+          : stepVerifyCommands(text, requirements);
+      final environment = ws == null
+          ? null
+          : worktreeEnvironment(
+              root: ws.path,
+              worktree: s.worktreePath,
+              specCode: spec.code,
+            );
+      final baseline = await testBaseline(specId);
+      var report = await gate.run(
+        specCode: spec.code,
+        steps: steps,
+        startSha: first?.startSha,
+        config: config,
+        attempt: attempts,
+        baseline: baseline,
+        extraCommands: extra,
+        environment: environment,
+      );
+      final trail = await _trailOf(specId, steps.first, attempts);
+      trail.awaiting = const [];
+      while (true) {
+        // R11: the open attempt ended with this report.
+        await _closeAttempts(s, trail);
+        if (report.ok && ws != null) {
+          // How long the project's commands take (F8).
+          for (final c in report.checks) {
+            if (c.command == null || c.name == 'verificar') continue;
+            final secs = c.duration.inSeconds;
+            if (secs < slowCommandSeconds) continue;
+            await ProjectMemory.record(
+              ws.path,
+              MemoryEntry(
+                text: '`${c.command}` (${c.name}) passa em ~$secs s',
+                origin: 'verificação',
+                date: DateTime.now(),
+              ),
+              replacing: (e) => e.text.startsWith('`${c.command}` (${c.name})'),
+            );
+          }
         }
-      }
-      if (report.ok && text != null) {
-        await _checkCriteria(spec, text, requirements);
-      }
-      await repo.setGate(specId, steps, report: report.encode());
-      await _manager.note(s.id, gateNote(report), error: !report.ok);
-      if (report.ok) {
-        for (final step in steps) {
-          await repo.set(specId, step, StepStatus.done, sessionId: s.id);
+        if (report.ok && text != null) {
+          await _checkCriteria(spec, text, requirements);
         }
-        await _recordRuns(s, steps, StepRunResult.passed);
-        await _closeRequirements(specId, steps, sessionId: s.id);
-        await _continue(s);
-        return;
-      }
-      if (attempts < config.gate.attempts) {
+        await repo.setGate(specId, steps, report: report.encode());
+        await _manager.note(s.id, gateNote(report), error: !report.ok);
+        if (report.ok) {
+          _trails.remove(_trailKey(specId, steps.first));
+          await repo.setWaived(specId, steps, report: null);
+          for (final step in steps) {
+            await repo.set(specId, step, StepStatus.done, sessionId: s.id);
+          }
+          await _recordRuns(s, steps, StepRunResult.passed);
+          await _closeRequirements(specId, steps, sessionId: s.id);
+          await _continue(s);
+          return;
+        }
+        final next = await _decide(
+          s,
+          spec,
+          config,
+          report,
+          trail,
+          steps.first,
+          react: escalate,
+        );
+        if (next.decision.reaction != GateReaction.rerun) {
+          await _react(s, spec, steps, report, trail, next);
+          return;
+        }
+        // `rerodar` (R2, D4): the command again, without the agent.
+        final d = next.decision;
+        await _noteAttempt(s, steps, trail, d);
         await repo.setGate(
           specId,
           steps,
           report: report.encode(),
-          attempts: attempts + 1,
+          attempts: trail.fixes,
         );
-        await _ref.read(specsRepoProvider).countGateResend(specId);
         await _manager.note(
           s.id,
-          'Reenvio ${attempts + 1} de ${config.gate.attempts}: a falha de '
-          '${steps.join(', ')} volta para esta sessão.',
+          'Verificação: ✗ ${report.failures.first.label} · ${d.label}'
+          '${d.sameFailure ? ' · mesma falha' : ''} · 0 tokens',
         );
-        await _manager.send(s.id, gateRetryMessage(report, steps));
-        return;
+        report = await gate.rerunFrom(
+          report,
+          config: config,
+          extraCommands: extra,
+          environment: environment,
+          baseline: baseline,
+        );
       }
-      for (final step in steps) {
-        await repo.set(specId, step, StepStatus.needsInput, sessionId: s.id);
-      }
-      await _afterFailure(s, steps, escalate: escalate);
     } catch (e) {
       debugPrint('spec $specId: verificação não concluída — $e');
       for (final step in steps) {
@@ -2623,6 +2679,413 @@ class SpecRunner {
       }
     } finally {
       _gates.remove(specId);
+    }
+  }
+
+  // --- política quando o gate falha (SPEC-119) -------------------------------
+
+  /// Automatic attempts of a step's gate, by `specId/step` (the first step
+  /// of the session). In memory: the rows of `step_runs` with the reaction
+  /// are T3; [_trailOf] rebuilds the count of resends from `gate_attempts`
+  /// after a restart.
+  final Map<String, _GateTrail> _trails = {};
+
+  static String _trailKey(int specId, String step) => '$specId/$step';
+
+  /// The trail of [step]. `gate_attempts` (the `corrigir` resends) back at 0
+  /// (a new session, "Corrigir e verificar", an escalation, the person's
+  /// "Voltar ao início") restarts it, except after the ladder's own
+  /// `refazer` ([_GateTrail.carry]).
+  Future<_GateTrail> _trailOf(int specId, String step, int stored) async {
+    final key = _trailKey(specId, step);
+    var trail = _trails[key];
+    if (trail != null && stored == 0 && trail.attempts.isNotEmpty) {
+      if (trail.carry) {
+        trail.carry = false;
+      } else {
+        // After the ladder's `escalar` the new model starts the ladder
+        // again (as today's resends), but the cap keeps counting (R7).
+        final old = trail;
+        final spent = old.escalated ? old.spent : 0;
+        trail = _GateTrail()
+          .._closed = spent
+          // The escalated session is the attempt: it counts whole, and the
+          // open `escalar` row ends at its first gate.
+          ..countWhole = old.escalated
+          ..openRows.addAll(old.escalated ? old.openRows : const [])
+          ..openSpent = old.escalated ? old.openSpent : 0
+          ..openLabel = old.escalated ? old.openLabel : ''
+          ..openReaction = old.escalated ? old.openReaction : null;
+        _trails[key] = trail;
+      }
+    }
+    if (trail == null) {
+      trail = _GateTrail();
+      if (stored > 0) {
+        // App restarted in the middle: the attempts already made count.
+        try {
+          trail.attempts.addAll(
+            restoredGateAttempts(
+              await _ref.read(stepRunsRepoProvider).bySpec(specId),
+              step,
+              stored,
+            ),
+          );
+        } catch (e) {
+          debugPrint('spec $specId: tentativas de $step não lidas — $e');
+          trail.attempts.addAll(restoredGateAttempts(const [], step, stored));
+        }
+      }
+      _trails[key] = trail;
+    }
+    return trail;
+  }
+
+  /// What the ladder does now about [report] (R1–R8). [react] false: stop.
+  Future<_GateStep> _decide(
+    Session s,
+    Spec spec,
+    ProjectConfig config,
+    GateReport report,
+    _GateTrail trail,
+    String step, {
+    required bool react,
+  }) async {
+    final session = await _ref.read(sessionsRepoProvider).getById(s.id) ?? s;
+    trail.see(session);
+    final failed = report.failures.first;
+    if (!react) {
+      return _GateStep(
+        GateDecision(
+          reaction: GateReaction.stop,
+          key: GateKeys.of(failed.name),
+          fingerprint: failureFingerprint(failed),
+        ),
+        stop: const GateStop(GateStopKind.manual),
+      );
+    }
+    final rows = await _ref.read(specStepsRepoProvider).bySpec(spec.id);
+    final auto = runsInAuto(rows);
+    // R6a: refazer, seguir and escalar only in Automático / Executar tudo.
+    final manual =
+        !auto && !_ref.read(autopilotProvider.notifier).isOn(spec.workspaceId);
+    // Resends rebuilt after a restart count under the failing key.
+    final key = GateKeys.of(failed.name);
+    final history = [
+      for (final a in trail.attempts)
+        a.fingerprint.isEmpty && a.key == GateKeys.fallback
+            ? GateAttempt(reaction: a.reaction, key: key, fingerprint: '')
+            : a,
+    ];
+    final canEscalate = manual || await _canEscalate(session, step, rows);
+    final decision = nextReaction(
+      policy: config.gate.onFailure,
+      report: report,
+      attempts: config.gate.attempts,
+      history: history,
+      manual: manual,
+      canEscalate: canEscalate,
+    );
+    if (!decision.reaction.callsAgent) {
+      // `escalar` skipped for lack of a rung (not by Manual): the stop
+      // says why, as before the ladder ("Opus é o topo da escada", R4).
+      return _GateStep(
+        decision,
+        stop: decision.reaction == GateReaction.stop
+            ? const GateStop(GateStopKind.ladder)
+            : null,
+        topOfLadder:
+            !canEscalate && decision.skipped.contains(GateReaction.escalate),
+      );
+    }
+    // R8: the 5 h window of the provider about to run. With the desvio by
+    // quota on (SPEC-109 R5) and a reserve that can take the turn, the turn
+    // that hits the limit goes to the other provider, as today; without
+    // one the step stops at `cota-maxima`.
+    int? quota;
+    DateTime? resetsAt;
+    if (!(auto &&
+        _ref.read(quotaDiverterProvider).onQuota &&
+        await _quotaReserveReady(step, rows))) {
+      final w = _ref.read(quotaSnapshotProvider(session.provider))?.window(300);
+      final used = w?.usedPercent;
+      if (used != null && !planWindowExpired(w!.resetsAt, DateTime.now())) {
+        quota = used.round();
+        resetsAt = w.resetsAt;
+      }
+    }
+    final why = gateBudgetStopOf(
+      next: decision.reaction,
+      spentTokens: trail.spent,
+      stepTokenCap: config.gate.stepTokenCap,
+      quotaMax: config.gate.quotaMax,
+      quotaPercent: quota,
+      resetsAt: resetsAt,
+    );
+    if (why == null) return _GateStep(decision);
+    return _GateStep(
+      GateDecision(
+        reaction: GateReaction.stop,
+        key: decision.key,
+        fingerprint: decision.fingerprint,
+        sameFailure: decision.sameFailure,
+      ),
+      stop: why,
+    );
+  }
+
+  /// The desvio por cota (SPEC-109 R5) has where to send [step]'s turn: the
+  /// reserve of its kind, with quota and available (as [_opinionReserve]).
+  Future<bool> _quotaReserveReady(String step, List<SpecStep> rows) async {
+    final orchestrator = _ref.read(orchestratorPrefsProvider);
+    final plan = stepRunPlan(step, rows, orchestrator);
+    if (plan == null) return false;
+    final reserve = orchestrator.fallback(plan.kind, from: plan.rule.provider);
+    if (reserve == null) return false;
+    final diverter = _ref.read(quotaDiverterProvider);
+    final out = quotaOut(
+      reserve.provider,
+      _ref.read(quotaSnapshotProvider(reserve.provider)),
+      DateTime.now(),
+      hit: diverter.hitOf(reserve.provider),
+    );
+    return out == null && await diverter.blocked(reserve.provider) == null;
+  }
+
+  /// Whether the ladder's `escalar` has a model to go to ([_afterFailure]
+  /// would escalate or wait for "Escalar para Opus"): without one the rung
+  /// is skipped, not taken as a silent stop.
+  Future<bool> _canEscalate(
+    Session session,
+    String step,
+    List<SpecStep> rows,
+  ) async {
+    final orchestrator = _ref.read(orchestratorPrefsProvider);
+    if (orchestrator.maxEscalations == 0) return false;
+    final plan = stepRunPlan(step, rows, orchestrator);
+    if (plan == null) return false;
+    final escalations =
+        rows.where((r) => r.step == step).firstOrNull?.escalations ?? 0;
+    return nextRung(
+          _ruleOf(session, plan.rule),
+          escalations,
+          orchestrator,
+          plan: plan.rule,
+          reserve: await _opinionReserve(plan),
+        ) !=
+        null;
+  }
+
+  /// Records an automatic attempt of [steps] (R11, R12): in the trail and
+  /// as one `step_runs` row per step, with the reaction, the check and the
+  /// fingerprint. The row stays open until the gate runs again
+  /// ([_closeAttempts]): then it gets its tokens and its end.
+  Future<void> _noteAttempt(
+    Session s,
+    List<String> steps,
+    _GateTrail trail,
+    GateDecision decision,
+  ) async {
+    trail.attempts.add(
+      GateAttempt(
+        reaction: decision.reaction,
+        key: decision.key,
+        fingerprint: decision.fingerprint,
+      ),
+    );
+    final result = switch (decision.reaction) {
+      GateReaction.rerun => StepRunResult.rerun,
+      GateReaction.fix => StepRunResult.retried,
+      GateReaction.redo => StepRunResult.redone,
+      GateReaction.escalate => StepRunResult.escalated,
+      _ => null,
+    };
+    if (result == null) return;
+    try {
+      final specId = s.specId!;
+      final session = await _ref.read(sessionsRepoProvider).getById(s.id) ?? s;
+      final rows = await _ref.read(specStepsRepoProvider).bySpec(specId);
+      final orchestrator = _ref.read(orchestratorPrefsProvider);
+      trail.openSpent = trail.spent;
+      trail.openLabel = decision.label;
+      trail.openReaction = decision.reaction;
+      for (final step in steps) {
+        final id = await _ref
+            .read(stepRunsRepoProvider)
+            .add(
+              specId: specId,
+              step: step,
+              kind: stepRunPlan(step, rows, orchestrator)?.kind.name,
+              model: session.model,
+              effort: session.effort,
+              sessionId: session.id,
+              result: result,
+              provider: session.provider,
+              reaction: decision.reaction.key,
+              gateCheck: decision.key,
+              fingerprint: decision.fingerprint,
+            );
+        trail.openRows.add(id);
+      }
+    } catch (e) {
+      debugPrint('sessão ${s.id}: tentativa não gravada — $e');
+    }
+  }
+
+  /// The gate of [s] ran again: the open attempts end, with the tokens
+  /// spent since they started, split among their rows (R11).
+  Future<void> _closeAttempts(Session s, _GateTrail trail) async {
+    if (trail.openRows.isEmpty) return;
+    try {
+      final session = await _ref.read(sessionsRepoProvider).getById(s.id) ?? s;
+      trail.see(session);
+      final rows = [...trail.openRows];
+      trail.openRows.clear();
+      final rerun = trail.attempts.lastOrNull?.reaction == GateReaction.rerun;
+      // An `escalar` row keeps the model that failed (the History counts
+      // the escalation there, R12); the new model is the next row's.
+      final keepModel = rerun || trail.openReaction == GateReaction.escalate;
+      trail.openReaction = null;
+      final spent = rerun ? 0 : trail.spent - trail.openSpent;
+      final tokens = spent < 0 ? 0 : spent;
+      // R11: "Corrigir 1 de 2 · 38 mil tokens" (`rerodar` said its 0 when
+      // it ran).
+      if (!rerun && trail.openLabel.isNotEmpty) {
+        final label = trail.openLabel;
+        await _manager.note(
+          s.id,
+          '${label[0].toUpperCase()}${label.substring(1)} · '
+          '${historyTokens(tokens)} tokens',
+        );
+      }
+      for (final id in rows) {
+        await _ref
+            .read(stepRunsRepoProvider)
+            .finishAttempt(
+              id,
+              tokens: tokens ~/ rows.length,
+              model: keepModel ? null : session.model,
+              provider: keepModel ? null : session.provider,
+            );
+      }
+    } catch (e) {
+      debugPrint('sessão ${s.id}: tentativa não fechada — $e');
+    }
+  }
+
+  /// Applies a [next] that is not `rerodar` (R2).
+  Future<void> _react(
+    Session s,
+    Spec spec,
+    List<String> steps,
+    GateReport report,
+    _GateTrail trail,
+    _GateStep next,
+  ) async {
+    final specId = spec.id;
+    final repo = _ref.read(specStepsRepoProvider);
+    final d = next.decision;
+    final ids = steps.join(', ');
+    if (d.sameFailure && d.skipped.contains(GateReaction.fix)) {
+      await _manager.note(s.id, 'Mesma falha: pula para ${d.reaction.key}.');
+    }
+    switch (d.reaction) {
+      case GateReaction.fix:
+        await _noteAttempt(s, steps, trail, d);
+        await repo.setGate(
+          specId,
+          steps,
+          report: report.encode(),
+          attempts: trail.fixes,
+        );
+        await _ref.read(specsRepoProvider).countGateResend(specId);
+        await _manager.note(
+          s.id,
+          'Reenvio ${d.round} de ${d.of}: a falha de $ids volta para esta '
+          'sessão.',
+        );
+        // The end of this turn runs the gate even without `ETAPA
+        // CONCLUÍDA`: otherwise the ladder would stall there.
+        trail.awaiting = [...steps];
+        await _manager.send(s.id, gateRetryMessage(report, steps));
+      case GateReaction.redo:
+        await _noteAttempt(s, steps, trail, d);
+        trail.carry = true;
+        await _manager.note(
+          s.id,
+          'Refazer ${d.round} de ${d.of}: $ids volta ao início da etapa, '
+          'numa sessão nova com a tentativa anterior no prompt.',
+        );
+        // The end of the session that failed (the attempt has its own row).
+        await _recordRuns(s, steps, StepRunResult.redone);
+        // The next session needs the gate free.
+        _gates.remove(specId);
+        await redo(specId, steps.first);
+      case GateReaction.escalate:
+        await _noteAttempt(s, steps, trail, d);
+        trail.escalated = true;
+        for (final st in steps) {
+          await repo.set(specId, st, StepStatus.needsInput, sessionId: s.id);
+        }
+        await _afterFailure(s, steps, escalate: true);
+      case GateReaction.proceed:
+        // D3: done, with the failed report kept; no criteria and no test
+        // baseline (R10: both only take passed reports).
+        _trails.remove(_trailKey(specId, steps.first));
+        await _manager.note(
+          s.id,
+          'Seguiu com falha · ${report.failures.first.label}: $ids fica '
+          'feita, com o relatório da falha para você ver antes do merge.',
+          error: true,
+        );
+        // R9: the failed report waits for the person in "Pronto para
+        // merge?".
+        await repo.setWaived(specId, steps, report: report.encode());
+        for (final st in steps) {
+          await repo.set(specId, st, StepStatus.done, sessionId: s.id);
+        }
+        await _recordRuns(s, steps, StepRunResult.waived);
+        await _closeRequirements(specId, steps, sessionId: s.id);
+        await _continue(s);
+      case GateReaction.stop || GateReaction.rerun:
+        // R13: the reason, in the report, for the panel, the modal and the
+        // card (a restart keeps it).
+        await repo.setGate(
+          specId,
+          steps,
+          report: report
+              .withStop(next.stop ?? const GateStop(GateStopKind.ladder))
+              .encode(),
+        );
+        for (final st in steps) {
+          await repo.set(specId, st, StepStatus.needsInput, sessionId: s.id);
+        }
+        // R13: what was tried.
+        final summary = trail.attempts.isEmpty
+            ? ''
+            : gateTrailSummary(
+                trail.attempts,
+                report,
+                sameFailure: d.sameFailure,
+              );
+        if (next.topOfLadder && next.why == null) {
+          // [_afterFailure] says why the step waits (the top of the
+          // ladder, no escalation left), as before SPEC-119 (R4).
+          if (summary.isNotEmpty) {
+            await _manager.note(s.id, 'Tentativas de $ids: $summary.');
+          }
+          await _afterFailure(s, steps, escalate: true);
+          return;
+        }
+        if (summary.isNotEmpty || next.why != null) {
+          await _manager.note(
+            s.id,
+            '$ids aguarda você'
+            '${next.why == null ? '' : ': ${next.why}'}'
+            '${summary.isEmpty ? '.' : '. $summary'}',
+          );
+        }
+        await _afterFailure(s, steps, escalate: false);
     }
   }
 
@@ -2683,12 +3146,14 @@ class SpecRunner {
     );
     final ids = steps.join(', ');
     if (rung == null) {
-      await _recordRuns(s, steps, StepRunResult.failed);
-      await _manager.note(
-        s.id,
-        '$ids aguarda você: '
-        '${escalationStopReason(current, escalations, orchestrator)}.',
+      final reason = escalationStopReason(current, escalations, orchestrator);
+      await _markStop(
+        specId,
+        steps,
+        GateStop(GateStopKind.top, detail: reason),
       );
+      await _recordRuns(s, steps, StepRunResult.failed);
+      await _manager.note(s.id, '$ids aguarda você: $reason.');
       return;
     }
     if (rung.ask) {
@@ -2704,6 +3169,20 @@ class SpecRunner {
     // The next session needs the gate free.
     _gates.remove(specId);
     await _escalate(session, steps, rung, from: current);
+  }
+
+  /// Keeps [stop] in the failed reports of [steps] (R13).
+  Future<void> _markStop(int specId, List<String> steps, GateStop stop) async {
+    final repo = _ref.read(specStepsRepoProvider);
+    final rows = await repo.bySpec(specId);
+    for (final step in steps) {
+      final raw = rows.where((r) => r.step == step).firstOrNull?.gateReport;
+      final report = GateReport.decode(raw);
+      if (report == null || report.ok) continue;
+      await repo.setGate(specId, [
+        step,
+      ], report: report.withStop(stop).encode());
+    }
   }
 
   /// The rung a step waiting after a failed gate in Automático can go to
@@ -2956,9 +3435,10 @@ class SpecRunner {
   }
 
   /// "Corrigir e verificar": the steps the last gate refused go back to
-  /// their session (resumed when it has no process) with the failure; its
-  /// `ETAPA CONCLUÍDA` runs the gate again, with the attempts restarted, and
-  /// a pass goes on as usual (next step, Review, autopilot).
+  /// their session (resumed when it has no process) with the failure; the
+  /// end of its turn (with `ETAPA CONCLUÍDA` or not, as the ladder's
+  /// `corrigir`) runs the gate again, with the attempts restarted, and a
+  /// pass goes on as usual (next step, Review, autopilot).
   Future<void> fixGate(int specId) async {
     if (_ref.read(gateRunningProvider).contains(specId)) {
       throw const SpecRunException('A verificação ainda está rodando.');
@@ -2981,7 +3461,45 @@ class SpecRunner {
       throw const SpecRunException('Nenhuma etapa aguardando verificação.');
     }
     await repo.setGate(specId, steps, report: raw, attempts: 0);
+    // As the ladder's `corrigir`: the end of this turn runs the gate even
+    // without `ETAPA CONCLUÍDA`, or the step would wait in silence.
+    (await _trailOf(specId, steps.first, 0)).awaiting = [...steps];
     await _manager.send(s.id, gateRetryMessage(report, steps));
+  }
+
+  /// "Corrigir agora" of a step that went on with a failed gate (`seguir`,
+  /// SPEC-119 R9): the step goes back to waiting with the waived report and
+  /// the failure goes to its session, as "Corrigir e verificar".
+  Future<void> fixWaived(int specId, String step) async {
+    if (_ref.read(gateRunningProvider).contains(specId)) {
+      throw const SpecRunException('A verificação ainda está rodando.');
+    }
+    final repo = _ref.read(specStepsRepoProvider);
+    final row = (await repo.bySpec(specId))
+        .where((r) => r.step == step)
+        .firstOrNull;
+    final raw = row?.waived;
+    final report = GateReport.decode(raw);
+    if (row == null || report == null || report.ok) {
+      throw SpecRunException('$step não seguiu com falha.');
+    }
+    final id = row.sessionId;
+    final s = id == null
+        ? null
+        : await _ref.read(sessionsRepoProvider).getById(id);
+    if (s == null) {
+      throw SpecRunException('A sessão de $step não existe mais.');
+    }
+    if (_manager.isAlive(s.id) &&
+        (s.status == SessionStatus.running ||
+            s.status == SessionStatus.waitingApproval)) {
+      throw SpecRunException('A sessão ${s.title} ainda está rodando.');
+    }
+    await repo.setWaived(specId, [step], report: null);
+    await repo.setGate(specId, [step], report: raw, attempts: 0);
+    await repo.set(specId, step, StepStatus.needsInput, sessionId: s.id);
+    (await _trailOf(specId, step, 0)).awaiting = [step];
+    await _manager.send(s.id, gateRetryMessage(report, [step]));
   }
 
   /// "Commitar o que sobrou": commits every uncommitted file of the spec's
@@ -3669,3 +4187,107 @@ final pendingEscalationProvider = FutureProvider.autoDispose
       (ref, target) =>
           ref.read(specRunnerProvider).pendingEscalation(target.$1, target.$2),
     );
+
+/// The automatic attempts of [step] to rebuild after a restart (SPEC-119
+/// R11): those its `step_runs` rows record in the last execution, since the
+/// last `escalar` (the new model starts the ladder again), plus the
+/// `corrigir` resends counted in [stored] (`gate_attempts`) without a row
+/// (a record from before SPEC-119). `rerodar` stays `rerodar`.
+@visibleForTesting
+List<GateAttempt> restoredGateAttempts(
+  Iterable<StepRun> runs,
+  String step,
+  int stored,
+) {
+  final last = lastStepExecution(runs, step);
+  final up = last.lastIndexWhere(
+    (r) => r.reaction == GateReaction.escalate.key,
+  );
+  final attempts = gateAttemptsOf(last.skip(up + 1));
+  final fixes = attempts.where((a) => a.reaction == GateReaction.fix).length;
+  return [
+    ...attempts,
+    for (var i = fixes; i < stored; i++)
+      const GateAttempt(
+        reaction: GateReaction.fix,
+        key: GateKeys.fallback,
+        fingerprint: '',
+      ),
+  ];
+}
+
+/// Automatic attempts of one step's gate and the tokens they spent
+/// (SPEC-119 R7: the first run of the step does not count).
+class _GateTrail {
+  final List<GateAttempt> attempts = [];
+
+  /// The `corrigir` resends ([SpecStep.gateAttempts]): `rerodar` does not
+  /// call the agent, `refazer` and `escalar` open a session of their own.
+  int get fixes => attempts.where((a) => a.reaction == GateReaction.fix).length;
+
+  /// Steps a `corrigir` was sent for, until the gate runs again: the end
+  /// of that turn verifies them even without the step marker.
+  List<String> awaiting = const [];
+
+  /// The ladder's `refazer` reset `gate_attempts`; keep the trail once.
+  bool carry = false;
+
+  /// The ladder escalated: the next trail of the step keeps [spent].
+  bool escalated = false;
+
+  /// The first session seen counts whole (the escalated one): it is an
+  /// attempt, not the step's first run.
+  bool countWhole = false;
+
+  /// `step_runs` rows of the attempt still open (R11) and [spent] when it
+  /// started.
+  final List<int> openRows = [];
+  int openSpent = 0;
+
+  /// "corrigir 1 de 2" of the open attempt, for its line (R11).
+  String openLabel = '';
+
+  /// Reaction of the open attempt.
+  GateReaction? openReaction;
+
+  String? _session;
+  int _base = 0;
+  int _last = 0;
+  int _closed = 0;
+
+  /// Tokens of the attempts so far.
+  int get spent => _closed + _last - _base;
+
+  /// Takes the tokens of [s], the session that just failed the gate. The
+  /// first session counts from its first failure; a session opened by the
+  /// ladder (`refazer`) counts whole.
+  void see(Session s) {
+    final tokens = s.tokensIn + s.tokensOut;
+    if (_session != s.id) {
+      if (_session != null) _closed += _last - _base;
+      _base = attempts.isEmpty && !countWhole ? tokens : 0;
+      _session = s.id;
+    }
+    _last = tokens;
+  }
+}
+
+/// A decision of the ladder and, for a stop by the cap or the quota, why.
+class _GateStep {
+  const _GateStep(this.decision, {this.stop, this.topOfLadder = false});
+
+  final GateDecision decision;
+
+  /// Why the step stops, when it does (R13): kept in its report.
+  final GateStop? stop;
+
+  /// The cap or the quota stopped it (R7, R8): the note says so.
+  String? get why =>
+      stop?.kind == GateStopKind.cap || stop?.kind == GateStopKind.quota
+      ? stop!.why
+      : null;
+
+  /// The ladder's `escalar` was skipped because no rung is left (the top,
+  /// no escalation left): the stop explains it ([SpecRunner._afterFailure]).
+  final bool topOfLadder;
+}

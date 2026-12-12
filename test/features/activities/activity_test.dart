@@ -72,6 +72,7 @@ SpecStep step(int specId, String id, StepStatus status, {String? sessionId}) =>
       gateAttempts: 0,
       userPicked: false,
       escalations: 0,
+      waivedAck: false,
     );
 
 LiveTool tool(String name, Map<String, dynamic> input, {bool done = false}) =>
