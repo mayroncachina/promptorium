@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Quadro › Comparar A/B com o juiz</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="judge.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="board" uso="47%" semana="24%" sessoes="1/3" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><b>Quadro</b></span><button class="tab on">Specs</button><button class="tab">Autopilot</button></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px">
+<div class="card"><span class="sect">Backlog · 3</span></div><div class="card"><span class="sect">Em andamento · 1</span><span>SPEC-131 · Cupons expirados</span></div><div class="card"><span class="sect">Review · 1</span></div><div class="card"><span class="sect">Feito · 12</span></div>
+</div>
+</main>
+<div class="scrim"></div>
+<div class="dialog" style="left:150px;top:62px;width:1066px;height:660px;gap:10px" role="dialog" aria-label="Comparar A/B, etapa R3">
+<div class="row"><b class="h">Comparar A/B · R3 · Cupons expirados</b><span class="hint end">SPEC-131 · base <span class="mono">4f2a9c1</span></span></div>
+<sc-if value="{{antes}}" hint-placeholder-val="{{ true }}"><span class="sm muted" style="margin-top:-4px">A etapa rodou duas vezes, em worktrees separadas. A escolhida entra na branch da spec; a outra é apagada.</span></sc-if>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:4px">
+<section class="card" style="position:relative;gap:6px" aria-label="Tentativa A">
+<sc-if value="{{parecer}}" hint-placeholder-val="{{ false }}"><span class="jselo" style="position:absolute;left:12px;top:-14px" aria-label="Juiz recomenda a tentativa A, confiança média"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg>Juiz recomenda A · média</span></sc-if>
+<div class="row"><b>Tentativa A</b><span class="chip claude">Claude</span><span class="sm muted">Opus · alto</span><span class="mono sm end">4 arquivos · <span class="teal">+82</span> <span class="red">−20</span></span></div>
+<span class="mono sm muted">validar_cupom.dart · cupom_erro.dart · pt_BR.arb · +1</span>
+<div class="row" style="gap:5px"><span class="chip teal">✓ gate verde · 4/4</span><span class="mono sm muted end">2 min 10 s · 41,0 mil → 3,2 mil</span></div>
+<button class="btn pri" style="justify-content:center">Escolher esta tentativa</button>
+</section>
+<section class="card" style="position:relative;gap:6px" aria-label="Tentativa B">
+<div class="row"><b>Tentativa B</b><span class="chip codex">Codex</span><span class="sm muted">gpt-6.2-sol · medium</span><span class="mono sm end">6 arquivos · <span class="teal">+141</span> <span class="red">−35</span></span></div>
+<span class="mono sm muted">validar_cupom.dart · cupom_erro.dart · 0042_idx.sql · +3</span>
+<div class="row" style="gap:5px"><span class="chip teal">✓ gate verde · 4/4</span><span class="mono sm muted end">1 min 32 s · 28,4 mil → 2,9 mil</span></div>
+<button class="btn pri" style="justify-content:center">Escolher esta tentativa</button>
+</section>
+</div>
+<sc-if value="{{antes}}" hint-placeholder-val="{{ true }}">
+<div class="jbar"><svg class="lilac" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg>
+<span style="flex:1;line-height:1.45"><b>Tentativas parecidas: o juiz pode ajudar · ~38 mil tokens</b><br><span class="hint">As duas passaram no gate e o diff de B é 1,7× o de A. O juiz lê os critérios, os diffs e o gate às cegas, somente leitura.</span></span>
+<span class="sm muted" style="text-align:right;line-height:1.45">Claude · janela de 5 h <b class="mono" style="color:#E7E9EE">≈ 2,3%</b><br>semana <b class="mono" style="color:#E7E9EE">≈ 0,5%</b></span>
+<button class="btn ai">Pedir parecer · ~38 mil tokens · ~1 min</button>
+</div>
+<div class="tbl" style="flex:1;min-height:0;display:flex;flex-direction:column">
+<div class="row mono sm" style="padding:8px 12px;border-bottom:1px solid #252B35;background:rgba(25,29,36,.6)"><span class="teal">A</span>lib/cupons/cupom_erro.dart<span class="end"><span class="teal">+9</span> <span class="red">−2</span></span></div>
+<pre class="ed" style="border:0;border-radius:0;flex:1"><span class="muted">@@ -12,8 +12,15 @@ class CupomErro {</span>
+   static String mensagem(CupomMotivo motivo) {
+<span class="ln del">-    return 'coupon.${motivo.name}';</span><span class="ln add">+    return switch (motivo) {</span><span class="ln add">+      CupomMotivo.expirado =&gt; 'Este cupom expirou.',</span><span class="ln add">+      CupomMotivo.naoElegivel =&gt;</span><span class="ln add">+        'Cupom só vale na primeira compra.',</span><span class="ln add">+      _ =&gt; 'Não foi possível aplicar o cupom.',</span><span class="ln add">+    };</span>   }</pre>
+</div>
+</sc-if>
+<sc-if value="{{parecer}}" hint-placeholder-val="{{ false }}">
+<div class="jbar"><svg class="lilac" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg>
+<span style="flex:1;line-height:1.45"><b>Juiz recomenda A, confiança média.</b> Atende ao critério 3; B resolve com mais código e um índice fora do pedido.<br><span class="hint">Ordem sorteada 1 = B · 2 = A · Claude Code · Sonnet · médio · 37,2 mil tokens · 52 s</span></span>
+<button class="btn s">Pedir de novo</button>
+</div>
+<div class="tbl" role="table" aria-label="Parecer por critério">
+<div class="jt head" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="columnheader">Critério</span><span role="columnheader">A</span><span role="columnheader">B</span><span role="columnheader">Motivo</span></div>
+<div class="jt" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">1 · Cupom expirado é recusado no checkout</span><span><span class="vd y">✓ atende</span></span><span><span class="vd y">✓ atende</span></span><span>As duas checam <span class="mono">validoAte</span> antes do desconto.</span></div>
+<div class="jt" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">2 · Primeira compra recusa cliente antigo</span><span><span class="vd y">✓ atende</span></span><span><span class="vd y">✓ atende</span></span><span>As duas consultam <span class="mono">PedidosRepo.existeDoCliente()</span>.</span></div>
+<div class="jt" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr);background:#17131f"><span role="rowheader">3 · Mensagem de erro em português</span><span><span class="vd y">✓ atende</span></span><span><span class="vd n">✕ não atende</span></span><span>B devolve <span class="mono">coupon.not_eligible</span> sem tradução (<span class="mono">cupom_erro.dart:17</span>).</span></div>
+<div class="jt" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">4 · Testes cobrem expirado e primeira compra</span><span><span class="vd y">✓ atende</span></span><span><span class="vd y">✓ atende</span></span><span>A com 4 testes novos, B com 5.</span></div>
+<div class="jt m" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">Gate <span class="meas">medida</span></span><span class="teal sm">✓ verde</span><span class="teal sm">✓ verde</span><span>testes, lint, árvore limpa e commit nas duas.</span></div>
+<div class="jt m" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">Diff <span class="meas">medida</span></span><span class="mono sm">4 · +82 −20</span><span class="mono sm">6 · +141 −35</span><span>A é menor; B cria um índice que a spec não pediu.</span></div>
+<div class="jt m" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">Segurança <span class="meas">medida</span></span><span class="sm">0 achados</span><span class="sm">0 achados</span><span>Vigia de segredos: nada nos dois lados.</span></div>
+<div class="jt m" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">Custo <span class="meas">medida</span></span><span class="mono sm">2m10s · 41 mil</span><span class="mono sm">1m32s · 28 mil</span><span>B foi mais rápido; isso não compensa o critério 3.</span></div>
+</div>
+<div class="warn" style="padding:6px 11px"><b>O juiz é do mesmo provedor do lado A.</b> Ele não sabe qual é qual, mas pode preferir o estilo da própria família.</div>
+</sc-if>
+<div class="row" style="margin-top:auto"><button class="btn s red">Descartar as duas</button><span class="hint end">Nenhuma tentativa vem escolhida.</span><button class="btn s">Fechar</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"estado":{"editor":"enum","options":["antes","parecer"],"default":"antes"},"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { const e = this.props.estado ?? 'antes'; return { antes: e === 'antes', parecer: e === 'parecer' }; }
+}
+</script>
+</body>
+</html>
