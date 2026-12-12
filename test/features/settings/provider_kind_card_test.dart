@@ -177,6 +177,47 @@ void main() {
       );
     });
 
+    testWidgets('Conferente de comandos: linha própria, Claude Code com '
+        'Haiku · low e opção Desligado (SPEC-126 R5)', (tester) async {
+      final c = await pump(tester, codex: ProviderStatus.ready);
+      expect(find.byKey(const ValueKey('kind-row-checker')), findsOneWidget);
+      expect(find.text('Conferente de comandos'), findsOneWidget);
+      expect(
+        find.text('Lê as ações CHECKED antes de rodar (Permissões)'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('kind-checker-model')))
+            .data,
+        'Claude Code · haiku · low',
+      );
+      expect(find.byKey(const ValueKey('kind-checker-codex')), findsOneWidget);
+      // R5: Claude Code by default, even with the footer on the Codex.
+      expect(find.byKey(const ValueKey('kind-checker-follow')), findsNothing);
+      expect(
+        providerForKind({
+          providerPreferenceKey(null): 'codex',
+        }, ProviderKind.checker),
+        'claude',
+      );
+      expect(
+        providerForKind({
+          ProviderKind.checker.settingKey: 'codex',
+        }, ProviderKind.checker),
+        'codex',
+      );
+      await tester.tap(find.byKey(const ValueKey('kind-checker-off')));
+      await tester.pumpAndSettle();
+      final s = c.read(appSettingsProvider);
+      expect(s[ProviderKind.checker.settingKey], providerKindOff);
+      expect(providerKindIsOff(s, ProviderKind.checker), isTrue);
+      expect(providerKindChoice(s, ProviderKind.checker), isNull);
+      expect(find.byKey(const ValueKey('kind-checker-model')), findsNothing);
+      // "Desligado" exists only on the conferente.
+      expect(find.byKey(const ValueKey('kind-planner-off')), findsNothing);
+    });
+
     testWidgets('Revisor automático mostra o valor do projeto e leva à '
         'Configuração do projeto, sem guardar escolha (SPEC-102 R4)', (
       tester,

@@ -280,7 +280,11 @@ enum AppFlow {
 
   /// Bug finder (SPEC-117 R5): varredura estruturada somente leitura, com
   /// linha própria em Provedores.
-  bugFinder('Bug finder');
+  bugFinder('Bug finder'),
+
+  /// Conferente de comandos (SPEC-126 R5): a short structured run with no
+  /// tools that reads one CHECKED action, with its own row in Provedores.
+  checker('Conferente de comandos');
 
   const AppFlow(this.label);
 
@@ -316,7 +320,8 @@ class ProviderFlows {
   /// Codex runs in Prompt, Sessões (SPEC-096 R1), the structured runs
   /// (SPEC-100 R8), Executar spec (SPEC-101 R1), the automatic reviewer
   /// (SPEC-102), Comparar (SPEC-108), the approach critique (SPEC-115
-  /// R4, a structured run) and the bug finder (SPEC-117 R5).
+  /// R4, a structured run), the bug finder (SPEC-117 R5) and the
+  /// conferente de comandos (SPEC-126 R5, D1: both providers).
   static const defaults = ProviderFlows({
     'claude': {...AppFlow.values},
     'codex': codexFlows,
@@ -333,6 +338,7 @@ class ProviderFlows {
     AppFlow.compare,
     AppFlow.critique,
     AppFlow.bugFinder,
+    AppFlow.checker,
   };
 
   bool allows(String provider, AppFlow flow) =>

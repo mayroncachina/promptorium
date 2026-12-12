@@ -15,7 +15,7 @@ void main() {
       'with version and time; a vanished model shows as unavailable', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1200, 1400);
+    tester.view.physicalSize = const Size(1200, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     var reads = 0;

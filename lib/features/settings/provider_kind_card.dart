@@ -116,16 +116,22 @@ class ProviderKindCard extends ConsumerWidget {
     required ValueChanged<String?> onChoose,
   }) {
     final editable = ProviderKind.editable.contains(kind);
-    final saved = providerKindChoice(s, kind);
+    final off = providerKindIsOff(s, kind);
+    final own = ProviderKind.ownDefault[kind];
+    final saved = off ? providerKindOff : providerKindChoice(s, kind) ?? own;
     final resolved = providerForKind(s, kind, workspaceId: ws, flows: flows);
     final Widget state;
     if (editable) {
       final choices = <(String?, String)>[
-        (null, 'Seguir o rodapé'),
+        // SPEC-126 R5: a row with its own default never follows the footer.
+        if (own == null) (null, 'Seguir o rodapé'),
         ('claude', 'Claude Code'),
         if ((codexOffered && flows.allows('codex', kind.flow)) ||
             saved == 'codex')
           ('codex', 'Codex'),
+        // SPEC-126 R5: the conferente may be turned off (CHECKED → ASK).
+        if (ProviderKind.switchable.contains(kind))
+          (providerKindOff, 'Desligado'),
       ];
       state = Wrap(
         spacing: 4,
@@ -190,9 +196,11 @@ class ProviderKindCard extends ConsumerWidget {
       ProviderKind.runSpec => RunKind.session,
       ProviderKind.critique => RunKind.critique,
       ProviderKind.bugFinder => RunKind.bugFinder,
+      // SPEC-126 R5: Haiku · low.
+      ProviderKind.checker => RunKind.checker,
       _ => RunKind.planner,
     };
-    final model = editable
+    final model = editable && !off
         ? '${providerModelFrom(RunPrefs(s), s, resolved, runKind)} · '
               '${providerEffortFrom(RunPrefs(s), s, resolved, runKind)}'
         : null;

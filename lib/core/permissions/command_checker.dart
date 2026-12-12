@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'action_category.dart';
+import 'command_checker_run.dart';
 
 /// What the conferente said about one action.
 enum CheckVerdict {
@@ -102,7 +103,14 @@ class UnavailableCommandChecker implements CommandChecker {
       const CheckResult.unavailable('Conferente indisponível');
 }
 
-/// The app's conferente. T2 overrides the default with the structured run.
+/// The app's conferente: the structured run (SPEC-126 R4–R6), with the
+/// cache of each session and its total (D6).
 final commandCheckerProvider = Provider<CommandChecker>(
-  (ref) => const UnavailableCommandChecker(),
+  (ref) => StructuredCommandChecker(
+    runner: ref.watch(checkerRunnerProvider),
+    cache: ref.watch(commandCheckCacheProvider),
+    unavailableReason: () => checkerUnavailableReason(ref),
+    onResult: (session, result) =>
+        ref.read(commandCheckTotalsProvider(session).notifier).add(result),
+  ),
 );
