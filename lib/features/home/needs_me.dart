@@ -31,9 +31,11 @@ import '../secrets/secret_blocks.dart';
 import '../sessions/session_manager.dart';
 import '../specs/spec_file.dart' show SpecDocument;
 import 'need_key.dart';
+import 'need_snoozes.dart' show needHiddenKeysProvider;
 import 'need_sources.dart';
 
 export 'need_key.dart';
+export 'need_snoozes.dart';
 export 'need_sources.dart';
 
 /// How a badge of the item reads (R8).
@@ -567,11 +569,13 @@ final needsMeAllProvider = Provider.autoDispose<List<NeedItem>>(
   ),
 );
 
-/// What the box hides (snoozed or dismissed). Nothing yet: T2 reads its
-/// table here.
-final needHiddenProvider = Provider.autoDispose<NeedHidden>(
-  (ref) => _noneHidden,
-);
+/// What the box hides (snoozed or dismissed, T2): read from
+/// `need_snoozes` against the current stamps (see `needHiddenKeys`).
+final needHiddenProvider = Provider.autoDispose<NeedHidden>((ref) {
+  final keys = ref.watch(needHiddenKeysProvider);
+  if (keys.isEmpty) return _noneHidden;
+  return (item) => keys.contains(item.key);
+});
 
 /// The box: every workspace, without the snoozed and the dismissed. The
 /// menu, the tray, the Atividades and the notifications read it (R13–R16).
