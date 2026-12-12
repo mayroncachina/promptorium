@@ -52,6 +52,7 @@ import 'widgets/prompt_welcome.dart';
 import 'widgets/prompt_dialogs.dart';
 import 'widgets/prompt_side_panel.dart';
 import 'widgets/title_field.dart';
+import '../sessions/widgets/levels_mode_panel.dart' show levelsOptionLabel;
 import '../vibe/vibe_flow.dart' show vibeFlowProvider;
 import '../vibe/vibe_service.dart' show VibeService, vibeSpecProvider;
 import '../vibe/widgets/vibe_card.dart' show confirmDiscardVibe;
@@ -737,6 +738,11 @@ class _PromptScreenState extends ConsumerState<PromptScreen> {
                             onMode: (m) => conv == null
                                 ? draftCtl.set(draft.copyWith(mode: m))
                                 : manager.setMode(conv.id, m),
+                            // SPEC-118 R6: "Por níveis" in a VIBE (its own
+                            // worktree), never in a Prompt in the root.
+                            levelsLabel: conv?.specId == null
+                                ? null
+                                : levelsOptionLabel(provider.capabilities),
                             busy: busy,
                             // SPEC-096 R7: the Codex turn is interrupted
                             // and a message during it directs it.

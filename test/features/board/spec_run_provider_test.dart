@@ -59,15 +59,18 @@ void main() {
   group('R4: modes of a Codex run', () {
     test('Editar and YOLO; Perguntar and Planejar do not run steps; without '
         'the sandbox only YOLO', () {
+      // SPEC-118 R6: Por níveis also only in a worktree, after YOLO.
       expect(codexRunModes(), [
         ClaudePermissionMode.acceptEdits,
         ClaudePermissionMode.skipPermissions,
+        ClaudePermissionMode.levels,
       ]);
       expect(codexRunModes(worktree: false), [
         ClaudePermissionMode.acceptEdits,
       ]);
       expect(codexRunModes(sandbox: false), [
         ClaudePermissionMode.skipPermissions,
+        ClaudePermissionMode.levels,
       ]);
       expect(
         codexRunMode(ClaudePermissionMode.plan),

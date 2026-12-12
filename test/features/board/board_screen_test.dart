@@ -452,6 +452,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a step that went on with a failed lint shows the amber badge '
+      'on the card and on its row in the details (SPEC-119 R9)', (
+    tester,
+  ) async {
+    final (c, _) = await pumpBoard(tester);
+    final report = GateReport(
+      at: DateTime(2026, 12, 9),
+      checks: const [
+        GateCheck(name: 'commit', ok: true),
+        GateCheck(name: 'lint', ok: false, output: 'info · prefer const'),
+      ],
+    );
+    final repo = c.read(specStepsRepoProvider);
+    await repo.setGate(2, ['R2'], report: report.encode());
+    await repo.setWaived(2, ['R2'], report: report.encode());
+    await repo.set(2, 'R2', StepStatus.done);
+    await pumpFor(tester);
+    expect(
+      find.byKey(const ValueKey('board-gate-waived-SPEC-002')),
+      findsOneWidget,
+    );
+    // Done: not a refused gate, so no "corrigir" on the card.
+    expect(find.byKey(const ValueKey('board-gate-fix-SPEC-002')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('board-open-SPEC-002')));
+    await pumpFor(tester);
+    expect(
+      find.byKey(const ValueKey('board-gate-waived-step-R2')),
+      findsOneWidget,
+    );
+    expect(find.text('seguiu com falha · lint'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('only the test count failed: the details offer "Aceitar a '
       'redução", reachable by Tab and Enter; with another failure they do not '
       '(SPEC-023 R3, R14)', (tester) async {

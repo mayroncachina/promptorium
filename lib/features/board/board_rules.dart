@@ -22,6 +22,8 @@ class StepView {
     this.planEffort,
     this.planProvider,
     this.escalations = 0,
+    this.waived,
+    this.waivedAck = false,
   });
 
   /// `R1`; `R3.1` for a sub-step of `R3` (SPEC-033 R16).
@@ -45,6 +47,16 @@ class StepView {
 
   /// Rungs of the ladder climbed after failed gates (SPEC-035 R9).
   final int escalations;
+
+  /// The failed report the step went on with (`seguir`, SPEC-119 R9); null
+  /// when it did not.
+  final GateReport? waived;
+
+  /// The person accepted [waived] in "Pronto para merge?".
+  final bool waivedAck;
+
+  /// Done with a failed check that waits for the person (R9).
+  bool get waivedPending => isDone && waived != null && !waivedAck;
 
   bool get isDone => status == StepStatus.done;
 
@@ -73,6 +85,8 @@ List<StepView> stepsOf(Spec spec, Iterable<SpecStep> rows) {
     planEffort: byStep[id]?.planEffort,
     planProvider: byStep[id]?.planProvider,
     escalations: byStep[id]?.escalations ?? 0,
+    waived: GateReport.decode(byStep[id]?.waived),
+    waivedAck: byStep[id]?.waivedAck ?? false,
   );
   // Steps added by the app (the reviewer's corrections), after the file's.
   final extra = [

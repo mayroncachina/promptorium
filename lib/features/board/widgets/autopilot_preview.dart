@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../data/db/app_database.dart';
+import '../../../data/providers.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_dialog.dart';
+import '../../project/project_config.dart';
+import '../../project/widgets/gate_policy_section.dart';
+import '../../project/widgets/project_config_view.dart'
+    show openGatePolicySettings;
 import '../autopilot.dart';
 
 /// "Executar tudo" (SPEC-064 R1–R3, R7): what starts now, what waits and
@@ -83,7 +87,7 @@ class _AutopilotPreviewState extends ConsumerState<AutopilotPreview> {
         child: Container(
           key: const ValueKey('autopilot-preview'),
           width: 470,
-          constraints: const BoxConstraints(maxHeight: 560),
+          constraints: const BoxConstraints(maxHeight: 640),
           decoration: BoxDecoration(
             color: AppColors.panelSolid,
             borderRadius: BorderRadius.circular(14),
@@ -214,6 +218,16 @@ class _AutopilotPreviewState extends ConsumerState<AutopilotPreview> {
                     ),
                   ),
                 ),
+              // SPEC-119 R15: what happens when a check fails, with "ajustar".
+              if (!p.nothingToDo)
+                if (_config() case final c?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+                    child: GatePolicySummary(
+                      config: c,
+                      onAdjust: _adjustPolicy,
+                    ),
+                  ),
             ],
           ),
         ),
@@ -250,6 +264,22 @@ class _AutopilotPreviewState extends ConsumerState<AutopilotPreview> {
         ),
       ],
     );
+  }
+
+  /// Config of the workspace being run (null while it loads).
+  ProjectConfig? _config() {
+    final ws = (ref.watch(workspacesProvider).value ?? const <Workspace>[])
+        .where((w) => w.id == widget.workspaceId)
+        .firstOrNull;
+    if (ws == null) return null;
+    return ref.watch(projectConfigProvider(ws.path)).value;
+  }
+
+  /// "ajustar": Configurações › Projeto, on the policy section.
+  void _adjustPolicy() {
+    final container = ProviderScope.containerOf(context, listen: false);
+    Navigator.of(context).pop(false);
+    openGatePolicySettings(container);
   }
 
   Widget _group(

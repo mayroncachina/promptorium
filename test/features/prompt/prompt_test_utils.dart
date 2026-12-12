@@ -24,6 +24,9 @@ class FakeRun implements AgentRun {
   final approvedInputs = <String, Map<String, dynamic>?>{};
   final approved = <(String, List<Object?>?)>[];
   final denied = <String>[];
+
+  /// The message of each [deny], by request id.
+  final deniedMessages = <String, String>{};
   bool stopped = false;
 
   void emit(Map<String, dynamic> json) {
@@ -71,8 +74,10 @@ class FakeRun implements AgentRun {
   }
 
   @override
-  Future<void> deny(String requestId, String message) async =>
-      denied.add(requestId);
+  Future<void> deny(String requestId, String message) async {
+    denied.add(requestId);
+    deniedMessages[requestId] = message;
+  }
 
   @override
   Future<int> stop({Duration timeout = const Duration(seconds: 5)}) async {

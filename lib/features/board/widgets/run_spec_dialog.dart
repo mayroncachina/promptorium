@@ -19,6 +19,9 @@ import '../../../ui/widgets/app_dialog.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../../project/spec_auto_planner.dart';
 import '../../project/project_config.dart';
+import '../../project/widgets/gate_policy_section.dart';
+import '../../project/widgets/project_config_view.dart'
+    show openGatePolicySettings;
 import '../../review/widgets/reviewer_run_line.dart';
 import '../../review/auto_reviewer.dart' show reviewerApplies;
 import '../../settings/settings_sections.dart';
@@ -27,6 +30,7 @@ import '../../agents/widgets/codex_agent_panel.dart' show CodexAgentSummary;
 import '../../sessions/agent_names.dart';
 import '../../sessions/session_manager.dart';
 import '../../sessions/widgets/composer.dart' show uiPermissionModes;
+import '../../sessions/widgets/levels_mode_panel.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../../critique/critique_service.dart';
 import '../../critique/critique_state.dart';
@@ -191,6 +195,7 @@ Future<void> runSpec(
       recordedSpecProvider(ref.read(appSettingsProvider), data.spec.id) ==
           null) {
     final names = await specSubagentNames(ref, data.spec);
+    if (!context.mounted) return;
     final agentLabel = names.isEmpty
         ? null
         : await codexAgentLabelFor(ref, data.spec, o);
@@ -209,16 +214,22 @@ Future<void> runSpec(
       if (choice == CodexSubagentsChoice.claude) o = claudeRunOptions(ref, o);
     }
   }
+  // From here on the card may be gone (it moves to another column as soon
+  // as the session starts): the container, not its `ref`.
   try {
     if (o != null) {
-      await storeRunPlan(ref.read(specStepsRepoProvider), data.spec.id, o);
+      await storeRunPlan(
+        container.read(specStepsRepoProvider),
+        data.spec.id,
+        o,
+      );
       // The line "Revisão" of the plan, for the automatic reviewer (R4, R8).
       await storeReviewRule(
-        ref.read(appSettingsProvider.notifier),
+        container.read(appSettingsProvider.notifier),
         data.spec.id,
         o.auto ? o.review : null,
       );
-      final settings = ref.read(appSettingsProvider.notifier);
+      final settings = container.read(appSettingsProvider.notifier);
       final modeKey = AppSettingKeys.specAutoMode(data.spec.id);
       o.auto
           ? await settings.set(modeKey, o.mode.cliValue)
@@ -227,7 +238,7 @@ Future<void> runSpec(
         await settings.set(specProviderKey(data.spec.id), o.provider);
       }
     }
-    final id = await ref
+    final id = await container
         .read(specRunnerProvider)
         .runNext(
           data.spec.id,
@@ -238,7 +249,7 @@ Future<void> runSpec(
           provider: o?.provider,
         );
     if (o != null) {
-      await ref
+      await container
           .read(appSettingsProvider.notifier)
           .set(permissionModePreferenceKey(o.provider), o.mode.cliValue);
     }
@@ -390,25 +401,31 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
             );
   late ClaudePermissionMode _mode = _auto && _isCodex
       ? _claudeMode()
-      : _initialMode(
-          widget.previous?.permissionMode ??
-              ref
-                  .read(appSettingsProvider.notifier)
-                  .get(permissionModePreferenceKey(_provider)),
-        );
+      : widget.previous == null &&
+            levelsDefaultMode(_settings, worktree: true) != null
+      // SPEC-118 D3: "Por níveis" when the person made it the default.
+      ? ClaudePermissionMode.levels
+      : _initialMode(widget.previous?.permissionMode ?? _savedMode(_provider));
 
   /// The mode Automático opens with when the form is on the Codex: never
   /// the YOLO the Codex may be forced to (SPEC-109 R10).
   ClaudePermissionMode _claudeMode() {
-    final saved = ClaudePermissionMode.fromCli(
-      ref
-          .read(appSettingsProvider.notifier)
-          .get(permissionModePreferenceKey('claude')),
-    );
+    final saved = ClaudePermissionMode.fromCli(_savedMode('claude'));
     return saved != null && uiPermissionModes.contains(saved)
         ? saved
         : ClaudePermissionMode.defaultMode;
   }
+
+  /// The mode remembered for [provider]; "Por níveis" only when it is the
+  /// default (SPEC-118 E2E, D3).
+  String? _savedMode(String provider) => rememberedMode(
+    ClaudePermissionMode.fromCli(
+      ref
+          .read(appSettingsProvider.notifier)
+          .get(permissionModePreferenceKey(provider)),
+    ),
+    ref.read(appSettingsProvider),
+  )?.cliValue;
 
   bool _fromAgent = false;
 
@@ -444,11 +461,7 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
           widget.spec.agentName ?? ProjectConfig.loadSync(_projectPath).agent;
       _fromAgent = false;
     }
-    _mode = _initialMode(
-      ref
-          .read(appSettingsProvider.notifier)
-          .get(permissionModePreferenceKey(v)),
-    );
+    _mode = _initialMode(_savedMode(v));
   }
 
   /// Automático / Manual (R1): Manual unless "Abrir Executar em Automático".
@@ -564,13 +577,7 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
 
   void _setAuto(bool on) => setState(() {
     if (_isCodex && on != _auto) {
-      _mode = on
-          ? _claudeMode()
-          : _initialMode(
-              ref
-                  .read(appSettingsProvider.notifier)
-                  .get(permissionModePreferenceKey(_provider)),
-            );
+      _mode = on ? _claudeMode() : _initialMode(_savedMode(_provider));
     }
     _auto = on;
     if (!on) _waiting = false;
@@ -602,6 +609,15 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
       );
     }
     return (checking: true, blocked: null);
+  }
+
+  /// The project config of the policy line (SPEC-119 R15), read once.
+  late final ProjectConfig _policyConfig = ProjectConfig.loadSync(_projectPath);
+
+  void _adjustPolicy() {
+    final container = ProviderScope.containerOf(context, listen: false);
+    Navigator.of(context).pop();
+    openGatePolicySettings(container);
   }
 
   void _openSettings(SettingsSection section) {
@@ -745,7 +761,9 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
                 : codexRunModes(sandbox: !noSandbox))
           (
             m,
-            isClaudeCode(provider)
+            m == ClaudePermissionMode.levels
+                ? levelsOptionLabel(capabilitiesFor(provider))
+                : isClaudeCode(provider)
                 ? permissionModeOption(m, provider: provider)
                 : codexRunModeLabel(m),
           ),
@@ -753,6 +771,7 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
       (v) => _mode = v,
     );
 
+    // SPEC-118 R6: the profile, the project's rules and the invitation.
     Widget bypass(String provider) =>
         _mode == ClaudePermissionMode.skipPermissions
         ? Padding(
@@ -762,6 +781,8 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
               style: TextStyle(fontSize: 11, color: AppColors.red),
             ),
           )
+        : _mode == ClaudePermissionMode.levels
+        ? LevelsModePanel(projectPath: _projectPath)
         : const SizedBox.shrink();
 
     final caps = capabilitiesFor(_provider);
@@ -945,8 +966,9 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
           key: const ValueKey('run-spec-no-sandbox'),
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            'Sandbox do Codex indisponível nesta máquina: só o YOLO roda, '
-            'no worktree da spec, e o app commita no fim do turno. Para '
+            'Sandbox do Codex indisponível nesta máquina: só o YOLO ou Por '
+            'níveis roda, no worktree da spec, e o app commita no fim do '
+            'turno. Para '
             'liberar: $codexSandboxFixCommand',
             style: const TextStyle(fontSize: 11, color: AppColors.amber),
           ),
@@ -1209,8 +1231,9 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               codexInstalled?.sandboxWarning != null
-                  ? 'Nas etapas do Codex, sem o sandbox, só o YOLO roda, no '
-                        'worktree da spec, e o app commita no fim do turno.'
+                  ? 'Nas etapas do Codex, sem o sandbox, só o YOLO ou Por '
+                        'níveis roda, no worktree da spec, e o app commita no '
+                        'fim do turno.'
                   : 'Nas etapas do Codex: '
                         '${codexRunModeLabel(codexRunMode(_mode))}.',
               key: const ValueKey('run-spec-codex-mode'),
@@ -1399,6 +1422,16 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: PlanQuotaHeader(providers: quotaProviders),
+                  ),
+                // SPEC-119 R15: the policy when a check fails, with
+                // "ajustar".
+                if (auto)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: GatePolicySummary(
+                      config: _policyConfig,
+                      onAdjust: _adjustPolicy,
+                    ),
                   ),
                 if (blocked != null)
                   Container(

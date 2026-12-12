@@ -11,6 +11,7 @@ import '../spec_runner.dart' show worktreePrepProvider;
 import 'canvas_detail_card.dart';
 import 'duel_dialog.dart' show openDuelsProvider;
 import 'gate_fix_badge.dart';
+import 'gate_waived_badge.dart';
 import 'spec_canvas.dart';
 import 'step_decision_dialog.dart';
 
@@ -194,6 +195,13 @@ class SpecNode extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     GateFixBadge(data: data, fontSize: 11),
+                    // SPEC-119 R9: short, at its own width.
+                    GateWaivedBadge(
+                      steps: data.steps,
+                      fontSize: 11,
+                      short: true,
+                      keyId: 'node-${data.spec.code}',
+                    ),
                     const SizedBox(width: 6),
                     StagePill(
                       data.spec.stage,

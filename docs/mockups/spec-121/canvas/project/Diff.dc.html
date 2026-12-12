@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ver diff do AGENTS.md entre duas execuções</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="ctx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="specs" uso="92%" reinicia="1h40" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><span class="chip teal">SPEC-140</span><b>Exportar relatório</b></span><button class="tab">Spec</button><button class="tab on">Etapas</button><button class="tab">Revisão</button></div>
+</main>
+<div class="scrim"></div>
+<div class="dialog" style="left:96px;top:84px;width:780px;height:600px" role="dialog" aria-label="Diff do AGENTS.md">
+<div class="row"><b class="h mono">AGENTS.md</b><span class="was">a3f9c21</span><span class="arw">→</span><span class="now">71c2e0a</span><span class="hint end">ontem 16:20 → hoje 09:14</span></div>
+<div class="row sm"><span class="chip">commit 4e1d0b2</span><span class="muted">"enxuga instruções"</span><span class="red mono end">−32</span><span class="teal mono">+0</span></div>
+<pre class="ed" style="flex:1"><span class="ln imp">@@ -38,9 +38,7 @@ ## Antes de commitar</span><span class="ln">  ## Antes de commitar</span><span class="ln del">- - Rode `flutter analyze` antes de commitar.</span><span class="ln del">- - Nada de `print`: use `debugPrint` ou o logger.</span><span class="ln">  - Rode `flutter test` só na pasta da mudança.</span><span class="ln">  - Um commit por etapa, com o id da etapa no título.</span><span class="ln"> </span><span class="ln imp">@@ -117,34 +115,6 @@ ## Skills do projeto</span><span class="ln del">- ## Skills do projeto</span><span class="ln del">- Use a skill `flutter-dev` para widgets e testes de widget.</span><span class="ln del">- Ela traz os padrões de layout e os lints do time.</span><span class="ln del">- …</span><span class="ln"> </span><span class="ln">  ## Revisão</span><span class="ln">  - O revisor lê a spec antes do diff.</span></pre>
+<span class="hint">git diff a3f9c21 71c2e0a, lido do repositório pelos blobs guardados no registro. Nada do texto foi copiado para o banco do app.</span>
+<div class="row"><button class="btn s">Abrir no editor</button><button class="btn s">Copiar comando</button><button class="btn pri end">Fechar</button></div>
+</div>
+<div class="dialog" style="left:900px;top:84px;width:380px;height:auto" role="dialog" aria-label="Diff sem blob">
+<span class="sect">Outro caso · arquivo fora de commit</span>
+<div class="row"><b class="mono">.promptorium/memoria.md</b><span class="hint end">sessão de outra spec</span></div>
+<div class="row sm"><span class="was">c81a07e</span><span class="arw">→</span><span class="now">d4e2b19</span><span class="hint end">42 → 47 linhas</span></div>
+<div class="warn">Sem blob: o arquivo tinha mudanças fora de commit nesta execução. Só o hash ficou registrado, então não dá para mostrar o texto antigo.</div>
+<span class="hint">O mesmo aviso aparece quando o blob some do repositório (por exemplo, depois de um git gc com o commit apagado).</span>
+<div class="row"><button class="btn s end">Fechar</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

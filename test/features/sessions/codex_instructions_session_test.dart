@@ -9,6 +9,7 @@ import 'package:promptorium/core/providers/provider_availability.dart';
 import 'package:promptorium/core/providers/provider_preferences.dart';
 import 'package:promptorium/core/providers/workspace_assets.dart';
 import 'package:promptorium/data/providers.dart';
+import 'package:promptorium/features/context/run_context.dart';
 import 'package:promptorium/features/sessions/session_manager.dart';
 
 import '../../core/codex/fake_codex.dart';
@@ -88,6 +89,19 @@ void main() {
     final events = await c.read(sessionsRepoProvider).events(id);
     final run = events.singleWhere((e) => e.type == 'promptorium_run');
     expect(jsonDecode(run.json)['instructionSources'], ['CLAUDE.md']);
+    // SPEC-121 D2: the context record has the CLAUDE.md as loaded (the
+    // Codex's proof at the start), and the run event points to it.
+    var saved = await c.read(runContextsRepoProvider).bySession(id);
+    for (var i = 0; i < 200 && saved.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      saved = await c.read(runContextsRepoProvider).bySession(id);
+    }
+    expect(saved, hasLength(1));
+    expect(saved.single.eventSeq, run.seq);
+    expect(jsonDecode(run.json)['contextId'], anyOf(isNull, saved.single.id));
+    final ctx = saved.single.context;
+    expect(ctx.exec(RunExecKeys.provider), 'codex');
+    expect(ctx.item(RunContextGroup.instructions, 'CLAUDE.md')?.loaded, isTrue);
     // The proof the Instruções tab reads (R2).
     final proof = await c.read(instructionsProofProvider(ws.id).future);
     expect(proof, isNotNull);
