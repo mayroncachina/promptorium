@@ -217,13 +217,15 @@ void main() {
     expect(c.read(navigationProvider), AppSection.home);
     expect(find.byKey(const ValueKey('home-inbox')), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('home-group-interrupted')),
+      find.byKey(const ValueKey('need-band-title-delivery')),
       findsOneWidget,
     );
     expect(
-      find.byKey(const ValueKey('home-item-interrupted-s1')),
+      find.byKey(const ValueKey('need-item-interrupted:s1')),
       findsOneWidget,
     );
+    // The detail of the selected item: "Retomar", as in the Sessões.
+    expect(find.byKey(const ValueKey('need-detail-resume')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-badge-home')), findsOneWidget);
     expect(find.text('1'), findsWidgets);
     expect(find.byKey(const ValueKey('home-autopilot')), findsOneWidget);
@@ -234,10 +236,13 @@ void main() {
     await c.read(sessionManagerProvider.notifier).send('s1', 'continue');
     cli.last.emit(permissionRequestLine);
     await pumpFor(tester);
-    expect(find.byKey(const ValueKey('home-group-approval')), findsOneWidget);
+    expect(find.byKey(const ValueKey('need-band-title-agent')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-badge-sessions')), findsOneWidget);
     // Resumed: no longer "interrompida".
-    expect(find.byKey(const ValueKey('home-group-interrupted')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('need-band-title-delivery')),
+      findsNothing,
+    );
     // The global overlay does not duplicate the card on Início.
     expect(find.byKey(const ValueKey('global-approvals')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-now')), findsOneWidget);
@@ -262,11 +267,94 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await pumpFor(tester);
-    expect(find.byKey(const ValueKey('home-group-approval')), findsNothing);
+    expect(find.byKey(const ValueKey('need-band-title-agent')), findsNothing);
     expect(find.byKey(const ValueKey('nav-badge-sessions')), findsNothing);
     expect(
       cli.last.writtenJson.last['response']['response']['behavior'],
       'deny',
     );
+  });
+
+  testWidgets('SPEC-123 R9: A on the box approves the request with the code '
+      'of the session, the item leaves; Ctrl+J opens the box from another '
+      'screen', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = memoryDatabase();
+    final cli = FakeCli();
+    final ws = await db
+        .into(db.workspaces)
+        .insertReturning(
+          WorkspacesCompanion.insert(path: '/work/repo', name: 'repo'),
+        );
+    await db
+        .into(db.appSettings)
+        .insert(
+          AppSettingsCompanion.insert(
+            key: AppSettingKeys.activeWorkspace,
+            value: '${ws.id}',
+          ),
+        );
+    await db
+        .into(db.sessions)
+        .insert(
+          SessionsCompanion.insert(
+            id: 's1',
+            workspaceId: ws.id,
+            worktreePath: '/work/repo',
+            branch: 'pr/x',
+            model: 'sonnet',
+            title: const Value('SPEC-001 · R1'),
+            status: const Value(SessionStatus.interrupted),
+          ),
+        );
+    final c = ProviderContainer(
+      overrides: [
+        processRunnerProvider.overrideWithValue(
+          (exe, args) async =>
+              ProcessResult(0, 1, '', 'not installed in widget fixture'),
+        ),
+        ...sessionOverrides(db: db, cli: cli, notifier: FakeNotifier()),
+        reviewQueueProvider.overrideWith((ref, id) async => const []),
+      ],
+    );
+    await c.read(appSettingsProvider.notifier).load();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(theme: AppTheme.dark(), home: const AppShell()),
+      ),
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+      await tester.pump(Duration.zero);
+    });
+    await pumpFor(tester, 5);
+    await c.read(sessionManagerProvider.notifier).send('s1', 'continue');
+    cli.last.emit(permissionRequestLine);
+    await pumpFor(tester);
+    expect(find.byKey(const ValueKey('need-band-title-agent')), findsOneWidget);
+
+    // The box has the keys on the Início; the request is the first item.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await pumpFor(tester);
+    expect(
+      cli.last.writtenJson.last['response']['response']['behavior'],
+      'allow',
+    );
+    expect(find.byKey(const ValueKey('need-band-title-agent')), findsNothing);
+    expect(find.textContaining('Aprovado'), findsOneWidget);
+
+    // Ctrl+J from the Quadro comes back to the box.
+    c.read(navigationProvider.notifier).go(AppSection.tasks);
+    await pumpFor(tester, 3);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await pumpFor(tester, 5);
+    expect(c.read(navigationProvider), AppSection.home);
+    expect(find.byKey(const ValueKey('home-inbox')), findsOneWidget);
   });
 }

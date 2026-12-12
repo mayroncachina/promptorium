@@ -13,6 +13,9 @@ import '../../features/board/widgets/board_tray.dart'
 import '../../features/board/spec_runner.dart';
 import '../../features/code/worktree_files.dart' show fuzzyScore;
 import '../../features/home/home_inbox.dart';
+import '../../features/home/need_actions.dart' show openNeedsMe;
+import '../../features/home/needs_me.dart'
+    show needsMeCountsProvider, needsMeProvider;
 import '../../features/issues/widgets/issue_import_dialog.dart';
 import '../../features/prompt/conversation_manager.dart';
 import '../../features/repository/repository_screen.dart';
@@ -419,6 +422,23 @@ List<PaletteCommand> paletteCommands(
               }
             : () => onNavigate(s),
       ),
+    // SPEC-123 R7, D9: the box, also found as "o que precisa de mim".
+    PaletteCommand(
+      label: 'Para você',
+      detail: 'também: o que precisa de mim',
+      searchText: 'o que precisa de mim caixa pendências',
+      // The count only when the box is already loaded (the Início or the
+      // shell watches it): reading it cold would start the registry here.
+      meta: switch (ref.exists(needsMeProvider)
+          ? ref.read(needsMeCountsProvider).total
+          : 0) {
+        0 => null,
+        final n => '$n',
+      },
+      shortcut: 'Ctrl J',
+      icon: AppIcons.home,
+      run: () => openNeedsMe(ref.read, go: onNavigate),
+    ),
     PaletteCommand(
       label: 'Abrir Releases',
       detail: 'Repositório',

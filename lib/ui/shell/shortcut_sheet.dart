@@ -35,9 +35,18 @@ const shortcutGroups = [
     ShortcutEntry('Esta folha', 'Ctrl+/'),
     ShortcutEntry('Sobre', 'F1'),
   ]),
-  ShortcutGroup('Para você e aprovações', [
-    ShortcutEntry('Aprovar a pendência mais antiga', 'Ctrl+Shift+A'),
-    ShortcutEntry('Negar a pendência mais antiga', 'Ctrl+Shift+D'),
+  // SPEC-123 R9 (canvas 10): the keys of the box.
+  ShortcutGroup('Caixa · Para você', [
+    ShortcutEntry('Abrir a caixa', 'Ctrl+J'),
+    ShortcutEntry('Próximo · anterior', 'J · K · ↓↑'),
+    ShortcutEntry('Abrir o destino', 'Enter'),
+    ShortcutEntry('Aprovar · recusar', 'A · R'),
+    ShortcutEntry('Adiar', 'S'),
+    ShortcutEntry('Dispensar (faixas 3 e 4)', 'D'),
+    ShortcutEntry('Desfazer adiar · dispensar', 'U'),
+    ShortcutEntry('Filtrar a faixa · limpar', '1 … 4 · 0'),
+    ShortcutEntry('Aprovar a mais antiga', 'Ctrl+Shift+A'),
+    ShortcutEntry('Recusar a mais antiga', 'Ctrl+Shift+D'),
     ShortcutEntry('Pendências na paleta', 'Ctrl+K, >'),
   ]),
   ShortcutGroup('Sessões e Prompt', [
