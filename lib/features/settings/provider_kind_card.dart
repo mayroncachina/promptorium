@@ -14,6 +14,7 @@ import '../project/project_config.dart';
 import '../project/widgets/project_config_view.dart'
     show reviewerProviderChoices;
 import '../review/reviewer_provider.dart';
+import 'judge_kind_row.dart';
 import 'settings_sections.dart';
 import '../specs/prototype/prototype_service.dart'
     show prototypeClaudeOnlyReason;
@@ -32,7 +33,12 @@ const providerKindOrder =
 /// one row per kind of run. "Planner e assistentes" is editable; the
 /// other rows show their state until the spec of each flow arrives.
 class ProviderKindCard extends ConsumerWidget {
-  const ProviderKindCard({super.key});
+  const ProviderKindCard({super.key, this.judgeDetails = false});
+
+  /// Configurações › Provedores (SPEC-124 D10): the "Juiz da comparação"
+  /// row opens with who judges each pair and its options. Elsewhere
+  /// (Modelo e consumo) it is a plain row like the others.
+  final bool judgeDetails;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,21 +68,26 @@ class ProviderKindCard extends ConsumerWidget {
               padding: EdgeInsets.symmetric(vertical: 10),
               child: Divider(height: 1, color: AppColors.border),
             ),
-          _row(
-            kind,
-            s,
-            footer: footer,
-            ws: ws,
-            flows: flows,
-            codexOffered: codexOffered,
-            onChoose: (v) => v == null
-                ? notifier.remove(kind.settingKey)
-                : notifier.set(kind.settingKey, v),
-          ),
+          if (judgeDetails && kind == ProviderKind.judge)
+            // SPEC-124 R13, D10: the judge's row carries its options.
+            JudgeKindRow(flows: flows, codexOffered: codexOffered)
+          else
+            _row(
+              kind,
+              s,
+              footer: footer,
+              ws: ws,
+              flows: flows,
+              codexOffered: codexOffered,
+              onChoose: (v) => v == null
+                  ? notifier.remove(kind.settingKey)
+                  : notifier.set(kind.settingKey, v),
+            ),
         ],
         const SizedBox(height: 12),
         const Text(
-          providerKindOrder,
+          '$providerKindOrder O juiz entra no registro de uso como juiz, '
+          'sem US\$.',
           key: ValueKey('provider-kind-order'),
           style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
