@@ -162,7 +162,7 @@ void main() {
       tester
           .widget<LevelBadge>(find.byKey(const ValueKey('approval-level')))
           .level,
-      PermissionLevel.ask,
+      PermissionLevel.checked,
     );
     expect(find.text('Sempre permitir neste projeto'), findsOneWidget);
     expect(find.text('flutter build apk*'), findsOneWidget);
@@ -177,7 +177,7 @@ void main() {
     expect(rule.level, PermissionLevel.auto);
     expect(rule.origin, AppRuleOrigin.alwaysAllow);
     expect(rule.where, 'sessão “Pagamento com Stripe”');
-    expect(rule.before, 'ASK (Comando sem categoria)');
+    expect(rule.before, 'CHECKED (Comando sem categoria)');
     expect(find.byKey(const ValueKey('rule-created')), findsOneWidget);
     expect(find.text('Ver em Permissões'), findsOneWidget);
     // With the rule, the same request is AUTO: no card would show.
@@ -197,7 +197,7 @@ void main() {
       tester
           .widget<LevelBadge>(find.byKey(const ValueKey('approval-level')))
           .level,
-      PermissionLevel.ask,
+      PermissionLevel.checked,
     );
     expect(find.text('Sempre permitir neste projeto'), findsOneWidget);
   });
@@ -227,7 +227,7 @@ void main() {
       tester
           .widget<LevelBadge>(find.byKey(const ValueKey('approval-level')))
           .level,
-      PermissionLevel.ask,
+      PermissionLevel.checked,
     );
     expect(find.text('Sempre permitir neste projeto'), findsOneWidget);
     expect(find.textContaining('(local)'), findsNothing);

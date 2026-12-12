@@ -139,7 +139,17 @@ void main() {
     final s = await store.loadSettings();
     expect(s.profile, PermissionProfile.livre);
     expect(s.levelOf(ActionCategory.semCategoria), PermissionLevel.auto);
-    expect(s.levelOf(ActionCategory.pushDaSessao), PermissionLevel.ask);
+    // SPEC-126 R2: in Livre an ASK is conferred.
+    expect(s.levelOf(ActionCategory.pushDaSessao), PermissionLevel.checked);
+    await tester.tap(find.byKey(const ValueKey('perm-profile-cuidadoso')));
+    await tester.pumpAndSettle();
+    final careful = await store.loadSettings();
+    expect(careful.profile, PermissionProfile.cuidadoso);
+    expect(careful.levelOf(ActionCategory.semCategoria), PermissionLevel.ask);
+    expect(
+      careful.levelOf(ActionCategory.soAPessoa),
+      PermissionLevel.humanOnly,
+    );
   });
 
   testWidgets('Provar um comando: `ls && rm -rf ~` shows both parts, HUMAN '
