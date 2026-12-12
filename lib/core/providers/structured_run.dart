@@ -107,6 +107,13 @@ enum ProviderKind {
     'Bug finder',
     'Varredura de bugs em Projeto › Bugs (somente leitura)',
     AppFlow.bugFinder,
+  ),
+
+  /// SPEC-124 R13: the judge of the comparison (Prompt and Quadro).
+  judge(
+    'Juiz da comparação',
+    'Parecer cego sobre os dois lados do Comparar (somente leitura)',
+    AppFlow.judge,
   );
 
   const ProviderKind(this.label, this.hint, this.flow);
@@ -122,8 +129,9 @@ enum ProviderKind {
 
   /// Rows editable in this version: the others show their state (R9).
   /// SPEC-101 R1 releases "Executar spec"; SPEC-115 R4 "Crítica de
-  /// abordagem"; SPEC-117 R5 "Bug finder".
-  static const editable = {planner, runSpec, critique, bugFinder};
+  /// abordagem"; SPEC-117 R5 "Bug finder"; SPEC-124 R13 "Juiz da
+  /// comparação".
+  static const editable = {planner, runSpec, critique, bugFinder, judge};
 }
 
 /// The [ProviderKind] of a structured flow.
@@ -133,6 +141,7 @@ ProviderKind providerKindOf(AppFlow flow) => switch (flow) {
   AppFlow.prompt || AppFlow.sessions => ProviderKind.sessions,
   AppFlow.critique => ProviderKind.critique,
   AppFlow.bugFinder => ProviderKind.bugFinder,
+  AppFlow.judge => ProviderKind.judge,
   _ => ProviderKind.planner,
 };
 
