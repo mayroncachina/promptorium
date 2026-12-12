@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../settings/settings_sections.dart';
 import '../../../core/claude/claude_args.dart';
+import '../../../core/permissions/action_classifier.dart';
+import '../../../core/permissions/levels_mode.dart' show permissionHome;
 import '../../../core/permissions/permission_rules_store.dart';
 import '../../../core/providers/capabilities.dart';
 import '../../../core/providers/permission_policy.dart';
@@ -32,6 +34,25 @@ ClaudePermissionMode? levelsDefaultMode(
 }) => worktree && settings[levelsDefaultKey] == '1'
     ? ClaudePermissionMode.levels
     : null;
+
+/// The remembered mode [saved] of a dialog (SPEC-118 E2E, D3): "Por
+/// níveis" comes back only when the person made it the default ("Usar como
+/// padrão"); otherwise null, and the dialog falls back to the mode it had
+/// before "Por níveis" existed. Choosing it by hand stays possible.
+ClaudePermissionMode? rememberedMode(
+  ClaudePermissionMode? saved,
+  Map<String, String> settings,
+) => saved == ClaudePermissionMode.levels && settings[levelsDefaultKey] != '1'
+    ? null
+    : saved;
+
+/// "1 regra no projeto · 1 ignorada" (SPEC-118 E2E): the applied rules of
+/// the project's `config.yml` and, when any, the ignored ones.
+String projectRulesSummary(int applied, int ignored) {
+  final base = '$applied ${applied == 1 ? 'regra' : 'regras'} no projeto';
+  if (ignored == 0) return base;
+  return '$base · $ignored ${ignored == 1 ? 'ignorada' : 'ignoradas'}';
+}
 
 /// The label of "Por níveis" in a mode choice, with "Só Claude Code" (or
 /// "Só Codex") where the provider has no levels (SPEC-094 R11, R9).
@@ -101,7 +122,20 @@ class _LevelsModePanelState extends ConsumerState<LevelsModePanel> {
   Widget build(BuildContext context) {
     final settings = ref.watch(permissionSettingsProvider).value;
     final config = ProjectConfig.loadSync(widget.projectPath);
-    final rules = config.permissionRules.length + config.blockedCommands.length;
+    // SPEC-118 E2E: the rules the app applies and the ignored ones apart
+    // (a rule that would loosen a level does not count as applied).
+    final statuses = ActionClassifier(
+      PermissionContext(
+        sessionDir: widget.projectPath,
+        home: permissionHome(),
+        config: config,
+        settings: settings ?? const PermissionSettings(),
+        appRules:
+            ref.watch(appPermissionRulesProvider(widget.projectPath)).value ??
+            const [],
+      ),
+    ).projectRuleStatuses();
+    final ignored = statuses.where((s) => !s.applied).length;
     const small = TextStyle(fontSize: 11, color: AppColors.textSecondary);
     return Padding(
       key: const ValueKey('levels-mode-panel'),
@@ -126,8 +160,7 @@ class _LevelsModePanelState extends ConsumerState<LevelsModePanel> {
                       ),
                       TextSpan(
                         text:
-                            ' · $rules ${rules == 1 ? 'regra' : 'regras'} no '
-                            'projeto',
+                            ' · ${projectRulesSummary(statuses.length - ignored, ignored)}',
                       ),
                     ],
                   ),

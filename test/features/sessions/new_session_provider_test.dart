@@ -6,9 +6,15 @@ import 'package:promptorium/core/claude/managed_hooks.dart';
 import 'package:promptorium/core/codex/codex_hooks.dart';
 import 'package:promptorium/core/providers/agent_registry.dart';
 import 'package:promptorium/core/providers/provider_availability.dart';
+import 'package:promptorium/core/providers/permission_policy.dart'
+    show permissionModePreferenceKey;
 import 'package:promptorium/core/providers/provider_preferences.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/sessions/new_session_dialog.dart';
+import 'package:promptorium/features/sessions/widgets/levels_mode_panel.dart'
+    show levelsDefaultKey;
+import 'package:promptorium/features/sessions/widgets/session_style.dart'
+    show AmberButton;
 import 'package:promptorium/ui/theme/app_theme.dart';
 
 import '../../helpers/test_db.dart';
@@ -17,6 +23,7 @@ Future<ProviderContainer> _open(
   WidgetTester tester, {
   ProviderFlows flows = ProviderFlows.defaults,
   String? sandboxWarning,
+  Map<String, String> settings = const {},
 }) async {
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1;
@@ -39,6 +46,9 @@ Future<ProviderContainer> _open(
   await c
       .read(appSettingsProvider.notifier)
       .set(providerPreferenceKey(null), 'codex');
+  for (final MapEntry(:key, :value) in settings.entries) {
+    await c.read(appSettingsProvider.notifier).set(key, value);
+  }
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: c,
@@ -53,6 +63,12 @@ Future<ProviderContainer> _open(
 }
 
 Finder _key(String k) => find.byKey(ValueKey(k));
+
+ClaudePermissionMode? _mode(WidgetTester tester) => tester
+    .widget<DropdownButtonFormField<ClaudePermissionMode>>(
+      _key('new-session-mode'),
+    )
+    .initialValue;
 
 void main() {
   testWidgets('SPEC-106 R8: with the Codex the agent selector comes back', (
@@ -171,5 +187,52 @@ void main() {
         );
     await tester.pumpAndSettle();
     expect(_key('new-session-yolo-no-hooks'), findsNothing);
+  });
+
+  testWidgets('SPEC-118 E2E: without the sandbox "Por níveis" starts the '
+      'Codex too (R6: full access + untrusted, no sandbox needed)', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      flows: ProviderFlows.defaults.copyWith('codex', {AppFlow.sessions}),
+      sandboxWarning: 'bubblewrap sem user namespaces',
+    );
+    expect(find.textContaining('(YOLO ou Por níveis)'), findsOneWidget);
+    await tester.tap(_key('new-session-mode'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Por níveis').last);
+    await tester.pumpAndSettle();
+    expect(_mode(tester), ClaudePermissionMode.levels);
+    expect(
+      tester.widget<AmberButton>(_key('new-session-submit')).onTap,
+      isNotNull,
+    );
+  });
+
+  testWidgets('SPEC-118 E2E (D3): a remembered "Por níveis" is not '
+      'preselected unless it is the default', (tester) async {
+    final flows = ProviderFlows.defaults.copyWith('codex', {AppFlow.sessions});
+    final saved = <String, String>{
+      permissionModePreferenceKey('codex'):
+          ClaudePermissionMode.levels.cliValue,
+    };
+    await _open(tester, flows: flows, settings: saved);
+    expect(_mode(tester), ClaudePermissionMode.defaultMode);
+  });
+
+  testWidgets('SPEC-118 E2E (D3): with "Usar como padrão" it is', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      flows: ProviderFlows.defaults.copyWith('codex', {AppFlow.sessions}),
+      settings: {
+        permissionModePreferenceKey('codex'):
+            ClaudePermissionMode.levels.cliValue,
+        levelsDefaultKey: '1',
+      },
+    );
+    expect(_mode(tester), ClaudePermissionMode.levels);
   });
 }

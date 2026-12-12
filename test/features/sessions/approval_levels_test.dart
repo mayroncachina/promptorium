@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/claude/claude_event.dart';
+import 'package:promptorium/core/permissions/action_classifier.dart';
 import 'package:promptorium/core/permissions/levels_mode.dart';
 import 'package:promptorium/core/permissions/permission_level.dart';
 import 'package:promptorium/core/permissions/permission_rules_store.dart';
@@ -108,6 +109,23 @@ Future<({List<String> calls, InMemoryPermissionRulesStore store})> _pump(
   return (calls: calls, store: store);
 }
 
+/// [a] as the card of a VIBE in "Por níveis" (SPEC-118 E2E, V1): no
+/// session row, the level the conversation classified and its project.
+PendingApproval _vibe(PendingApproval a) {
+  final d = ActionClassifier(
+    const PermissionContext(sessionDir: _wt, home: '/home/ana'),
+  ).classifyTool(a.request.toolName, a.request.input);
+  return PendingApproval(
+    sessionId: 'claude-conv-1',
+    sessionTitle: 'Botão verde',
+    request: a.request,
+    receivedAt: a.receivedAt,
+    levels: d,
+    levelsProject: _root,
+    levelsWhere: 'SPEC-031',
+  );
+}
+
 void main() {
   testWidgets('outside "Por níveis" the card is as before: no category, the '
       'provider\'s "Sempre permitir"', (tester) async {
@@ -187,6 +205,47 @@ void main() {
   testWidgets('HUMAN ONLY never offers "Sempre permitir"', (tester) async {
     await _pump(tester, _bash('git push origin main'), levels: true);
     expect(find.text('Só a pessoa'), findsOneWidget);
+    expect(
+      tester
+          .widget<LevelBadge>(find.byKey(const ValueKey('approval-level')))
+          .level,
+      PermissionLevel.humanOnly,
+    );
+    expect(find.byKey(const ValueKey('always-req-1')), findsNothing);
+  });
+
+  testWidgets('VIBE in "Por níveis" (no session row): category and level, '
+      '"Sempre permitir neste projeto" creates the app rule, never the '
+      'provider\'s (SPEC-118 E2E, V1)', (tester) async {
+    final r = await _pump(
+      tester,
+      _vibe(_bash('curl -X POST https://example.com/hook')),
+      levels: false,
+    );
+    expect(find.byKey(const ValueKey('approval-category')), findsOneWidget);
+    expect(
+      tester
+          .widget<LevelBadge>(find.byKey(const ValueKey('approval-level')))
+          .level,
+      PermissionLevel.ask,
+    );
+    expect(find.text('Sempre permitir neste projeto'), findsOneWidget);
+    expect(find.textContaining('(local)'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('always-req-1')));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(r.calls, ['approve']);
+    final rule = (await r.store.rulesFor(_root)).single;
+    expect(rule.level, PermissionLevel.auto);
+    expect(rule.where, 'SPEC-031');
+    expect(find.byKey(const ValueKey('rule-created')), findsOneWidget);
+  });
+
+  testWidgets('VIBE: HUMAN ONLY never offers "Sempre permitir"', (
+    tester,
+  ) async {
+    await _pump(tester, _vibe(_bash('git push origin main')), levels: false);
     expect(
       tester
           .widget<LevelBadge>(find.byKey(const ValueKey('approval-level')))

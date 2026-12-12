@@ -578,13 +578,15 @@ class Timeline {
         if (!_sawInit) {
           _sawInit = true;
           final stored = e.json['permission_label'];
-          final label = e.json['provider'] == 'codex'
-              ? stored is String && stored.isNotEmpty
-                    ? stored
-                    : permissionModeLabel(
-                        ClaudePermissionMode.fromCli(e.permissionMode),
-                        provider: 'codex',
-                      )
+          // SPEC-118 E2E: a label the app wrote ("por níveis") wins over
+          // the CLI's mode, whatever the provider.
+          final label = stored is String && stored.isNotEmpty
+              ? stored
+              : e.json['provider'] == 'codex'
+              ? permissionModeLabel(
+                  ClaudePermissionMode.fromCli(e.permissionMode),
+                  provider: 'codex',
+                )
               : e.permissionMode;
           final mode = label.isEmpty ? '' : ' · $label';
           items.add(NoticeItem('Sessão iniciada · ${e.model}$mode', at: now));

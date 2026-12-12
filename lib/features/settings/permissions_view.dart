@@ -787,6 +787,15 @@ class _ProbePageState extends ConsumerState<_ProbePage> {
           _ResultBox(decision: d),
           if (_proven.length > 1) ...[
             const SizedBox(height: 12),
+            // SPEC-118 E2E: the last commands proven (up to two), each one
+            // proven again on a tap; labelled so they do not read as part
+            // of the result above.
+            const Text(
+              'Provas anteriores · toque para provar de novo',
+              key: ValueKey('perm-probe-history'),
+              style: _muted,
+            ),
+            const SizedBox(height: 6),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

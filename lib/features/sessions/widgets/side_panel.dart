@@ -126,11 +126,23 @@ String? alwaysAllowLabel(List<Map<String, dynamic>> suggestions) {
 /// of "Sempre permitir neste projeto" (null = not offered: HUMAN ONLY, or
 /// parts that would need different rules).
 class _LevelsView {
-  const _LevelsView(this.perms, this.decision, this.pattern);
+  const _LevelsView(
+    this.projectPath,
+    this.decision,
+    this.pattern, {
+    this.perms,
+    this.where,
+  });
 
-  final SessionPermissions perms;
+  final String projectPath;
   final PermissionDecision decision;
   final String? pattern;
+
+  /// The session of the card; null for a VIBE (SPEC-118 E2E, V1).
+  final SessionPermissions? perms;
+
+  /// Where the rule comes from when it is not a session (the VIBE's spec).
+  final String? where;
 }
 
 /// "Rede que executa ou envia [ASK]" and "Nível do perfil Equilibrado.
@@ -300,15 +312,32 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
         !ref.watch(usesPermissionLevelsProvider(a.sessionId))) {
       return null;
     }
-    final perms = ref.watch(sessionPermissionsProvider(a.sessionId)).value;
-    if (perms == null) return null;
     final r = a.request;
-    final d = perms.classifier.classifyTool(r.toolName, r.input);
     final shell =
         permissionToolGroups['shell']!.contains(r.toolName) ||
         r.input['command'] != null ||
         r.input['cmd'] != null;
-    return _LevelsView(perms, d, alwaysAllowPattern(d, shell: shell));
+    final perms = ref.watch(sessionPermissionsProvider(a.sessionId)).value;
+    if (perms == null) {
+      // SPEC-118 E2E (V1): a VIBE in "Por níveis" has no session row; its
+      // card uses the level the conversation classified and its project.
+      final d = a.levels;
+      final project = a.levelsProject;
+      if (d == null || project == null) return null;
+      return _LevelsView(
+        project,
+        d,
+        alwaysAllowPattern(d, shell: shell),
+        where: a.levelsWhere,
+      );
+    }
+    final d = perms.classifier.classifyTool(r.toolName, r.input);
+    return _LevelsView(
+      perms.projectPath,
+      d,
+      alwaysAllowPattern(d, shell: shell),
+      perms: perms,
+    );
   }
 
   /// "Sempre permitir neste projeto" (R11, D5): an AUTO rule of the app
@@ -322,16 +351,16 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
     final nav = ref.read(navigationProvider.notifier);
     final section = ref.read(selectedSettingsSectionProvider.notifier);
     final page = ref.read(permissionsPageProvider.notifier);
-    final session = lv.perms.session;
-    var where = 'sessão “${a.sessionTitle}”';
-    if (session.specId != null) {
-      final spec = await ref.read(specsRepoProvider).getById(session.specId!);
+    var where = lv.where ?? 'sessão “${a.sessionTitle}”';
+    final specId = lv.perms?.session.specId;
+    if (specId != null) {
+      final spec = await ref.read(specsRepoProvider).getById(specId);
       if (spec != null) where = spec.code;
     }
     final d = lv.decision;
     final rule = await store.addRule(
       AppPermissionRule(
-        projectPath: lv.perms.projectPath,
+        projectPath: lv.projectPath,
         pattern: pattern,
         createdAt: DateTime.now(),
         where: where,
