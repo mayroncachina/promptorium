@@ -55,7 +55,7 @@ As regras rodam **só com o app aberto**, como o agendamento do bug finder (SPEC
   - **só avisar:** uma notificação no sino, sem agente e sem tokens.
 
   Cada ação lista os eventos em que faz sentido. O editor só oferece as combinações válidas: crítica e revisão pedem um evento com spec; corrigir CI pede o evento CI falhou.
-- R5 · **Modos.** **Automático** roda sem perguntar. **Perguntar** deixa no sino e em Atividades um pedido com "Rodar" e "Ignorar", que expira em 24 horas. Ações que só leem (bug finder, crítica, revisão, só avisar) podem ser automáticas. Ações que mexem no PR (corrigir CI, rodar CI de novo) começam em perguntar.
+- R5 · **Modos.** **Automático** roda sem perguntar. **Perguntar** deixa no sino e em Atividades um pedido com "Rodar" e "Ignorar", que expira em 24 horas. Ações que só leem (bug finder, crítica, revisão, só avisar) podem ser automáticas. Ações que mexem no PR (corrigir CI, rodar CI de novo) começam em perguntar. A exceção é a conversão: a regra "CI falhou → corrigir" que vem de `review.corrigir-ci: automatico` continua automática (D14).
 - R6 · **Nada destrutivo.** Nenhuma ação faz merge, fecha issue, apaga branch, faz force push ou descarta um achado. O único commit que uma regra pode gerar é o da correção de CI, pelo fluxo da SPEC-073, com o limite dela: uma correção automática por commit vermelho, e parada se a correção também ficar vermelha.
 
 ### Execução
@@ -109,6 +109,9 @@ As regras rodam **só com o app aberto**, como o agendamento do bug finder (SPEC
 - D11 · **Só PRs que o app conhece** (P5a) geram eventos: os de specs e sessões, porque as ações precisam da sessão.
 - D12 · **Crítica só com "spec criada"** (P6a), para ficar pronta antes de a pessoa abrir a spec.
 - D13 · **Aba "Automações" no Projeto** (P7a), porque as regras são do projeto.
+- D14 · **A conversão respeita a escolha anterior.** A regra "CI falhou → corrigir" convertida de `review.corrigir-ci: automatico` continua automática; regras novas que mexem no PR começam em perguntar (R5).
+- D15 · **"Rodar sozinho" com duas caixas.** O "Rodar sozinho" da aba Bugs vira duas caixas de marcar, "Depois do merge" e "Toda semana", cada uma ligando a sua regra.
+- D16 · **"Pausar automáticos" continua em Atividades.** A aba Automações mostra o estado e um botão de pausar e retomar.
 
 ## Perguntas em aberto
 
@@ -148,7 +151,7 @@ A desenhar no canvas:
 4. Pedido do modo perguntar · no sino e em Atividades ("CI falhou na SPEC-031 · Corrigir CI?")
 5. Recuperação na abertura · "2 eventos enquanto o app estava fechado"
 6. Regra nova do projeto · "ligar nesta máquina?"
-7. Aba Bugs › Rodar sozinho apontando para a regra (se P1 = a)
+7. Aba Bugs › Rodar sozinho com as caixas "Depois do merge" e "Toda semana", cada uma ligando a sua regra (D15)
 
 ## Tarefas
 

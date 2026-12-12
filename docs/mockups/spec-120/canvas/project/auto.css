@@ -46,3 +46,9 @@
 .tpl.on{border-color:#F2A541;background:#1d1910}
 a.lk{color:#4FD1B5;text-decoration:none}
 a.lk:hover{color:#B8FFF2}
+.ck{display:flex;gap:10px;align-items:flex-start;border:1px solid #252B35;border-radius:9px;padding:9px 11px;background:#0E1014}
+.ck.on{border-color:#5C4520;background:#1d1910}
+.ck input{appearance:none;flex:none;width:16px;height:16px;margin:2px 0 0;border:1px solid #626C7C;border-radius:4px;background:#0B0D10}
+.ck input{position:relative}
+.ck input:checked{background:#F2A541;border-color:#F2A541}
+.ck input:checked::after{content:'';position:absolute;left:4.5px;top:1px;width:4px;height:8px;border:solid #1A1206;border-width:0 2px 2px 0;transform:rotate(45deg)}
