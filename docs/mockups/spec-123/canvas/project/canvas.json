@@ -1,0 +1,98 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-12T16:10:00Z"
+ },
+ "title": "SPEC-123 · Caixa O que precisa de mim",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768,
+   "title": "1 · Início · a caixa de todos os workspaces, gate com crítica grave selecionado"
+  },
+  "Filtro.dc.html": {
+   "x": 1446,
+   "y": 0,
+   "w": 1366,
+   "h": 768,
+   "title": "2 · Filtro Só este workspace · aprovação ASK do wget"
+  },
+  "Aprovado.dc.html": {
+   "x": 2892,
+   "y": 0,
+   "w": 1366,
+   "h": 768,
+   "title": "3 · Ação feita pela caixa: A aprova o wget e o item sai"
+  },
+  "Adiar.dc.html": {
+   "x": 0,
+   "y": 888,
+   "w": 1366,
+   "h": 768,
+   "title": "4 · Adiar · menu de opções (S)"
+  },
+  "Adiados.dc.html": {
+   "x": 1446,
+   "y": 888,
+   "w": 1366,
+   "h": 768,
+   "title": "5 · Aba Adiados · o card no Quadro continua pulsando"
+  },
+  "Dispensar.dc.html": {
+   "x": 2892,
+   "y": 888,
+   "w": 1366,
+   "h": 768,
+   "title": "6 · Dispensar uma sugestão de débito pede confirmação (D)"
+  },
+  "Dispensados.dc.html": {
+   "x": 0,
+   "y": 1776,
+   "w": 1366,
+   "h": 768,
+   "title": "7 · Aba Dispensados · achado continua novo na aba Bugs"
+  },
+  "Vazio.dc.html": {
+   "x": 1446,
+   "y": 1776,
+   "w": 1366,
+   "h": 768,
+   "title": "8 · Caixa vazia · Nada esperando por você"
+  },
+  "Contadores.dc.html": {
+   "x": 2892,
+   "y": 1776,
+   "w": 1366,
+   "h": 768,
+   "title": "9 · Menu, bandeja, Atividades e Quadro lendo da caixa"
+  },
+  "Atalhos.dc.html": {
+   "x": 0,
+   "y": 2664,
+   "w": 1366,
+   "h": 768,
+   "title": "10 · Paleta (Ctrl K) e folha de atalhos (Ctrl /)"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Filtro.dc.html",
+  "Aprovado.dc.html",
+  "Adiar.dc.html",
+  "Adiados.dc.html",
+  "Dispensar.dc.html",
+  "Dispensados.dc.html",
+  "Vazio.dc.html",
+  "Contadores.dc.html",
+  "Atalhos.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}
