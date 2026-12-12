@@ -81,6 +81,11 @@ void main() {
     await tester.tap(find.text('gpt-6-luna').last);
     await tester.pumpAndSettle();
     expect(c.read(appSettingsProvider)['codex.model.session'], 'gpt-6-luna');
+    // One more run kind (SPEC-124: the judge) makes the list longer.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('codex-effort-session')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('codex-effort-session')));
     await tester.pumpAndSettle();
     expect(find.text('low'), findsWidgets);
@@ -112,6 +117,10 @@ void main() {
 
     // "Atualizar lista" reads the catalog again (a new detection).
     final before = reads;
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('codex-models-refresh')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('codex-models-refresh')));
     await tester.pumpAndSettle();
     expect(reads, greaterThan(before));

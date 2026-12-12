@@ -23,7 +23,10 @@ enum RunKind {
   ),
 
   /// The bug finder of Projeto › Bugs (SPEC-117 R5, P8).
-  bugFinder('Bug finder', 'Varredura de bugs em Projeto › Bugs.');
+  bugFinder('Bug finder', 'Varredura de bugs em Projeto › Bugs.'),
+
+  /// The judge of the comparison (SPEC-124 R13, D7).
+  judge('Juiz da comparação', 'Parecer cego sobre os dois lados do Comparar.');
 
   const RunKind(this.label, this.hint);
 
@@ -69,6 +72,8 @@ class RunPrefs {
     RunKind.critique: 'sonnet',
     // SPEC-117 P8: finding bugs asks for the strongest model.
     RunKind.bugFinder: 'opus',
+    // SPEC-124 D7: Sonnet with medium effort.
+    RunKind.judge: 'sonnet',
   };
   static const defaultEfforts = {
     RunKind.session: 'medium',
@@ -76,6 +81,7 @@ class RunPrefs {
     RunKind.planner: 'medium',
     RunKind.critique: 'low',
     RunKind.bugFinder: 'high',
+    RunKind.judge: 'medium',
   };
   static const defaultAutocompact = '200k';
 
