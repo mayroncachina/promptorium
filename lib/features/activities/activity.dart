@@ -1080,10 +1080,11 @@ bool prHasProblemOf(PrStatus s) =>
 
 // --- tabs, groups and order ---------------------------------------------------
 
-/// The tabs (R17, P3): no "Feito".
+/// The tabs (R17, P3): no "Feito". "Para você" (SPEC-123 R15, D9) shows the
+/// activities whose band-1 item is in the box, not snoozed.
 enum ActivityTab {
   all('Todas'),
-  needsYou('Precisa de você'),
+  forYou('Para você'),
   backlog('Backlog'),
   running('Em execução'),
   review('Review');
@@ -1092,9 +1093,11 @@ enum ActivityTab {
 
   final String label;
 
-  bool accepts(Activity a) => switch (this) {
+  /// [forYou]: the ids the box lights (`forYouActivityIds`); null = what
+  /// the activity itself says ([Activity.needsYou]).
+  bool accepts(Activity a, {Set<String>? forYou}) => switch (this) {
     all => true,
-    needsYou => a.needsYou,
+    ActivityTab.forYou => forYou?.contains(a.id) ?? a.needsYou,
     backlog => a.column == ActivityColumn.backlog,
     running => a.column == ActivityColumn.running,
     review => a.column == ActivityColumn.review,
@@ -1102,8 +1105,12 @@ enum ActivityTab {
 }
 
 /// Count of each tab.
-Map<ActivityTab, int> activityTabCounts(List<Activity> all) => {
-  for (final t in ActivityTab.values) t: all.where(t.accepts).length,
+Map<ActivityTab, int> activityTabCounts(
+  List<Activity> all, {
+  Set<String>? forYou,
+}) => {
+  for (final t in ActivityTab.values)
+    t: all.where((a) => t.accepts(a, forYou: forYou)).length,
 };
 
 /// One workspace of the list.
@@ -1157,10 +1164,11 @@ List<ActivityGroup> groupActivities(
   ActivityTab tab, {
   List<int> order = const [],
   Map<int, String> labels = const {},
+  Set<String>? forYou,
 }) {
   final byWs = <int, List<Activity>>{};
   final names = <int, String>{};
-  for (final a in all.where(tab.accepts)) {
+  for (final a in all.where((a) => tab.accepts(a, forYou: forYou))) {
     (byWs[a.workspaceId] ??= []).add(a);
     names[a.workspaceId] = a.workspaceName;
   }
@@ -1189,5 +1197,10 @@ List<ActivityGroup> groupActivities(
 }
 
 /// The flat list ("Agrupar por: Nenhum"): the same order without groups.
-List<Activity> flatActivities(List<Activity> all, ActivityTab tab) =>
-    all.where(tab.accepts).toList()..sort(compareActivities);
+List<Activity> flatActivities(
+  List<Activity> all,
+  ActivityTab tab, {
+  Set<String>? forYou,
+}) =>
+    all.where((a) => tab.accepts(a, forYou: forYou)).toList()
+      ..sort(compareActivities);

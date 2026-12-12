@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../sessions/widgets/session_style.dart' show interruptedByUser;
 import '../../ui/providers/provider_logos.dart' show providerModelLabel;
-import '../../ui/shell/navigation.dart';
-import '../activities/activities_state.dart' show activitiesNeedingYouProvider;
 import '../board/board_rules.dart';
 import '../board/board_screen.dart' show specStepsProvider;
 import '../prompt/conversation_manager.dart';
@@ -17,9 +15,10 @@ import '../review/review_service.dart' show reviewQueueProvider;
 import '../sessions/session_manager.dart';
 import '../sessions/timeline.dart' show toolTarget;
 
-/// "Para você" (UX v2, U1): everything of the active workspace that waits
-/// for a human decision, grouped by kind. Pure data; the screen renders it
-/// and the sidebar counts it.
+/// The inbox of one workspace (UX v2, U1), grouped by kind. Pure data.
+/// SPEC-123: the box `needsMe` replaced it on the Início, the menu, the
+/// tray, the Atividades and the notifications; only the "Ao voltar" summary
+/// (SPEC-104) and the pending commands of the palette still read it.
 
 enum InboxKind {
   /// A `control_request` of a session or a Prompt conversation.
@@ -360,34 +359,3 @@ final workspaceInboxProvider = Provider.autoDispose
         ],
       );
     });
-
-/// Counters of the sidebar (UX v2): what waits for the user, by screen.
-/// Approvals and "Plano pronto" of Prompt conversations count on the Prompt,
-/// not on Sessões (SPEC-055 R4).
-final navBadgesProvider = Provider.autoDispose<Map<AppSection, int>>((ref) {
-  final groups = ref.watch(inboxProvider);
-  int count(InboxKind k) =>
-      groups.where((g) => g.kind == k).fold(0, (a, g) => a + g.items.length);
-  final total = groups.fold(0, (a, g) => a + g.items.length);
-  final approvals = [
-    for (final g in groups)
-      if (g.kind == InboxKind.approval) ...g.items,
-  ];
-  final prompt = approvals.where((i) => i.conversationId != null).length;
-  final sessions = approvals.length - prompt;
-  // SPEC-076 R15: what needs you in every workspace (none open: nothing
-  // runs, and the list is not read).
-  final everywhere = ref.watch(activeWorkspaceProvider) == null
-      ? 0
-      : ref.watch(activitiesNeedingYouProvider);
-  return {
-    if (total > 0) AppSection.home: total,
-    if (everywhere > 0) AppSection.activities: everywhere,
-    if (count(InboxKind.needsAnswer) > 0)
-      AppSection.tasks: count(InboxKind.needsAnswer),
-    if (sessions > 0) AppSection.sessions: sessions,
-    if (prompt > 0) AppSection.prompt: prompt,
-    if (count(InboxKind.review) + count(InboxKind.prProblem) > 0)
-      AppSection.review: count(InboxKind.review) + count(InboxKind.prProblem),
-  };
-});

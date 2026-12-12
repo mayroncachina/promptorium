@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/agents/agents_screen.dart';
 import '../../features/code/code_screen.dart';
 import '../../features/debts/widgets/debts_screen.dart';
-import '../../features/home/home_inbox.dart';
 import '../../features/home/need_actions.dart';
 import '../../features/home/needs_me.dart' show needsMeProvider;
 import '../../features/notifications/alert_target.dart'
@@ -236,38 +235,13 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   /// Ctrl+Shift+A / D (SPEC-123 R9): the first approval in the order of
-  /// the box; the inbox of the workspace while the box is not loaded.
+  /// the box (the sidebar keeps it loaded, R13).
   Future<void> _answerOldest({required bool approve}) async {
     final first = ref
         .read(needsMeProvider)
         .where((i) => i.approval != null)
         .firstOrNull;
-    if (first != null) {
-      await answerNeed(ref.read, first, approve: approve);
-      return;
-    }
-    final items = [
-      for (final g in ref.read(inboxProvider))
-        if (g.kind == InboxKind.approval) ...g.items,
-    ]..sort((a, b) => a.at.compareTo(b.at));
-    final it = items.firstOrNull;
-    final a = it?.approval;
-    if (it == null || a == null) return;
-    final conv = it.conversationId;
-    // A question needs the user's choice: open it instead of answering.
-    if (approve && needsChoice(a)) {
-      if (conv != null) {
-        ref.read(selectedConversationProvider.notifier).select(conv);
-        _go(AppSection.prompt);
-      } else {
-        ref.read(selectedSessionProvider.notifier).select(a.sessionId);
-        _go(AppSection.sessions);
-      }
-      return;
-    }
-    await (approve
-        ? approveRequest(ref.read, a, conversationId: conv)
-        : denyRequest(ref.read, a, conversationId: conv));
+    if (first != null) await answerNeed(ref.read, first, approve: approve);
   }
 
   /// Ctrl+\: goes to Sessões and opens / closes the second pane.

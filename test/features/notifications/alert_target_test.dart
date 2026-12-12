@@ -138,10 +138,10 @@ void main() {
       expect(c.read(alertNoticeProvider)!.text, alertAnsweredText);
     });
 
-    test('o resumo abre a Atividades em "Precisa de você"', () {
+    test('o resumo abre a Atividades em "Para você"', () {
       openNeedsYou(c.read);
       expect(c.read(navigationProvider), AppSection.activities);
-      expect(c.read(activitiesTabProvider), ActivityTab.needsYou);
+      expect(c.read(activitiesTabProvider), ActivityTab.forYou);
     });
   });
 

@@ -507,7 +507,7 @@ void main() {
       expect(groups.first.needsYou, 1);
       final counts = activityTabCounts(all);
       expect(counts[ActivityTab.all], 7);
-      expect(counts[ActivityTab.needsYou], 2);
+      expect(counts[ActivityTab.forYou], 2);
       expect(counts[ActivityTab.backlog], 1);
       expect(counts[ActivityTab.review], 2);
       expect(counts[ActivityTab.running], 4);
@@ -515,7 +515,7 @@ void main() {
         groupActivities(all, ActivityTab.backlog).single.items.single.id,
         'y-backlog',
       );
-      expect(flatActivities(all, ActivityTab.needsYou).map((x) => x.id), [
+      expect(flatActivities(all, ActivityTab.forYou).map((x) => x.id), [
         'y-ask',
         'z-err',
       ]);

@@ -18,6 +18,7 @@ import '../debts/debt_table.dart' show DebtKind;
 import '../debts/widgets/debts_screen.dart'
     show debtsTabProvider, debtsWorkspaceProvider, selectedDecisionProvider;
 import '../prompt/conversation_manager.dart';
+import '../review/review_service.dart' show selectedReviewProvider;
 import '../sessions/session_manager.dart';
 import '../specs/spec_service.dart'
     show pendingQuestionsProvider, selectedSpecProvider;
@@ -234,6 +235,9 @@ Future<void> openAlertTarget(
       read(debtsTabProvider.notifier)
           .select(decision ? DebtKind.decision : DebtKind.debt);
       if (decision) read(selectedDecisionProvider.notifier).select(code);
+    // A PR or a review opens its item in Review (as the tray radar did).
+    case AppSection.review:
+      read(selectedReviewProvider.notifier).select(target.sessionId);
     default:
       read(selectedSessionProvider.notifier).select(target.sessionId);
   }
@@ -247,10 +251,10 @@ Future<void> openAlertTarget(
   }
 }
 
-/// The click on the summary (R10): the Atividades, tab "Precisa de você".
+/// The click on the summary (R10): the Atividades, tab "Para você".
 void openNeedsYou(Reader read) {
   read(activitiesSelectionProvider.notifier).select(null);
-  read(activitiesTabProvider.notifier).select(ActivityTab.needsYou);
+  read(activitiesTabProvider.notifier).select(ActivityTab.forYou);
   read(navigationProvider.notifier).go(AppSection.activities);
 }
 
