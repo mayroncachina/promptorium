@@ -10,6 +10,7 @@ import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/sessions_repo.dart';
 import 'package:promptorium/data/repos/specs_repo.dart';
 import 'package:promptorium/features/board/spec_runner.dart';
+import 'package:promptorium/core/permissions/permission_level.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/specs/spec_service.dart';
@@ -564,5 +565,51 @@ autopilot:
       ['a/**'],
     );
     expect(const ProjectConfig().secretIgnore, isEmpty);
+  });
+
+  group('permissoes: (SPEC-118 R5)', () {
+    test('map, list and arrow forms; level as written', () {
+      final c = ProjectConfig.parse('''
+permissoes:
+  "supabase db push*": HUMAN ONLY
+  "git push*": auto
+''');
+      expect(c.permissionRules, const [
+        ProjectPermissionRule('supabase db push*', 'HUMAN ONLY'),
+        ProjectPermissionRule('git push*', 'auto'),
+      ]);
+      expect(c.permissionRules.first.level, PermissionLevel.humanOnly);
+      expect(c.permissionRules.last.level, PermissionLevel.auto);
+
+      final l = ProjectConfig.parse('''
+permissoes:
+  - "terraform apply*": HUMAN ONLY
+  - padrao: "make deploy*"
+    nivel: ask
+  - "npm publish* → HUMAN ONLY"
+  - "sem nível"
+''');
+      expect(
+        [for (final r in l.permissionRules) r.pattern],
+        ['terraform apply*', 'make deploy*', 'npm publish*'],
+      );
+      expect(l.permissionRules[1].level, PermissionLevel.ask);
+      expect(l.permissionRules[2].level, PermissionLevel.humanOnly);
+    });
+
+    test('unknown level is kept (shown as ignored) and round trips', () {
+      final c = ProjectConfig.parse(
+        'permissoes:\n  "x*": TALVEZ\n  "y*": HUMAN ONLY\n',
+      );
+      expect(c.permissionRules.first.level, isNull);
+      final back = ProjectConfig.parse(c.toYaml());
+      expect(back.permissionRules, c.permissionRules);
+      expect(back, c);
+      expect(const ProjectConfig().permissionRules, isEmpty);
+      expect(
+        ProjectConfig.parse('testes: x').toYaml(),
+        isNot(contains('permissoes')),
+      );
+    });
   });
 }

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/git/agent_trailer.dart';
 import '../../../core/git/git_service.dart';
 import '../../../data/providers.dart';
+import '../../../ui/shell/navigation.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../../agents/widgets/agent_style.dart' show ToggleBox;
@@ -14,11 +15,13 @@ import '../../critique/widgets/knowledge_section.dart';
 import '../../issues/widgets/issues_config_section.dart';
 import '../../sessions/agent_names.dart';
 import '../../sessions/widgets/session_style.dart';
+import '../../settings/settings_sections.dart';
 import '../../specs/spec_file.dart' show SpecSubagent;
 import '../../specs/widgets/subagents_editor.dart';
 import '../../sessions/session_manager.dart' show markedSessionsProvider;
 import '../project_config.dart';
 import 'agent_trailer_dialog.dart';
+import 'gate_policy_section.dart';
 
 /// Options of `revisor: provedor:` in Configuração do projeto (SPEC-102
 /// R1), in the order of the canvas.
@@ -178,6 +181,19 @@ class ConfigFocus extends Notifier<String?> {
   void set(String? field) => state = field;
 }
 
+/// [ConfigFocus] value of the policy section (SPEC-119 R15).
+const configFocusGatePolicy = 'quando-falhar';
+
+/// "ajustar" of the policy line (SPEC-119 R15): Configurações › Projeto,
+/// scrolled to "Quando a verificação falha".
+void openGatePolicySettings(ProviderContainer container) {
+  container.read(configFocusProvider.notifier).set(configFocusGatePolicy);
+  container
+      .read(selectedSettingsSectionProvider.notifier)
+      .select(SettingsSection.project);
+  container.read(navigationProvider.notifier).go(AppSection.settings);
+}
+
 final configFocusProvider = NotifierProvider<ConfigFocus, String?>(
   ConfigFocus.new,
 );
@@ -192,6 +208,21 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
     }
     return focus;
   }();
+
+  /// "ajustar" of the policy line (SPEC-119 R15) opens on the section.
+  final _policyKey = GlobalKey();
+  late final bool _focusPolicy = () {
+    final focus = ref.read(configFocusProvider) == configFocusGatePolicy;
+    if (focus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(configFocusProvider.notifier).set(null);
+        final c = _policyKey.currentContext;
+        if (c != null) Scrollable.ensureVisible(c, alignment: 0.05);
+      });
+    }
+    return focus;
+  }();
   late ProjectConfig _saved = ProjectConfig.loadSync(widget.workspace.path);
   late final _specs = TextEditingController(text: _saved.specsDir);
   late final _tests = TextEditingController(text: _saved.testCommand ?? '');
@@ -201,7 +232,6 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
   late final _format = TextEditingController(text: _saved.formatCommand ?? '');
   late final _run = TextEditingController(text: _saved.runCommand ?? '');
   late final _editor = TextEditingController(text: _saved.editorCommand ?? '');
-  late final _attempts = TextEditingController(text: '${_saved.gate.attempts}');
   late final _timeout = TextEditingController(
     text: '${_saved.gate.timeoutSeconds}',
   );
@@ -239,6 +269,7 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
   late final _reviewerCodexModel = TextEditingController(
     text: _saved.reviewer.codexModel ?? '',
   );
+  late VerificationConfig _gateEdit = _saved.gate;
   late bool _requireCommit = _saved.gate.requireCommit;
   late bool _requireClean = _saved.gate.requireCleanTree;
   late bool _markAgents = _saved.git.markAgentCommits;
@@ -259,7 +290,6 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
       _format,
       _run,
       _editor,
-      _attempts,
       _timeout,
       _blocked,
       _copy,
@@ -286,12 +316,17 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
   VerificationConfig? get _verification {
     const d = VerificationConfig();
     final v = VerificationConfig(
-      attempts: int.tryParse(_attempts.text.trim()) ?? d.attempts,
+      // `tentativas` is not edited here any more (SPEC-119 R14): the
+      // policy section replaced the field; it is kept as the file has it.
+      attempts: _saved.gate.attempts,
       timeoutSeconds: int.tryParse(_timeout.text.trim()) ?? d.timeoutSeconds,
       requireCommit: _requireCommit,
       requireCleanTree: _requireClean,
       // Not edited here (SPEC-023 R5): kept as the file has it.
       countTests: _saved.gate.countTests,
+      onFailure: _gateEdit.onFailure,
+      stepTokenCap: _gateEdit.stepTokenCap,
+      quotaMax: _gateEdit.quotaMax,
     );
     return v.isDefault && _saved.verification == null ? null : v;
   }
@@ -368,12 +403,9 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
       setState(() => _error = 'Branch base inválida.');
       return;
     }
-    final attempts = int.tryParse(_attempts.text.trim());
     final timeout = int.tryParse(_timeout.text.trim());
-    if (attempts == null || attempts < 0 || timeout == null || timeout < 1) {
-      setState(
-        () => _error = 'Tentativas: número ≥ 0; tempo limite: segundos (≥ 1).',
-      );
+    if (timeout == null || timeout < 1) {
+      setState(() => _error = 'Tempo limite: segundos (≥ 1).');
       return;
     }
     setState(() {
@@ -487,6 +519,8 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
 
   @override
   Widget build(BuildContext context) {
+    // Read once: schedules the scroll to the policy section (SPEC-119 R15).
+    if (_focusPolicy) {}
     final path = widget.workspace.path;
     final agents =
         ref.watch(agentListProvider(path)).value ?? const <AgentRef>[];
@@ -690,20 +724,6 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
           SizedBox(
             width: 80,
             child: _field(
-              const ValueKey('config-attempts'),
-              _attempts,
-              'tentativas',
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Text(
-            'reenvios ao agente',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-          ),
-          const SizedBox(width: 16),
-          SizedBox(
-            width: 80,
-            child: _field(
               const ValueKey('config-timeout'),
               _timeout,
               'segundos',
@@ -739,6 +759,17 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
           style: TextStyle(fontSize: 12),
         ),
         onChanged: (v) => setState(() => _requireClean = v ?? true),
+      ),
+      // SPEC-119 R14: what the app does when a check fails.
+      KeyedSubtree(
+        key: _policyKey,
+        child: GatePolicySection(
+          value: _gateEdit,
+          testCommand: _text(_tests),
+          lintCommand: _text(_lint),
+          buildCommand: _text(_build),
+          onChanged: (v) => setState(() => _gateEdit = v),
+        ),
       ),
       const SizedBox(height: 16),
       _gitGroup(path),

@@ -86,6 +86,7 @@ class PromptComposer extends ConsumerStatefulWidget {
     this.canSteer = false,
     this.stopLabel = 'Parar',
     this.effort,
+    this.levelsLabel,
   });
 
   final TextEditingController controller;
@@ -115,6 +116,11 @@ class PromptComposer extends ConsumerStatefulWidget {
   final ValueChanged<String> onModel;
   final ValueChanged<PromptMode> onMode;
   final bool busy;
+
+  /// SPEC-118 R6: offers "Por níveis" in the mode switch (a VIBE, which has
+  /// its worktree), with this text as its hint ([levelsOptionLabel], "Só
+  /// Claude Code" where the provider has no levels); null hides it.
+  final String? levelsLabel;
 
   /// Why Enviar is off for now (SPEC-071 R5: a VIBE's gate is running);
   /// shown above the buttons. Null = free.
@@ -454,6 +460,7 @@ class _PromptComposerState extends ConsumerState<PromptComposer> {
                                 _ModeSwitch(
                                   mode: widget.mode,
                                   onSelected: widget.onMode,
+                                  levelsLabel: widget.levelsLabel,
                                 ),
                                 Text(
                                   widget.mode.hint,
@@ -973,10 +980,15 @@ class _ModelButton extends StatelessWidget {
 }
 
 class _ModeSwitch extends StatelessWidget {
-  const _ModeSwitch({required this.mode, required this.onSelected});
+  const _ModeSwitch({
+    required this.mode,
+    required this.onSelected,
+    this.levelsLabel,
+  });
 
   final PromptMode mode;
   final ValueChanged<PromptMode> onSelected;
+  final String? levelsLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -991,27 +1003,33 @@ class _ModeSwitch extends StatelessWidget {
         children: [
           for (final m in [
             ...PromptMode.selectable,
-            if (!PromptMode.selectable.contains(mode)) mode,
+            if (levelsLabel != null) PromptMode.levels,
+            if (!PromptMode.selectable.contains(mode) &&
+                (mode != PromptMode.levels || levelsLabel == null))
+              mode,
           ])
-            Material(
-              color: m == mode ? AppColors.amberTint : Colors.transparent,
-              borderRadius: BorderRadius.circular(4),
-              child: InkWell(
-                key: ValueKey('mode-${m.name}'),
+            Tooltip(
+              message: m == PromptMode.levels ? levelsLabel ?? m.hint : '',
+              child: Material(
+                color: m == mode ? AppColors.amberTint : Colors.transparent,
                 borderRadius: BorderRadius.circular(4),
-                onTap: () => onSelected(m),
-                child: Container(
-                  height: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text(
-                      m.label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: m == mode
-                            ? AppColors.amber
-                            : AppColors.textSecondary,
+                child: InkWell(
+                  key: ValueKey('mode-${m.name}'),
+                  borderRadius: BorderRadius.circular(4),
+                  onTap: () => onSelected(m),
+                  child: Container(
+                    height: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text(
+                        m.label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: m == mode
+                              ? AppColors.amber
+                              : AppColors.textSecondary,
+                        ),
                       ),
                     ),
                   ),

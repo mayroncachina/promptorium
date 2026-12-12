@@ -1,3 +1,5 @@
+import 'run_context_views.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -245,7 +247,11 @@ class ContextPanelHost extends ConsumerWidget {
         ref.read(timelineJumpProvider(target.jumpKey).notifier).jump(index);
     void setTab(ContextTab t) => ref
         .read(contextPanelTabProvider(target.place).notifier)
-        .set(t == ContextTab.usage ? 0 : 1);
+        .set(switch (t) {
+          ContextTab.usage => 0,
+          ContextTab.sources => 1,
+          ContextTab.run => 2,
+        });
     final availability = compactAvailability(
       provider: provider,
       busy: busy,
@@ -269,7 +275,16 @@ class ContextPanelHost extends ConsumerWidget {
       place: target.placeLabel,
       title: title,
       alive: target.watchAlive(ref),
-      tab: tab == 0 ? ContextTab.usage : ContextTab.sources,
+      tab: switch (tab) {
+        0 => ContextTab.usage,
+        2 when target is SessionTarget => ContextTab.run,
+        _ => ContextTab.sources,
+      },
+      // SPEC-121 R10: a session's record of the context of its runs.
+      runContext: switch (target) {
+        SessionTarget(:final id) => SessionRunContextCard(sessionId: id),
+        _ => null,
+      },
       onTab: setTab,
       onClose: () =>
           ref.read(contextPanelOpenProvider(target.place).notifier).set(false),

@@ -671,7 +671,10 @@ List<Activity> _ofWorkspace(
                           : 'interrompida ao fechar o app')
                     : 'sessão falhou')
               : st.gateFailed
-              ? 'gate recusou ${st.id}'
+              ? (gate?.stop == null
+                    ? 'gate recusou ${st.id}'
+                    // SPEC-119 R13: the real reason (cap, quota, ladder).
+                    : '${st.id} parou: ${gate!.stop!.why}')
               : 'parou sem concluir ${st.id}',
           tone: failed ? ActivityTone.error : ActivityTone.attention,
           needsYou: true,
