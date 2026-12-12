@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Executar spec no modo Por níveis</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="board" uso="18%" reinicia="4h05" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><b>Quadro</b></span><button class="tab on">Specs</button><button class="tab">Autopilot</button></div>
+</main>
+<div class="scrim"></div>
+<div class="dialog" style="left:150px;top:78px;width:620px" role="dialog" aria-label="Executar SPEC-031">
+<b class="h">Executar SPEC-031 · Pagamento com Stripe</b>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+<div><span class="sect">Provedor</span><div class="seg" role="group" aria-label="Provedor" style="margin-top:5px"><button class="on">Claude Code</button><button>Codex</button></div></div>
+<div><label class="sect" for="m">Modelo</label><input id="m" class="field" value="sonnet" style="margin-top:5px;padding:6px 10px"></div>
+<div><label class="sect" for="e">Esforço</label><input id="e" class="field" value="alto" style="margin-top:5px;padding:6px 10px"></div>
+</div>
+<div class="row sm"><span class="chk on"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>Rodar numa worktree <span class="mono muted">spec/031-stripe</span></div>
+<span class="sect">Modo de permissão</span>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+<button class="opt"><span class="rad"></span><span><b>Editar</b><br><span class="sm muted">escreve e pede aprovação para quase todo comando</span></span></button>
+<button class="opt on"><span class="rad"></span><span><b>Por níveis</b> <span class="chip amber" style="margin-left:4px">novo</span><br><span class="sm muted">AUTO roda, ASK pergunta, HUMAN ONLY nunca</span></span></button>
+<button class="opt"><span class="rad"></span><span><b>Perguntar</b><br><span class="sm muted">só leitura, só responde</span></span></button>
+<button class="opt"><span class="rad"></span><span><b>YOLO</b><br><span class="sm muted">sem aprovações; só o HUMAN ONLY recusa</span></span></button>
+</div>
+<div class="row sm" style="gap:8px"><span class="muted">Perfil</span><b>Equilibrado, com ajustes · 1</b><span class="muted">· 4 regras no projeto</span><button class="btn s end">Abrir Permissões</button></div>
+<div class="info row" style="gap:10px"><span style="flex:1">Usar <b>Por níveis</b> como padrão nas sessões novas em worktree? Dá para mudar em Sessões.</span><button class="btn s">Agora não</button><button class="btn s teal">Usar como padrão</button></div>
+<div class="row"><button class="btn end">Cancelar</button><button class="btn pri">Executar</button></div>
+</div>
+<div class="card" style="position:absolute;left:800px;top:78px;width:420px">
+<span class="sect">Nova sessão · sem worktree</span>
+<div class="seg" role="group" aria-label="Acesso"><button>Perguntar</button><button>Planejar</button><button class="on">Editar</button><button disabled style="color:#59616f">Por níveis</button><button>YOLO</button></div>
+<span class="hint">Por níveis só aparece com worktree, como o YOLO.</span>
+</div>
+<div class="card" style="position:absolute;left:800px;top:238px;width:420px">
+<span class="sect">Como cada provedor faz</span>
+<div class="tl"><span class="chip claude" style="width:86px;justify-content:center">Claude</span><span class="sm">modo default + hook “Níveis de permissão”: AUTO nem chega ao app</span></div>
+<div class="tl"><span class="chip codex" style="width:86px;justify-content:center">Codex</span><span class="sm">aprovação untrusted no App Server; o app decide cada pedido</span></div>
+<div class="tl"><span class="chip" style="width:86px;justify-content:center">ACP</span><span class="sm">session/request_permission, sem hook</span></div>
+<div class="warn" style="font-size:11.5px">Codex: “Abrir no terminal” não aceita untrusted e cai para Editar, com aviso.</div>
+</div>
+<div class="card" style="position:absolute;left:800px;top:478px;width:420px">
+<span class="sect">O convite</span>
+<span class="sm muted">Aparece só na primeira vez em que a pessoa escolhe Por níveis. Agora não: não pergunta de novo. O padrão do app não muda sozinho.</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

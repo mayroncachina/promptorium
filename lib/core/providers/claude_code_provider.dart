@@ -129,6 +129,7 @@ class ClaudeCodeProvider implements AgentProvider {
     AgentAccess.plan => ClaudePermissionMode.plan,
     AgentAccess.edit => ClaudePermissionMode.acceptEdits,
     AgentAccess.yolo => ClaudePermissionMode.skipPermissions,
+    AgentAccess.levels => ClaudePermissionMode.levels,
   };
 
   @override

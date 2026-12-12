@@ -6,6 +6,9 @@ import '../../ui/widgets/app_icon.dart';
 import '../claude/claude_args.dart';
 import '../claude/claude_event.dart';
 import '../claude/claude_process.dart' show ProcessStarter;
+import '../permissions/action_classifier.dart' show PermissionDecision;
+import '../permissions/permission_level.dart';
+import '../permissions/permission_gate.dart' show providerAskKey;
 import '../providers/agent_provider.dart';
 import '../providers/capabilities.dart';
 import '../providers/context_events.dart';
@@ -235,7 +238,7 @@ List<String> relativeInstructionSources(List<String> sources, String? cwd) {
 }
 
 /// The App Server persists threads; local ids are never passed as Codex ids.
-class CodexRun implements ManagedAgentRun {
+class CodexRun implements ManagedAgentRun, RefusalReasonRun {
   CodexRun(
     this.rpc,
     this.options, {
@@ -286,6 +289,19 @@ class CodexRun implements ManagedAgentRun {
   /// app's hooks are not active; returns the rule that refuses the
   /// command, or null. A refused command never reaches the person.
   String? Function(Map<String, dynamic> params)? commandFilter;
+
+  /// SPEC-118 R6, R8: in "Por níveis", the level of each approval request
+  /// (`Bash` with the command, `Edit` with the files). Under `untrusted`
+  /// every command asks (T1), so AUTO and HUMAN ONLY are resolved here,
+  /// without a card, a row or a notification: AUTO is accepted, HUMAN ONLY
+  /// declined with the reason by `turn/steer` (D10). ASK and an edit whose
+  /// files are not known yet reach the app as before. Null = every request
+  /// reaches the app.
+  Future<PermissionDecision> Function(
+    String toolName,
+    Map<String, dynamic> input,
+  )?
+  levelGate;
 
   /// "Interromper" was asked: the turn ends as interrupted by the person
   /// (SPEC-096 P3).
@@ -1156,6 +1172,92 @@ class CodexRun implements ManagedAgentRun {
       );
       return;
     }
+    if ((command || file) &&
+        levelGate != null &&
+        access == AgentAccess.levels) {
+      unawaited(_gate(id, method, p, command: command));
+      return;
+    }
+    _ask(id, method, p);
+  }
+
+  /// [levelGate] of one request; ASK (or a failed gate) becomes the
+  /// request to the app, marked as already decided ([providerAskKey]).
+  Future<void> _gate(
+    Object id,
+    String method,
+    Map<String, dynamic> p, {
+    required bool command,
+  }) async {
+    final item = command ? null : _fileItems['${p['itemId']}'];
+    // The edit's files come in its `item/started`: without them the safe
+    // answer is ASK (T1).
+    if (command || item != null) {
+      PermissionDecision? d;
+      try {
+        d = await levelGate!(
+          command ? 'Bash' : 'Edit',
+          command
+              ? {'command': '${p['command'] ?? ''}'}
+              : codexFileApprovalInput(p, item),
+        );
+      } catch (_) {
+        d = null;
+      }
+      if (d?.level == PermissionLevel.auto) {
+        await rpc.write({
+          'id': id,
+          'result': {'decision': 'accept'},
+        });
+        return;
+      }
+      if (d != null && d.level == PermissionLevel.humanOnly) {
+        await rpc.write({
+          'id': id,
+          'result': {'decision': 'decline'},
+        });
+        _emit({
+          'type': 'system',
+          'subtype': codexLevelRefusedSubtype,
+          'command': command ? p['command'] : null,
+          'decision': d.toJson(),
+          'tool_use_id': p['itemId'],
+        });
+        // The decline carries no text (T1): the reason goes into the turn.
+        await steerReason(d.message!);
+        return;
+      }
+    }
+    _ask(id, method, p, decidedAsk: true);
+  }
+
+  /// D10: [text] into the running turn (`turn/steer`), so the agent knows
+  /// why and stops. A turn already over keeps only the timeline note.
+  @override
+  Future<void> deliverRefusalReason(String text) => steerReason(text);
+
+  Future<void> steerReason(String text) async {
+    final turn = _turn;
+    if (!_busy || turn == null) return;
+    try {
+      await rpc.request('turn/steer', {
+        'threadId': _thread,
+        'expectedTurnId': turn,
+        'input': _input(text, const []),
+      });
+    } catch (_) {}
+  }
+
+  void _ask(
+    Object id,
+    String method,
+    Map<String, dynamic> p, {
+    bool decidedAsk = false,
+  }) {
+    final question = method == 'item/tool/requestUserInput';
+    final command = method == 'item/commandExecution/requestApproval';
+    final file = method == 'item/fileChange/requestApproval';
+    final permissions = method == 'item/permissions/requestApproval';
     if (command && commandFilter != null) {
       final rule = commandFilter!(p);
       if (rule != null) {
@@ -1202,6 +1304,7 @@ class CodexRun implements ManagedAgentRun {
         'permission_suggestions': [
           if (!permissions && codexOffersSession(p)) codexSessionSuggestion,
         ],
+        providerAskKey: ?(decidedAsk ? true : null),
       },
     });
   }
@@ -1335,6 +1438,10 @@ class CodexRun implements ManagedAgentRun {
     return code;
   }
 }
+
+/// `system` subtype of a HUMAN ONLY declined by the levels in the Codex
+/// (SPEC-118 R12): the timeline shows the refusal and its rule.
+const codexLevelRefusedSubtype = 'codex_level_refused';
 
 /// Sandbox and approval of every `thread/start|resume|fork` (SPEC-093 D1):
 /// read-only never saves trust in ~/.codex/config.toml; the turn raises it.

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Regras do projeto e do app</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="cfg" uso="22%" reinicia="3h40" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="body" style="grid-template-columns:200px 1fr">
+<nav class="col br nav" aria-label="Seções" style="gap:1px;padding:10px 8px">
+<span class="g">App</span>
+<button>Modelo e consumo</button><button>Orquestrador</button><button>Execução de specs</button><button>Sessões</button>
+<button class="on">Permissões</button>
+<button>Vigia de segredos</button><button>Notificações</button><button>Automações (hooks)</button><button>Provedores</button><button>Aparência</button>
+<span class="g">Workspace</span>
+<button>Configuração do projeto</button>
+</nav>
+<section class="col" style="gap:10px;padding:12px 16px">
+<div class="row"><span class="muted sm">Permissões ›</span><h1 class="h" style="margin:0;font-size:17px">Regras · vitrine</h1></div>
+<div class="row"><span class="sect">Regras do projeto</span><span class="mono muted sm">.promptorium/config.yml · permissoes: e bloquear-comandos:</span><button class="btn s end">Abrir config.yml</button></div>
+<div class="tbl">
+<div class="hrow head" style="grid-template-columns:260px 120px 1fr auto"><span>Padrão</span><span>Nível</span><span>Estado</span><span></span></div>
+<div class="hrow" style="grid-template-columns:260px 120px 1fr auto"><span class="mono">supabase db push*</span><span><span class="lv human">HUMAN ONLY</span></span><span class="muted">aplicada · endurece Comando sem categoria</span><span></span></div>
+<div class="hrow" style="grid-template-columns:260px 120px 1fr auto"><span class="mono">terraform apply*</span><span><span class="lv human">HUMAN ONLY</span></span><span class="muted">aplicada</span><span></span></div>
+<div class="hrow" style="grid-template-columns:260px 120px 1fr auto"><span class="mono">docker system prune*</span><span><span class="lv human">HUMAN ONLY</span></span><span class="muted">aplicada · veio de <span class="mono">bloquear-comandos:</span></span><span></span></div>
+<div class="hrow" style="grid-template-columns:260px 120px 1fr auto;background:#1d1910"><span class="mono" style="text-decoration:line-through;color:#A0A8B6">git push*</span><span><span class="lv auto" style="opacity:.6">AUTO</span></span><span class="amber">ignorada: afrouxa git push da branch da sessão (ASK). O config.yml só endurece.</span><span></span></div>
+</div>
+<div class="warn">Um repositório clonado não pode se dar AUTO só por trazer um arquivo. Para afrouxar, ajuste a categoria em Permissões, nesta máquina.</div>
+<div class="row" style="margin-top:4px"><span class="sect">Regras do app</span><span class="muted sm">criadas por “Sempre permitir” · só nesta máquina, não vão para o provedor nem para o repositório</span></div>
+<div class="tbl">
+<div class="hrow head" style="grid-template-columns:260px 120px 1fr auto"><span>Padrão</span><span>Nível</span><span>Origem</span><span></span></div>
+<div class="hrow" style="grid-template-columns:260px 120px 1fr auto"><span class="mono">flutter build apk*</span><span><span class="lv auto">AUTO</span></span><span class="muted">Sempre permitir · SPEC-031 · hoje 09:31 · antes ASK (Comando sem categoria)</span><button class="btn s">Desfazer</button></div>
+<div class="hrow" style="grid-template-columns:260px 120px 1fr auto"><span class="mono">docker compose up*</span><span><span class="lv auto">AUTO</span></span><span class="muted">Sempre permitir · sessão “subir banco” · ontem 18:02</span><button class="btn s">Desfazer</button></div>
+</div>
+<span class="hint">Entre regra do app e regra do projeto, vale a mais estrita. Desfazer apaga a regra; o próximo pedido igual volta a mostrar o cartão.</span>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

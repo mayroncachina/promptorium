@@ -1,0 +1,10 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-11T01:10:00Z"},"title":"SPEC-118a Níveis de permissão","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1366,"h":768,"title":"1 · Configurações › Permissões · perfil e categorias"},
+"Provar.dc.html":{"x":1446,"y":0,"w":1366,"h":768,"title":"2 · Provar um comando"},
+"Regras.dc.html":{"x":2892,"y":0,"w":1366,"h":768,"title":"3 · Regras do projeto (uma ignorada) e regras do app"},
+"Aprovacao.dc.html":{"x":0,"y":888,"w":1366,"h":768,"title":"4 · Cartão com categoria e nível · recusa HUMAN ONLY · Regra criada"},
+"Modo.dc.html":{"x":1446,"y":888,"w":1366,"h":768,"title":"5 · Executar spec no modo Por níveis · convite Usar como padrão"},
+"Shell.dc.html":{"x":2892,"y":888,"w":1366,"h":768,"title":"Moldura do app (componente)"}},
+"order":["Main.dc.html","Provar.dc.html","Regras.dc.html","Aprovacao.dc.html","Modo.dc.html","Shell.dc.html"],
+"notes":{},"designSystems":[]}

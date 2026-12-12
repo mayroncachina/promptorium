@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/git/git_service.dart';
 import '../../core/providers/agent_provider.dart' show PromptMode;
+import '../sessions/widgets/levels_mode_panel.dart' show levelsDefaultMode;
 import '../../core/git/worktree_setup.dart';
 import '../../core/process/shell_runner.dart';
 import '../../data/providers.dart';
@@ -183,12 +184,17 @@ class VibeService {
     }
     await _prepare(ws, spec.id, wt.path, config, code);
     spec = (await repo.getById(spec.id))!;
+    // SPEC-118 R6, D3: "Por níveis" when the person made it the default for
+    // new runs in a worktree; else Editar, as before.
+    final levels =
+        levelsDefaultMode(_ref.read(appSettingsProvider), worktree: true) !=
+        null;
     final conv = await _ref
         .read(conversationManagerProvider.notifier)
         .create(
           workspace: ws,
           text: text,
-          mode: PromptMode.edit,
+          mode: levels ? PromptMode.levels : PromptMode.edit,
           model: model,
           providerId: providerId,
           specId: spec.id,

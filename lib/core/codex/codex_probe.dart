@@ -242,7 +242,8 @@ Future<Process> _start(
 /// worktree (Prompt, sessions in the project root) nor without full access.
 String codexNoSandboxMessage() =>
     'Codex · Sandbox do Codex indisponível nesta máquina: ele só roda em '
-    'worktree com acesso total (YOLO). Para liberar: $codexSandboxFixCommand';
+    'worktree com acesso total (YOLO ou Por níveis). Para liberar: '
+    '$codexSandboxFixCommand';
 
 /// How to unblock the sandbox on Ubuntu 24.04 (the app never runs it).
 const codexSandboxFixCommand =

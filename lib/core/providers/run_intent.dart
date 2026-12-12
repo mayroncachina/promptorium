@@ -19,7 +19,11 @@ enum AgentAccess {
   refine,
 
   /// YOLO: no approvals, no sandbox. Worktree only.
-  yolo;
+  yolo,
+
+  /// Por níveis (SPEC-118 R6): each action is AUTO, ASK or HUMAN ONLY by
+  /// its category. Worktree only, as YOLO.
+  levels;
 
   bool get readOnly => this == ask || this == plan;
 
@@ -31,6 +35,7 @@ enum AgentAccess {
         ClaudePermissionMode.acceptEdits => edit,
         ClaudePermissionMode.plan => plan,
         ClaudePermissionMode.skipPermissions => yolo,
+        ClaudePermissionMode.levels => levels,
         ClaudePermissionMode.auto || ClaudePermissionMode.dontAsk => null,
       };
 
@@ -40,7 +45,11 @@ enum AgentAccess {
     edit => ClaudePermissionMode.acceptEdits,
     refine => ClaudePermissionMode.defaultMode,
     yolo => ClaudePermissionMode.skipPermissions,
+    levels => ClaudePermissionMode.levels,
   };
+
+  /// Modes that run only in a worktree (YOLO and Por níveis).
+  bool get worktreeOnly => this == yolo || this == levels;
 }
 
 /// Options that belong to one provider (R4). Delivering extras of one

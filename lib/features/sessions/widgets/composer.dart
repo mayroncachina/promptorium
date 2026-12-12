@@ -29,11 +29,13 @@ String permissionLabel(ClaudePermissionMode? m, {String provider = 'claude'}) =>
     permissionModeLabel(m, provider: provider);
 
 /// Modes offered in the UI (plano, Fase 5: default / acceptEdits / plan; the
-/// user's opt-in skipPermissions).
+/// user's opt-in skipPermissions; "Por níveis", SPEC-118 R6). YOLO and Por
+/// níveis only in a worktree.
 const uiPermissionModes = [
   ClaudePermissionMode.defaultMode,
   ClaudePermissionMode.acceptEdits,
   ClaudePermissionMode.plan,
+  ClaudePermissionMode.levels,
   ClaudePermissionMode.skipPermissions,
 ];
 

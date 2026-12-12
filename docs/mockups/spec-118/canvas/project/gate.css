@@ -1,0 +1,27 @@
+.hrow{display:grid;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #1E232C;font-size:12.5px}
+.hrow:last-child{border-bottom:0}
+.hrow.head{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#A0A8B6;font-weight:600;background:rgba(25,29,36,.6)}
+.tbl{border:1px solid #252B35;border-radius:10px;overflow:hidden}
+.rx{display:inline-flex;align-items:center;gap:4px;border:1px solid #3A4250;border-radius:999px;padding:2px 9px;font-size:11.5px;color:#C9CED8;background:#161A21;white-space:nowrap;font-family:'JetBrains Mono',monospace}
+.rx.free{border-color:#2F6B5E;color:#4FD1B5;background:#11201D}
+.rx.ag{border-color:#3A4250;color:#E7E9EE}
+.rx.up{border-color:#4a3a5c;color:#C79BF2;background:#1f1a28}
+.rx.stop{border-color:#5C4520;color:#F2A541;background:#241E12}
+.rx.go{border-color:#6b5a2a;color:#FFD08A;background:#2a2412;border-style:dashed}
+.rx.bad{border-color:#F27A6E;color:#F27A6E;background:#2A1715}
+.arw{color:#626C7C;font-size:11px}
+.lad{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.err{border:1px solid #6e3a33;background:#2A1715;border-radius:9px;padding:8px 11px;font-size:12px;line-height:1.45;color:#ffc2bb}
+.st{flex:none;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.st.pass{background:#11201D;color:#4FD1B5;border:1px solid #2F6B5E}
+.st.no{background:#2A1715;color:#F27A6E;border:1px solid #6e3a33}
+.st.run{border:2px solid #F2A541;border-right-color:transparent}
+.st.wait{border:1px dashed #626C7C}
+.selo{display:inline-flex;align-items:center;gap:5px;border:1px solid #6b5a2a;border-radius:6px;padding:1px 7px;font-size:11px;color:#FFD08A;background:#2a2412;white-space:nowrap}
+.hint{font-size:11.5px;color:#8C94A3;line-height:1.45}
+.seg{display:inline-flex;border:1px solid #3A4250;border-radius:9px;overflow:hidden}
+.seg button{border:0;border-right:1px solid #3A4250;background:#14171D;color:#A0A8B6;font:inherit;font-size:12.5px;padding:7px 14px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#241E12;color:#F2A541;font-weight:600}
+.tl{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.45}
+.tl .t{width:44px;flex:none;color:#8C94A3;font-family:'JetBrains Mono',monospace;font-size:11px;padding-top:2px}

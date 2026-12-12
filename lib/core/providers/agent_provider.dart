@@ -25,7 +25,17 @@ enum PromptMode {
   /// Internal mode of "Refinar com IA" (Specs, DT-35): `--permission-mode
   /// default` without disallowed tools — reads freely, but every edit /
   /// command asks for approval inline. Not offered in the mode switch.
-  refine('Refinar', 'edições pedem aprovação', 'edita com aprovação');
+  refine('Refinar', 'edições pedem aprovação', 'edita com aprovação'),
+
+  /// "Por níveis" (SPEC-118 R6): edits, and the app decides each request by
+  /// its level. Only in a conversation with a worktree (a VIBE), so it is
+  /// not in [selectable]; the provider gets [edit] plus
+  /// [AgentStartOptions.levels].
+  levels(
+    'Por níveis',
+    'AUTO roda, ASK pergunta, HUMAN ONLY nunca',
+    'por níveis',
+  );
 
   const PromptMode(this.label, this.hint, this.access);
 
@@ -52,6 +62,7 @@ class AgentStartOptions {
     required this.workingDirectory,
     required this.mode,
     this.yolo = false,
+    this.levels = false,
     this.sessionId,
     this.resumeId,
     this.forkSession = false,
@@ -65,7 +76,8 @@ class AgentStartOptions {
     this.extras,
   });
 
-  /// Options for an access intent ([AgentAccess.yolo] = edit + [yolo]).
+  /// Options for an access intent ([AgentAccess.yolo] = edit + [yolo],
+  /// [AgentAccess.levels] = edit + [levels]).
   factory AgentStartOptions.forAccess(
     AgentAccess access, {
     required String workingDirectory,
@@ -83,10 +95,13 @@ class AgentStartOptions {
     mode: switch (access) {
       AgentAccess.ask => PromptMode.ask,
       AgentAccess.plan => PromptMode.plan,
-      AgentAccess.edit || AgentAccess.yolo => PromptMode.edit,
+      AgentAccess.edit ||
+      AgentAccess.yolo ||
+      AgentAccess.levels => PromptMode.edit,
       AgentAccess.refine => PromptMode.refine,
     },
     yolo: access == AgentAccess.yolo,
+    levels: access == AgentAccess.levels,
     resumeId: resumeId,
     forkSession: forkSession,
     model: model,
@@ -103,6 +118,10 @@ class AgentStartOptions {
 
   /// No approvals, no sandbox (worktree only, R7).
   final bool yolo;
+
+  /// Por níveis (SPEC-118 R6): the app decides each request by its level
+  /// (worktree only). Ignored with [yolo].
+  final bool levels;
 
   /// New conversation id (UUID).
   final String? sessionId;
@@ -137,11 +156,14 @@ class AgentStartOptions {
   /// Access intent translated by each adapter (R7).
   AgentAccess get access => yolo
       ? AgentAccess.yolo
+      : levels
+      ? AgentAccess.levels
       : switch (mode) {
           PromptMode.ask => AgentAccess.ask,
           PromptMode.plan => AgentAccess.plan,
           PromptMode.edit => AgentAccess.edit,
           PromptMode.refine => AgentAccess.refine,
+          PromptMode.levels => AgentAccess.levels,
         };
 
   /// Claude extras (empty when none were given).
@@ -262,6 +284,13 @@ class ComingSoonProvider implements AgentProvider {
 /// implement it: their readings come only from `usage`.
 abstract interface class ContextUsageRun implements AgentRun {
   Future<void> requestContextUsage();
+}
+
+/// A run whose refusal carries no text the agent reads, so the reason of a
+/// HUMAN ONLY goes by another way (SPEC-118 D10): the Codex steers the
+/// running turn (`turn/steer`), an ACP agent gets it with the next prompt.
+abstract interface class RefusalReasonRun implements AgentRun {
+  Future<void> deliverRefusalReason(String text);
 }
 
 /// Optional lifecycle controls used by managed sessions.

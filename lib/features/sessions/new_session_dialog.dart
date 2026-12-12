@@ -25,6 +25,7 @@ import '../agents/widgets/codex_agent_panel.dart' show CodexAgentSummary;
 import 'session_manager.dart';
 import 'widgets/composer.dart' show uiPermissionModes;
 import 'widgets/session_style.dart';
+import 'widgets/levels_mode_panel.dart';
 
 /// "Nova sessão" (title bar button / Ctrl+N; "Testar em sessão" of the
 /// Agentes screen passes [agent]). Returns the new session id.
@@ -115,10 +116,19 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
 
   /// Last mode chosen here (remembered), else `default`.
   late ClaudePermissionMode _mode = () {
-    final saved = ClaudePermissionMode.fromCli(
-      ref
-          .read(appSettingsProvider.notifier)
-          .get(permissionModePreferenceKey(_provider)),
+    // SPEC-118 D3: "Por níveis" when the person made it the default.
+    final levels = levelsDefaultMode(
+      ref.read(appSettingsProvider),
+      worktree: _worktree,
+    );
+    if (levels != null) return levels;
+    final saved = rememberedMode(
+      ClaudePermissionMode.fromCli(
+        ref
+            .read(appSettingsProvider.notifier)
+            .get(permissionModePreferenceKey(_provider)),
+      ),
+      ref.read(appSettingsProvider),
     );
     return saved != null && uiPermissionModes.contains(saved)
         ? saved
@@ -579,14 +589,21 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
                       value: _mode,
                       items: [
                         for (final m in uiPermissionModes)
-                          if ((_worktree ||
-                                  m != ClaudePermissionMode.skipPermissions) &&
-                              (!noSandbox ||
-                                  m == ClaudePermissionMode.skipPermissions))
-                            (m, permissionModeOption(m, provider: _provider)),
+                          if ((_worktree || !worktreeOnlyMode(m)) &&
+                              (!noSandbox || worktreeOnlyMode(m)))
+                            (
+                              m,
+                              m == ClaudePermissionMode.levels
+                                  ? levelsOptionLabel(
+                                      capabilitiesFor(_provider),
+                                    )
+                                  : permissionModeOption(
+                                      m,
+                                      provider: _provider,
+                                    ),
+                            ),
                         // Keeps the dropdown valid while nothing applies.
-                        if (noSandbox &&
-                            _mode != ClaudePermissionMode.skipPermissions)
+                        if (noSandbox && !worktreeOnlyMode(_mode))
                           (
                             _mode,
                             permissionModeOption(_mode, provider: _provider),
@@ -603,6 +620,21 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
                               ?.mode !=
                           CodexHookMode.native)
                     const _YoloNoHooks(),
+                  // SPEC-118 R6: "Por níveis" only with a worktree.
+                  if (!_worktree)
+                    const Padding(
+                      key: ValueKey('new-session-levels-hint'),
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        levelsWorktreeHint,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  if (_mode == ClaudePermissionMode.levels && ws != null)
+                    LevelsModePanel(projectPath: ws.path),
                   if (_mode == ClaudePermissionMode.skipPermissions)
                     Padding(
                       key: ValueKey('new-session-skip-warning'),
@@ -621,9 +653,9 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
                     controlAffinity: ListTileControlAffinity.leading,
                     onChanged: (v) => setState(() {
                       _worktree = v ?? true;
-                      // "Sem perguntar" only in a worktree (F12).
-                      if (!_worktree &&
-                          _mode == ClaudePermissionMode.skipPermissions) {
+                      // "Sem perguntar" and "Por níveis" only in a
+                      // worktree (F12, SPEC-118 R6).
+                      if (!_worktree && worktreeOnlyMode(_mode)) {
                         _mode = ClaudePermissionMode.defaultMode;
                       }
                     }),
@@ -685,8 +717,9 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
                     text:
                         'Sandbox do Codex indisponível nesta máquina: '
                         'Perguntar, Planejar e Editar não rodam. O Codex só '
-                        'roda em worktree com acesso total (YOLO), e o app '
-                        'commita no fim do turno. Para liberar: '
+                        'roda em worktree com acesso total (YOLO ou Por '
+                        'níveis), e o app commita no fim do turno. Para '
+                        'liberar: '
                         '$codexSandboxFixCommand',
                     action: 'Verificar de novo',
                     onAction: () {
@@ -740,8 +773,9 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
                           _busy ||
                               flowLocked ||
                               quotaBlocks ||
-                              (noSandbox &&
-                                  _mode != ClaudePermissionMode.skipPermissions)
+                              // SPEC-118 E2E: without the sandbox the
+                              // Codex runs YOLO and "Por níveis" (R6).
+                              (noSandbox && !worktreeOnlyMode(_mode))
                           ? null
                           : _submit,
                     ),
