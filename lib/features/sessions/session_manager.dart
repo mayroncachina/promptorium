@@ -200,6 +200,8 @@ class PendingApproval {
     required this.request,
     required this.receivedAt,
     this.levels,
+    this.levelsProject,
+    this.levelsWhere,
   });
 
   final String sessionId;
@@ -211,6 +213,15 @@ class PendingApproval {
   /// níveis" (its category, level and rule, for the card); null = another
   /// mode. Always ASK here: AUTO and HUMAN ONLY never become a card.
   final PermissionDecision? levels;
+
+  /// SPEC-118 E2E (V1): the project root of a run that is not a session
+  /// (a VIBE in "Por níveis"), where "Sempre permitir neste projeto" saves
+  /// its app rule; null for a session (read from its row).
+  final String? levelsProject;
+
+  /// Where the app rule of a VIBE was created ("SPEC-031"), shown in
+  /// Permissões; null for a session.
+  final String? levelsWhere;
 
   String get requestId => request.requestId;
 }
@@ -468,6 +479,9 @@ class _Proc {
   /// Started with `--dangerously-skip-permissions` (a start flag: a live
   /// switch to another mode does not undo it).
   final bool skipPermissions;
+
+  /// Started in "Por níveis" (SPEC-118 E2E: the init line says so).
+  bool levels = false;
 
   /// Highest cumulative `total_cost_usd` seen (the session cost).
   double lastCost;
@@ -2115,6 +2129,7 @@ class SessionManager extends Notifier<SessionManagerState> {
                 options.permissionMode == ClaudePermissionMode.skipPermissions,
           )
           ..workspaceId = session.workspaceId
+          ..levels = options.permissionMode == ClaudePermissionMode.levels
           ..who = isClaudeCode(session.provider)
               ? null
               : providerModelLabel(session.provider, session.model)
@@ -2596,6 +2611,16 @@ class SessionManager extends Notifier<SessionManagerState> {
     }
   }
 
+  /// SPEC-118 E2E: the Claude Code runs "Por níveis" as `default`; its
+  /// init gets the app's mode, so the timeline reads "por níveis".
+  ClaudeEvent _levelsInit(_Proc p, ClaudeEvent e) =>
+      e is SystemInit && p.levels && e.json['permission_label'] == null
+      ? ClaudeEvent.fromJson({
+          ...e.json,
+          'permission_label': levelsModeName.toLowerCase(),
+        })
+      : e;
+
   Future<void> _enqueue(String id, _Proc p, Future<void> Function() job) {
     final next = p.queue.then((_) => job()).catchError((
       Object e,
@@ -2607,8 +2632,9 @@ class SessionManager extends Notifier<SessionManagerState> {
     return next;
   }
 
-  Future<void> _handle(String id, _Proc p, ClaudeEvent e) async {
+  Future<void> _handle(String id, _Proc p, ClaudeEvent event) async {
     if (!ref.mounted) return;
+    final e = _levelsInit(p, event);
     p.lastActivity = DateTime.now();
     // 1. Persist (one row per stdout line; stream deltas are not stored).
     int? seq;

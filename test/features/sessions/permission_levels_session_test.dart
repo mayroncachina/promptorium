@@ -12,6 +12,8 @@ import 'package:promptorium/core/providers/provider_preferences.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/home/home_inbox.dart';
 import 'package:promptorium/features/sessions/session_manager.dart';
+import 'package:promptorium/features/sessions/timeline.dart';
+import 'package:promptorium/features/sessions/timeline_provider.dart';
 
 import '../../core/codex/fake_codex.dart';
 import '../../core/git/git_test_utils.dart';
@@ -101,6 +103,49 @@ void main() {
     }
     return null;
   }
+
+  test('SPEC-118 E2E: "Sessão iniciada" says "por níveis", not the CLI\'s '
+      '`default`', () async {
+    final s = await claudeSession(ClaudePermissionMode.levels);
+    s.cli.last.emit(
+      jsonEncode({
+        'type': 'system',
+        'subtype': 'init',
+        'model': 'claude-haiku',
+        'permissionMode': 'default',
+        'session_id': 'x',
+      }),
+    );
+    await settle();
+    final notices = [
+      for (final i in s.c.read(sessionTimelineProvider(s.id)).items)
+        if (i is NoticeItem) i.text,
+    ];
+    expect(notices, contains('Sessão iniciada · claude-haiku · por níveis'));
+    expect(
+      (await s.events()).where((j) => j.contains('"permission_label"')),
+      hasLength(1),
+    );
+  });
+
+  test('outside "Por níveis" the line keeps the CLI mode', () async {
+    final s = await claudeSession(ClaudePermissionMode.defaultMode);
+    s.cli.last.emit(
+      jsonEncode({
+        'type': 'system',
+        'subtype': 'init',
+        'model': 'claude-haiku',
+        'permissionMode': 'default',
+        'session_id': 'x',
+      }),
+    );
+    await settle();
+    final notices = [
+      for (final i in s.c.read(sessionTimelineProvider(s.id)).items)
+        if (i is NoticeItem) i.text,
+    ];
+    expect(notices, contains('Sessão iniciada · claude-haiku · default'));
+  });
 
   test('Claude "Por níveis": default + stored as niveis; AUTO approved, ASK '
       'a card with its level, HUMAN ONLY refused with the reason', () async {

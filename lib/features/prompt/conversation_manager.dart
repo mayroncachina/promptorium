@@ -173,6 +173,11 @@ class _Run {
   /// The level of each card of a run in "Por níveis" (SPEC-118 R11).
   final Map<String, PermissionDecision> pendingLevels = {};
 
+  /// SPEC-118 E2E (V1): the project root and the VIBE's spec code, for the
+  /// app rule of "Sempre permitir neste projeto" on its cards.
+  String? levelsProject;
+  String? levelsWhere;
+
   /// Key of the folder of the levels hook (`~/.promptorium/run/<key>/`),
   /// null when the run has none; [hookOffset] = bytes of its log read.
   String? hookKey;
@@ -702,6 +707,11 @@ class ConversationManager extends Notifier<ConversationManagerState> {
     // conversation in the root runs it as Editar.
     final levels = mode == PromptMode.levels && conv.specId != null;
     final classifier = levels ? await _vibeClassifier(conv, ws, cwd) : null;
+    // SPEC-118 E2E (V1): where its "Sempre permitir" rules come from.
+    final levelsWhere = levels
+        ? (await ref.read(specsRepoProvider).getById(conv.specId!))?.code ??
+              'VIBE “${conv.title}”'
+        : null;
     final mcp = await readMcpRuleArgs(ref.read(mcpToolRulesRepoProvider));
     final prefs = ref.read(runPrefsProvider);
     // SPEC-052 R1, R8: the app's MCP server for Claude conversations;
@@ -786,6 +796,8 @@ class ConversationManager extends Notifier<ConversationManagerState> {
       ..mcp = mcpLink
       ..mcpServer = mcpLink == null ? null : ref.read(appMcpServerProvider)
       ..classifier = classifier
+      ..levelsProject = levels ? ws.path : null
+      ..levelsWhere = levelsWhere
       ..hookKey = hookKey
       ..hooks = hookKey == null ? null : ref.read(managedHooksProvider);
     // SPEC-118 R6, R8: the Codex run decides AUTO and HUMAN ONLY itself.
@@ -1157,6 +1169,8 @@ class ConversationManager extends Notifier<ConversationManagerState> {
                   request: p,
                   receivedAt: value.pendingAt[p.requestId] ?? value.started,
                   levels: value.pendingLevels[p.requestId],
+                  levelsProject: value.levelsProject,
+                  levelsWhere: value.levelsWhere,
                 ),
             ],
           ),

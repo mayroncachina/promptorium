@@ -117,6 +117,9 @@ void main() {
     final live = c.read(conversationManagerProvider).live[r.conversationId]!;
     expect(live.approvals.map((a) => a.requestId), ['ask']);
     expect(live.approvals.single.levels!.level, PermissionLevel.ask);
+    // SPEC-118 E2E (V1): the card saves its app rule in the project root.
+    expect(live.approvals.single.levelsProject, ws.path);
+    expect(live.approvals.single.levelsWhere, startsWith('VIBE-'));
     expect(
       (await events(r.conversationId)).where(
         (j) => j.contains(
