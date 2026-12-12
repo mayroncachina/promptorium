@@ -84,31 +84,14 @@ O que o app consegue medir sozinho, ele mede: gate, tamanho do diff, segredos, t
 - D2 · **Medir antes de julgar.** Gate, diff, segredos, tempo e tokens são calculados pelo app. O juiz não reconta o que o app já sabe medir.
 - D3 · **Sempre cego.** O cegamento (R4) vale para qualquer provedor do juiz, inclusive o neutro. Isso custa pouco e diminui o viés de marca.
 - D4 · **Sem migração no Prompt.** O parecer do Prompt vai no JSON do evento `compare`, como o provedor e o esforço da SPEC-108. Só o Quadro ganha a coluna `spec_duels.verdict`.
+- D5 · **Viés de posição: ordem sorteada, com "Leitura dupla" opcional** (P1c). A leitura dupla troca a ordem; se as duas discordarem, o parecer vira empate com confiança baixa.
+- D6 · **Claude × Codex usa a linha "Juiz"** (P2a), cego, com o aviso do R13.
+- D7 · **Juiz padrão no Claude: Sonnet, esforço médio** (P3a); a pessoa troca na linha.
+- D8 · **Autopilot chama o juiz e continua parado** (P4b), só com "Pedir parecer sozinho" ligado; a escolha continua sendo da pessoa (D1).
 
 ## Perguntas em aberto
 
-- P1 · **Viés de posição.** Um juiz tende a preferir o primeiro lado que lê.
-  - (a) Uma leitura só, com a ordem sorteada.
-  - (b) Duas leituras com a ordem trocada; se elas discordarem, o resultado vira "empate" com confiança baixa. Custa o dobro.
-  - (c) (a) como padrão, com (b) na opção "Leitura dupla".
-
-  **Recomendada:** (c). O sorteio já tira o viés sistemático. A leitura dupla fica para quem quer mais certeza e aceita gastar o dobro.
-- P2 · **Juiz em Claude × Codex.**
-  - (a) Usa a linha "Juiz" (padrão Claude), cego, com o aviso do R13.
-  - (b) Roda dois juízes, um de cada provedor, e mostra se eles concordam.
-  - (c) Exige um terceiro provedor (agente ACP) e desabilita o juiz sem ele.
-
-  **Recomendada:** (a). (b) dobra o custo em duas cotas, e (c) deixa o recurso inútil para quase todo mundo. (b) pode voltar como opção se a concordância se mostrar útil.
-- P3 · **Modelo padrão do juiz no Claude.**
-  - (a) Sonnet com esforço médio.
-  - (b) Opus com esforço alto, como o bug finder.
-
-  **Recomendada:** (a). O juiz lê dois lados e não precisa descobrir nada novo. O Opus pesa muito na janela de 5 h para um recurso opcional. A pessoa pode trocar na linha.
-- P4 · **Parecer automático no Quadro com o Autopilot.**
-  - (a) O Autopilot nunca chama o juiz e para no duelo, como hoje.
-  - (b) O Autopilot chama o juiz e continua parado esperando a escolha.
-
-  **Recomendada:** (b), só com "Pedir parecer sozinho" ligado. A pessoa volta e encontra o parecer pronto, e a escolha continua sendo dela (D1).
+Nenhuma. Respondidas no grill de 12/12/2026 (veja as Decisões).
 
 ## Fora do escopo
 
