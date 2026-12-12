@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Projeto › Automações</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+<link rel="stylesheet" href="auto.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" uso="34%" reinicia="3h05" sino="1" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab">Bugs</button><button class="tab on">Automações</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<div class="body" style="grid-template-columns:minmax(0,1fr) 330px">
+<section class="col br" style="gap:10px">
+<div class="row"><h1 class="h" style="margin:0;font-size:17px">Automações</h1><span class="muted sm" style="margin-left:6px">quando X acontecer, faça Y · rodam só com o app aberto</span>
+<span class="row end" style="gap:6px"><button class="btn s">Histórico</button><button class="btn s">Modelos</button><button class="btn pri s">Nova regra</button></span></div>
+<div class="row" style="border:1px solid #4a3a5c;background:#1a1622;border-radius:9px;padding:8px 11px;gap:10px;font-size:12.5px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C79BF2" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12M6 9l6-6 6 6M5 21h14"></path></svg>
+<span><b>Regra nova do projeto: ligar?</b> <span class="muted">“Revisar quando o PR recebe comentário” chegou no commit de ana.souza (11/12). Fica desligada nesta máquina até você ligar.</span></span>
+<span class="row end" style="gap:6px"><button class="btn s">Ver regra</button><button class="btn s teal">Ligar nesta máquina</button></span>
+</div>
+<div class="tbl">
+<div class="rl head"><span></span><span>Regra</span><span>Modo</span><span>Gasto hoje</span><span>Última execução</span><span></span></div>
+<div class="rl"><button class="sw on" aria-label="Desligar"></button><div><div class="nm">Bugs depois do merge</div><div class="frase">Quando <span class="tk ev">merge na main</span> se <span class="tk cd">lib/**</span> faça <span class="tk ac">bug finder · rápida</span> até 60 mil</div></div><span><span class="md auto">Automático</span></span><div class="gasto"><span><b>41 mil</b> de 200 mil</span><span class="bar"><i style="width:21%"></i></span></div><div class="sm"><div>hoje 09:12</div><div class="muted">recuperada · 2 merges</div></div><button class="kebab" aria-label="Mais"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button></div>
+<div class="rl"><button class="sw on" aria-label="Desligar"></button><div><div class="nm">Bugs toda semana</div><div class="frase">Quando <span class="tk ev">toda segunda, 09:00</span> faça <span class="tk ac">bug finder · padrão</span> até 120 mil</div></div><span><span class="md auto">Automático</span></span><div class="gasto"><span><b>0</b> de 200 mil</span><span class="bar"><i style="width:0%"></i></span></div><div class="sm"><div>07/12 09:00</div><div class="muted">rodou · 0 achados altos</div></div><button class="kebab" aria-label="Mais"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button></div>
+<div class="rl"><button class="sw on" aria-label="Desligar"></button><div><div class="nm">CI falhou → corrigir</div><div class="frase">Quando <span class="tk ev">CI falhou</span> faça <span class="tk ac">corrigir CI</span> até 80 mil</div></div><span><span class="md ask">Perguntar</span></span><div class="gasto"><span><b>0</b> de 200 mil</span><span class="bar"><i style="width:0%"></i></span></div><div class="sm"><div>hoje 10:31</div><div class="amber">esperando você · SPEC-031</div></div><button class="kebab" aria-label="Mais"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button></div>
+<div class="rl"><button class="sw on" aria-label="Desligar"></button><div><div class="nm">Crítica ao criar spec</div><div class="frase">Quando <span class="tk ev">spec criada</span> se <span class="tk cd">tipo: recurso</span> faça <span class="tk ac">crítica de abordagem</span> até 40 mil</div></div><span><span class="md auto">Automático</span></span><div class="gasto"><span><b>40 mil</b> de 40 mil</span><span class="bar"><i class="lil" style="width:100%"></i></span></div><div class="sm"><div>hoje 11:05</div><div class="lilac">em espera até amanhã</div></div><button class="kebab" aria-label="Mais"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button></div>
+<div class="rl"><button class="sw on" aria-label="Desligar"></button><div><div class="nm">Avisar nova tag</div><div class="frase">Quando <span class="tk ev">nova tag</span> se <span class="tk cd">v*</span> faça <span class="tk ac">só avisar</span> sem tokens</div></div><span><span class="md auto">Automático</span></span><div class="gasto"><span class="muted">sem agente</span></div><div class="sm"><div>09/12 16:40</div><div class="muted">avisou · v0.31.0</div></div><button class="kebab" aria-label="Mais"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button></div>
+<div class="rl off"><button class="sw" aria-label="Ligar"></button><div><div class="row" style="gap:6px"><span class="nm">Revisar quando o PR recebe comentário</span><span class="chip lilac">nova do projeto</span></div><div class="frase">Quando <span class="tk ev">PR recebeu comentário</span> se <span class="tk cd">não eu · pede mudança</span> faça <span class="tk ac">revisar de novo</span> até 50 mil</div></div><span><span class="md auto">Automático</span></span><div class="gasto"><span class="muted">—</span></div><div class="sm"><div class="muted">nunca rodou</div><div class="muted">desligada nesta máquina</div></div><button class="kebab" aria-label="Mais"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button></div>
+</div>
+<span class="hint">As regras ficam em <span class="mono">.promptorium/config.yml › automacoes:</span> e vão com o repositório. Ligada ou desligada vale só nesta máquina.</span>
+</section>
+<aside class="col" style="gap:10px;background:rgba(14,16,20,.4)">
+<div class="card">
+<span class="sect">Hoje, por regras</span>
+<div class="row" style="align-items:baseline;gap:8px"><span style="font-size:26px;font-weight:600">81 mil</span><span class="muted sm">tokens · 2 regras rodaram</span></div>
+<span class="bar"><i style="width:34%"></i></span>
+<span class="hint">Janela de 5 h em 34%. Acima de 80%, as execuções esperam a renovação.</span>
+</div>
+<div class="card on">
+<div class="row"><span class="sect">Precisa de você · 1</span><span class="md ask end">Perguntar</span></div>
+<span class="sm"><b>CI falhou na SPEC-031 · Corrigir CI?</b></span>
+<span class="hint">Regra CI falhou → corrigir · expira em 23 h</span>
+<div class="row" style="gap:6px"><button class="btn s">Ignorar</button><button class="btn s pri">Corrigir</button></div>
+</div>
+<div class="card">
+<div class="row"><span class="dot"></span><span class="sm">Automáticos ligados</span><button class="btn s end">Pausar automáticos</button></div>
+<span class="hint">Segura todas as regras, o Autopilot e o Corrigir CI. Os eventos continuam anotados.</span>
+</div>
+<div class="card">
+<span class="sect">Modelos prontos</span>
+<div class="row sm"><span>Bugs depois do merge</span><span class="chip teal end">em uso</span></div>
+<div class="row sm"><span>Bugs toda semana</span><span class="chip teal end">em uso</span></div>
+<div class="row sm"><span>CI falhou → corrigir (perguntar)</span><span class="chip teal end">em uso</span></div>
+<button class="btn s" style="align-self:flex-start">Ver todos os modelos</button>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-12T15:00:00Z"},"title":"SPEC-120 · Automações por evento","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1366,"h":768,"title":"1 · Projeto › Automações · lista de regras, regra de colega desligada, teto e modo"},
+"Editor.dc.html":{"x":1446,"y":0,"w":1366,"h":768,"title":"2 · Editor de regra · quando › se › faça › modo › teto, com a prévia de 7 dias"},
+"Modelos.dc.html":{"x":2892,"y":0,"w":1366,"h":768,"title":"3 · Modelos prontos · bug finder, CI falhou › corrigir e outros"},
+"Conversao.dc.html":{"x":0,"y":888,"w":1366,"h":768,"title":"4 · Converter bugs.agendar e review.corrigir-ci em regras"},
+"Bugs.dc.html":{"x":1446,"y":888,"w":1366,"h":768,"title":"5 · Aba Bugs › Rodar sozinho cria ou edita a regra"},
+"Historico.dc.html":{"x":2892,"y":888,"w":1366,"h":768,"title":"6 · Histórico de execuções de uma regra"},
+"Recuperacao.dc.html":{"x":0,"y":1776,"w":1366,"h":768,"title":"7 · Recuperação ao abrir o app · perdido enquanto o app estava fechado"},
+"Pedido.dc.html":{"x":1446,"y":1776,"w":1366,"h":768,"title":"8 · Pedido do modo perguntar · Atividades e sino"},
+"Pausa.dc.html":{"x":2892,"y":1776,"w":1366,"h":768,"title":"9 · Pausar automáticos · eventos esperando ao retomar"},
+"RegraNova.dc.html":{"x":0,"y":2664,"w":1366,"h":768,"title":"10 · Regra nova do projeto · ligar nesta máquina? · regra inválida"},
+"Shell.dc.html":{"x":1446,"y":2664,"w":1366,"h":768,"title":"Moldura do app (componente)"}},
+"order":["Main.dc.html","Editor.dc.html","Modelos.dc.html","Conversao.dc.html","Bugs.dc.html","Historico.dc.html","Recuperacao.dc.html","Pedido.dc.html","Pausa.dc.html","RegraNova.dc.html","Shell.dc.html"],
+"notes":{},"designSystems":[]}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Recuperação ao abrir o app</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+<link rel="stylesheet" href="auto.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="ativ" uso="12%" reinicia="4h48" sino="1" sino-on="true" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<section class="col" style="gap:12px;padding:16px 18px">
+<div class="row"><div><h1 class="h" style="margin:0;font-size:19px">Atividades</h1><span class="muted sm">Tudo o que está rodando agora, em todos os workspaces.</span></div><button class="btn s end">Pausar automáticos</button></div>
+<div class="row" style="gap:4px"><button class="tab on">Todas · 3</button><button class="tab">Precisa de você</button><button class="tab">Backlog</button><button class="tab">Em execução · 1</button><button class="tab">Review</button></div>
+<div class="card" style="max-width:720px">
+<div class="row" style="gap:8px"><span class="st run"></span><b>Varredura de bugs · vitrine</b><span class="selo">por regra · Bugs depois do merge</span><span class="org rec">recuperada</span><span class="mono muted sm end">09:12</span></div>
+<span class="sm muted">2 merges de sábado (#214, #215) numa varredura só · <span class="mono">a3f9c12..7be0d44</span> · rápida</span>
+<div class="row" style="gap:10px"><span class="bar" style="flex:1"><i style="width:62%"></i></span><span class="mono sm">26 mil / 60 mil</span></div>
+</div>
+<div class="card" style="max-width:720px">
+<div class="row" style="gap:8px"><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><b>Aviso · nova tag v0.31.1</b><span class="selo">por regra · Avisar nova tag</span><span class="org rec">recuperada</span><span class="mono muted sm end">09:11</span></div>
+<span class="sm muted">Tag criada no domingo, 13/12. Só o sino, sem agente.</span>
+</div>
+<div class="card" style="max-width:720px">
+<div class="row" style="gap:8px"><span class="st wait"></span><b>SPEC-044 · Fila de e-mails</b><span class="chip">Autopilot</span><span class="mono muted sm end">ontem</span></div>
+<span class="sm muted">Na fila do Autopilot, sem mudança desde sexta.</span>
+</div>
+<span class="hint" style="max-width:720px">As regras rodam só com o app aberto. Ao abrir, cada regra compara o cursor dela com o estado atual e roda uma vez pelo que perdeu, olhando até 7 dias para trás.</span>
+</section>
+</main>
+<div class="pop" style="right:64px;top:54px;width:470px">
+<div class="row" style="padding:11px 14px;border-bottom:1px solid #252B35"><b>Notificações</b><button class="btn s end">Marcar como lidas</button></div>
+<div class="nt new">
+<span class="ntic amb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+<div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1">
+<div class="row"><b>2 eventos enquanto o app estava fechado</b><span class="mono muted sm end">09:11</span></div>
+<span class="muted">Fechado de sexta, 19:02, até agora.</span>
+<div class="tbl" style="background:#0E1014">
+<div class="hrow" style="grid-template-columns:minmax(0,1fr) 120px"><span><b style="font-weight:500">Bugs depois do merge</b> <span class="muted">rodou uma vez para os dois merges</span></span><span class="res yes"><i></i>rodando agora</span></div>
+<div class="hrow" style="grid-template-columns:minmax(0,1fr) 120px"><span><b style="font-weight:500">Avisar nova tag</b> <span class="muted">v0.31.1</span></span><span class="res yes"><i></i>avisou</span></div>
+</div>
+<div class="row" style="gap:6px"><button class="btn s">Ver no histórico</button><button class="btn s teal">Abrir a varredura</button></div>
+</div>
+</div>
+<div class="nt">
+<span class="ntic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+<div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1">
+<div class="row"><b style="font-weight:500">4 eventos enquanto o app estava fechado</b><span class="mono muted sm end">07/12</span></div>
+<span class="muted">Bugs toda semana rodou uma vez. 3 merges de antes de 30/11 ficaram como <span style="color:#E7E9EE">perdidos enquanto o app estava fechado</span>: mais de 7 dias, anotados no histórico sem rodar.</span>
+</div>
+</div>
+<div class="nt">
+<span class="ntic teal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+<div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1">
+<div class="row"><b style="font-weight:500">SPEC-029 · CI verde de novo</b><span class="mono muted sm end">11/12</span></div>
+<span class="muted">A correção pedida pela regra CI falhou → corrigir passou.</span>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

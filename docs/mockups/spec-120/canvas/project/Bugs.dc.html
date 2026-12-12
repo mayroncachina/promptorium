@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Aba Bugs › Rodar sozinho</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+<link rel="stylesheet" href="auto.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" uso="34%" reinicia="3h05" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab on">Bugs</button><button class="tab">Automações</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<div class="body" style="grid-template-columns:minmax(0,1fr) 400px">
+<section class="col br" style="gap:10px">
+<div class="row"><h1 class="h" style="margin:0;font-size:17px">Bugs</h1><span class="muted sm" style="margin-left:6px">3 abertos · 1 alto</span><button class="btn pri s end">Nova varredura</button></div>
+<div class="card">
+<div class="row" style="gap:8px"><b>Varredura de hoje, 09:12</b><span class="selo">por regra · Bugs depois do merge</span><span class="mono muted sm end">41 mil tokens</span></div>
+<span class="sm muted">Recuperada na abertura · cobriu os merges #214 e #215 (sábado) · <span class="mono">a3f9c12..7be0d44</span> · profundidade rápida</span>
+</div>
+<div class="tbl">
+<div class="hrow head" style="grid-template-columns:70px minmax(0,1fr) 220px 110px"><span>Grau</span><span>Achado</span><span>Onde</span><span>Origem</span></div>
+<div class="hrow" style="grid-template-columns:70px minmax(0,1fr) 220px 110px"><span class="chip" style="border-color:#6e3a33;color:#F27A6E;background:#2A1715">alto</span><span>Reembolso parcial pode cobrar duas vezes se o webhook chegar antes da resposta</span><span class="mono sm muted">lib/payments/refund.dart:88</span><span class="sm">por regra</span></div>
+<div class="hrow" style="grid-template-columns:70px minmax(0,1fr) 220px 110px"><span class="chip amber">médio</span><span>Timer do polling não é cancelado ao trocar de workspace</span><span class="mono sm muted">lib/board/board_poll.dart:41</span><span class="sm">por regra</span></div>
+<div class="hrow" style="grid-template-columns:70px minmax(0,1fr) 220px 110px"><span class="chip">baixo</span><span>Data do recibo formatada no fuso UTC</span><span class="mono sm muted">lib/payments/receipt.dart:19</span><span class="sm muted">à mão · 07/12</span></div>
+</div>
+<span class="hint">O que a regra acha entra aqui, como numa varredura aberta à mão. Nenhum achado é descartado por regra.</span>
+</section>
+<aside class="col" style="gap:12px;background:rgba(14,16,20,.4)">
+<div class="card">
+<b class="sm">E o revisor do Review?</b>
+<span class="sm muted">O revisor olha o diff de um PR, contra a spec. O bug finder olha o código que já existe, atrás de defeitos, sem spec nenhuma.</span>
+</div>
+<div class="card on" style="gap:9px">
+<div class="row"><b class="sm">Rodar sozinho</b><span class="chip teal end">regra ligada</span></div>
+<span class="seg" role="group" aria-label="Rodar sozinho" style="display:flex"><button style="flex:1;padding:7px 8px">Desligado</button><button style="flex:1;padding:7px 8px">Toda semana</button><button class="on" style="flex:1.5;padding:7px 8px;white-space:nowrap">Após merge na main</button></span>
+<div class="frase" style="margin:0">Quando <span class="tk ev">merge na main</span> se <span class="tk cd">lib/**</span> faça <span class="tk ac">bug finder · rápida</span> até 60 mil</div>
+<span class="sm muted">Agora é a regra <b style="color:#E7E9EE">Bugs depois do merge</b>, em Automações. Escolher aqui cria ou edita a regra; o resto você ajusta lá.</span>
+<div class="row" style="gap:6px"><button class="btn s">Abrir em Automações</button><span class="hint end">última · hoje 09:12</span></div>
+</div>
+<div class="card">
+<div class="row"><b class="sm">Bugs toda semana</b><span class="md auto end">Automático</span></div>
+<span class="sm muted">Também é uma regra: toda segunda, 09:00, profundidade padrão. As duas podem ficar ligadas juntas em Automações; se uma varredura já estiver rodando, a outra não começa.</span>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

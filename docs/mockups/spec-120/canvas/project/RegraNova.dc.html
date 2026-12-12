@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Regra nova do projeto</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+<link rel="stylesheet" href="auto.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" uso="34%" reinicia="3h05" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab">Bugs</button><button class="tab on">Automações</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<div class="body" style="grid-template-columns:minmax(0,1fr) 470px">
+<section class="col br" style="gap:10px">
+<div class="row"><h1 class="h" style="margin:0;font-size:17px">Automações</h1><span class="row end" style="gap:6px"><button class="btn s">Histórico</button><button class="btn pri s">Nova regra</button></span></div>
+<div class="err"><b>Erro no config.yml, linha 58.</b> A regra <span class="mono">deploy-noturno</span> pede a ação <span class="mono">deploy</span>, que não existe. Só ela ficou desligada; as outras seguem.</div>
+<div class="tbl">
+<div class="rl head" style="grid-template-columns:44px minmax(0,1fr) 112px 34px"><span></span><span>Regra</span><span>Modo</span><span></span></div>
+<div class="rl" style="grid-template-columns:44px minmax(0,1fr) 112px 34px"><button class="sw on" aria-label="Desligar"></button><div><div class="nm">Bugs depois do merge</div><div class="frase">Quando <span class="tk ev">merge na main</span> faça <span class="tk ac">bug finder · rápida</span></div></div><span><span class="md auto">Automático</span></span><span></span></div>
+<div class="rl" style="grid-template-columns:44px minmax(0,1fr) 112px 34px"><button class="sw on" aria-label="Desligar"></button><div><div class="nm">CI falhou → corrigir</div><div class="frase">Quando <span class="tk ev">CI falhou</span> faça <span class="tk ac">corrigir CI</span></div></div><span><span class="md ask">Perguntar</span></span><span></span></div>
+<div class="rl off" style="grid-template-columns:44px minmax(0,1fr) 112px 34px;background:#1a1622;box-shadow:inset 2px 0 0 #C79BF2"><button class="sw" aria-label="Ligar"></button><div><div class="row" style="gap:6px"><span class="nm" style="color:#E7E9EE">Revisar quando o PR recebe comentário</span><span class="chip lilac">nova do projeto</span></div><div class="frase">Quando <span class="tk ev">PR recebeu comentário</span> faça <span class="tk ac">revisar de novo</span></div></div><span><span class="md off">Desligada</span></span><span></span></div>
+<div class="rl off" style="grid-template-columns:44px minmax(0,1fr) 112px 34px"><button class="sw" aria-label="Ligar" disabled></button><div><div class="nm">Deploy noturno</div><div class="frase"><span class="red">ação inválida: deploy</span> · corrija no config.yml</div></div><span><span class="md off">Com erro</span></span><span></span></div>
+</div>
+<span class="hint">Uma regra que chega pelo repositório começa desligada nesta máquina. Ligar aqui não muda nada para os colegas.</span>
+</section>
+<aside class="col" style="gap:11px;background:rgba(14,16,20,.4)">
+<div class="row"><span class="chip lilac">Regra nova do projeto</span><span class="mono muted sm end">11/12 · 5d2a9be</span></div>
+<b style="font-size:16px">Ligar nesta máquina?</b>
+<span class="sm muted">ana.souza commitou “Revisar quando o PR recebe comentário” no <span class="mono">.promptorium/config.yml</span>. Ela fica desligada aqui até você ligar.</span>
+<div class="card" style="gap:8px">
+<div class="frase" style="font-size:12.5px;margin:0">Quando <span class="tk ev">PR recebeu comentário</span> se <span class="tk cd">não eu · pede mudança</span> faça <span class="tk ac">revisar de novo</span> · <span class="md auto">Automático</span> até 50 mil</div>
+<div class="row sm" style="gap:8px"><span class="muted">Teto por dia</span><span class="mono end">200 mil</span></div>
+<div class="row sm" style="gap:8px"><span class="muted">Só PRs que o app conhece</span><span class="end">de specs e sessões</span></div>
+<div class="row sm" style="gap:8px"><span class="muted">Últimos 7 dias</span><span class="end">teria rodado 2 vezes · ≈ 30 mil cada</span></div>
+</div>
+<pre class="ed" style="font-size:11.5px"><span class="ln imp">  - id: revisar-apos-comentario</span><span class="ln imp">    quando: pr-comentario</span><span class="ln imp">    se: { autor: nao-eu, pede-mudanca: true }</span><span class="ln imp">    faca: revisar</span><span class="ln imp">    modo: automatico</span><span class="ln imp">    teto-tokens: 50000</span></pre>
+<span class="hint">Roda a revisão automática da spec do PR, que só lê. Nada faz merge nem commit.</span>
+<div class="row" style="gap:6px;margin-top:auto"><button class="btn">Deixar desligada</button><button class="btn">Editar antes</button><button class="btn pri end">Ligar nesta máquina</button></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

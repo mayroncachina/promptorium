@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Editor de regra</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+<link rel="stylesheet" href="auto.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" uso="34%" reinicia="3h05" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab">Bugs</button><button class="tab on">Automações</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<div class="body" style="grid-template-columns:minmax(0,1fr) 390px">
+<section class="col br" style="gap:12px">
+<div class="row"><span class="muted sm">Automações ›</span><h1 class="h" style="margin:0;font-size:17px">Editar regra</h1>
+<span class="row end" style="gap:6px"><button class="btn s">Cancelar</button><button class="btn pri s">Salvar regra</button></span></div>
+<div class="row" style="gap:10px"><label for="nome" class="sm muted" style="width:44px">Nome</label><input id="nome" class="field" value="Bugs depois do merge" style="max-width:360px;padding:6px 10px"><span class="hint">id <span class="mono">bugs-apos-merge</span></span></div>
+<div class="row" style="flex-wrap:wrap;gap:8px;padding:12px 14px;border:1px solid #252B35;border-radius:12px;background:#0B0D10">
+<span class="kw">Quando</span><button class="blk ev">merge na main</button>
+<span class="kw">se</span><button class="blk"><span class="mono" style="font-size:13px">lib/**</span></button>
+<span class="kw">faça</span><button class="blk ac sel">bug finder · rápida</button>
+<span class="kw">·</span><button class="blk">Automático</button>
+<span class="kw">até</span><button class="blk">60 mil tokens</button>
+</div>
+<div style="display:grid;grid-template-columns:250px minmax(0,1fr);gap:12px">
+<div class="tbl" style="display:flex;flex-direction:column">
+<div class="rl head" style="display:block">Faça · para merge na main</div>
+<button class="item on" style="border-radius:0">Bug finder<span class="chip teal end">só lê</span></button>
+<button class="item" style="border-radius:0">Só avisar<span class="chip end">sem tokens</span></button>
+<button class="item" style="border-radius:0;color:#6b7383" disabled>Crítica de abordagem<span class="hint end">pede spec</span></button>
+<button class="item" style="border-radius:0;color:#6b7383" disabled>Revisar de novo<span class="hint end">pede spec</span></button>
+<button class="item" style="border-radius:0;color:#6b7383" disabled>Corrigir CI<span class="hint end">pede CI falhou</span></button>
+<button class="item" style="border-radius:0;color:#6b7383" disabled>Rodar CI de novo<span class="hint end">pede CI falhou</span></button>
+</div>
+<div class="card" style="gap:9px">
+<span class="sect">Bug finder</span>
+<div class="row" style="gap:10px"><span class="sm muted" style="width:92px">Profundidade</span><span class="seg" role="group" aria-label="Profundidade"><button class="on">Rápida</button><button>Padrão</button></span></div>
+<div class="row" style="gap:6px;flex-wrap:wrap"><span class="sm muted" style="width:92px">Focos</span><span class="chip amber">segurança</span><span class="chip amber">dados</span><span class="chip">concorrência</span><span class="chip">erros</span></div>
+<div class="row" style="gap:10px"><span class="sm muted" style="width:92px">Escopo</span><span class="sm">as mudanças do merge (vem do evento)</span></div>
+<span class="hint">Nunca prova com teste e nunca descarta achado. O que achar aparece na aba Bugs.</span>
+</div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+<div class="card"><span class="sect">Se · condições</span><div class="row" style="gap:6px;flex-wrap:wrap"><span class="tk cd">lib/**</span><button class="btn s">+ caminho</button></div><span class="hint">Opcional. Sem caminho, todo merge conta.</span></div>
+<div class="card"><span class="sect">Modo</span><span class="seg" role="group" aria-label="Modo"><button class="on">Automático</button><button>Perguntar</button></span><span class="hint">Perguntar deixa um pedido no sino, que expira em 24 h.</span></div>
+<div class="card"><span class="sect">Teto de tokens</span><div class="row" style="gap:8px"><label for="tx" class="sm muted">Por execução</label><input id="tx" class="field mono end" value="60 mil" style="width:90px;padding:4px 8px"></div><div class="row" style="gap:8px"><label for="td" class="sm muted">Por dia</label><input id="td" class="field mono end" value="200 mil" style="width:90px;padding:4px 8px"></div></div>
+</div>
+</section>
+<aside class="col" style="gap:10px;background:rgba(14,16,20,.4)">
+<span class="sect">Prévia · últimos 7 dias</span>
+<div class="row" style="align-items:baseline;gap:8px"><span style="font-size:24px;font-weight:600">Teria rodado 3 vezes</span></div>
+<span class="hint">Só olha o histórico do git. Nada roda na prévia.</span>
+<div class="tbl">
+<div class="hrow" style="grid-template-columns:48px minmax(0,1fr) 78px"><span class="mono muted sm">11/12</span><span>merge #212 · <span class="mono sm">lib/payments</span></span><span class="res yes"><i></i>rodaria</span></div>
+<div class="hrow" style="grid-template-columns:48px minmax(0,1fr) 78px"><span class="mono muted sm">10/12</span><span class="muted">merge #209 · só <span class="mono sm">docs/</span></span><span class="res ign"><i></i>fora do se</span></div>
+<div class="hrow" style="grid-template-columns:48px minmax(0,1fr) 78px"><span class="mono muted sm">09/12</span><span>merge #207 · <span class="mono sm">lib/board</span></span><span class="res yes"><i></i>rodaria</span></div>
+<div class="hrow" style="grid-template-columns:48px minmax(0,1fr) 78px"><span class="mono muted sm">08/12</span><span>merge #205 · <span class="mono sm">lib/core</span></span><span class="res yes"><i></i>rodaria</span></div>
+</div>
+<span class="sm muted">Estimativa: <b style="color:#E7E9EE">≈ 35 mil tokens</b> por execução · cabe no teto</span>
+<span class="sect" style="margin-top:4px">No config.yml</span>
+<pre class="ed"><b>automacoes:</b>
+  - id: bugs-apos-merge
+    nome: Bugs depois do merge
+    quando: merge-na-main
+    se: { caminhos: ["lib/**"] }
+    faca: bug-finder
+    com: { profundidade: rapida }
+    modo: automatico
+    teto-tokens: 60000
+    teto-dia: 200000</pre>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

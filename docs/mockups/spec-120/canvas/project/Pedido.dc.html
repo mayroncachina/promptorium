@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pedido do modo perguntar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+<link rel="stylesheet" href="auto.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="ativ" uso="41%" reinicia="2h10" sino="1" sino-on="true" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<section class="col" style="gap:12px;padding:16px 18px">
+<div class="row"><div><h1 class="h" style="margin:0;font-size:19px">Atividades</h1><span class="muted sm">Tudo o que está rodando agora, em todos os workspaces.</span></div></div>
+<div class="row" style="gap:4px"><button class="tab">Todas · 3</button><button class="tab on">Precisa de você · 1</button><button class="tab">Backlog</button><button class="tab">Em execução · 1</button><button class="tab">Review</button></div>
+<div class="card on" style="max-width:740px;gap:9px;padding:14px 16px">
+<div class="row" style="gap:8px"><span class="ntic amb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></span><b style="font-size:15px">CI falhou na SPEC-031 · Corrigir CI?</b><span class="mono muted sm end">10:31</span></div>
+<div class="row" style="gap:6px"><span class="selo">por regra · CI falhou → corrigir</span><span class="md ask">Perguntar</span><span class="chip">expira em 23 h</span></div>
+<div class="tbl" style="background:#0E1014">
+<div class="hrow" style="grid-template-columns:150px minmax(0,1fr)"><span class="muted">PR</span><span>#219 · <span class="mono sm">spec/031-stripe</span> · Pagamento com Stripe</span></div>
+<div class="hrow" style="grid-template-columns:150px minmax(0,1fr)"><span class="muted">Falhou</span><span><span class="mono sm">test (ubuntu-latest)</span> no commit <span class="mono sm">4e1c09a</span> · 3 testes de <span class="mono sm">refund_test.dart</span></span></div>
+<div class="hrow" style="grid-template-columns:150px minmax(0,1fr)"><span class="muted">O que acontece</span><span>O log vai para a sessão da SPEC-031, como no Corrigir CI de sempre. Um commit de correção, no máximo.</span></div>
+<div class="hrow" style="grid-template-columns:150px minmax(0,1fr)"><span class="muted">Estimativa</span><span><b style="font-weight:500">≈ 18 mil tokens</b> · teto 80 mil · janela de 5 h em 41%</span></div>
+</div>
+<div class="row" style="gap:8px"><button class="btn">Ignorar</button><button class="btn pri">Corrigir</button></div>
+</div>
+<div class="card" style="max-width:740px">
+<div class="row" style="gap:8px"><span class="st wait"></span><b>Em espera até amanhã · Crítica ao criar spec</b><span class="selo">por regra</span><span class="mono muted sm end">11:05</span></div>
+<span class="sm muted">A SPEC-047 chegou depois de a regra bater o teto do dia (40 mil). A crítica roda amanhã; este aviso aparece uma vez só.</span>
+</div>
+<span class="hint" style="max-width:740px">Ignorar anota “ignorada” no histórico e não roda nada. Sem resposta em 24 horas, o pedido expira do mesmo jeito.</span>
+</section>
+</main>
+<div class="pop" style="right:64px;top:54px;width:380px">
+<div class="row" style="padding:11px 14px;border-bottom:1px solid #252B35"><b>Notificações</b></div>
+<div class="nt new">
+<span class="ntic amb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></span>
+<div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1">
+<div class="row"><b>CI falhou na SPEC-031 · Corrigir CI?</b><span class="mono muted sm end">10:31</span></div>
+<span class="muted sm">Regra CI falhou → corrigir · ≈ 18 mil tokens</span>
+<div class="row" style="gap:6px"><button class="btn s">Ignorar</button><button class="btn s pri">Corrigir</button></div>
+</div>
+</div>
+<div class="nt">
+<span class="ntic teal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+<div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1">
+<div class="row"><b style="font-weight:500">2 eventos enquanto o app estava fechado</b><span class="mono muted sm end">09:11</span></div>
+<span class="muted sm">Bugs depois do merge rodou uma vez para os dois merges.</span>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Modelos prontos</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+<link rel="stylesheet" href="auto.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" uso="34%" reinicia="3h05" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab">Bugs</button><button class="tab on">Automações</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<section class="col" style="gap:10px">
+<div class="row"><h1 class="h" style="margin:0;font-size:17px">Automações</h1><span class="row end" style="gap:6px"><button class="btn s">Histórico</button><button class="btn s">Modelos</button><button class="btn pri s">Nova regra</button></span></div>
+<div class="tbl"><div class="rl head"><span></span><span>Regra</span><span>Modo</span><span>Gasto hoje</span><span>Última execução</span><span></span></div>
+<div class="rl"><span class="sw on"></span><span class="nm">Avisar nova tag</span><span class="md auto">Automático</span><span class="muted sm">sem agente</span><span class="sm">09/12 16:40</span><span></span></div></div>
+<span class="hint">Nenhuma regra de bug finder ou de CI ainda neste projeto.</span>
+</section>
+</main>
+<div class="scrim"></div>
+<div class="dialog" role="dialog" aria-label="Nova regra a partir de um modelo" style="left:213px;top:84px;width:940px">
+<div class="row"><b style="font-size:16px">Nova regra</b><span class="muted sm">comece de um modelo e ajuste no editor</span><button class="kebab end" aria-label="Fechar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+<button class="tpl on"><div class="row"><b>Bugs depois do merge</b><span class="md auto end">Automático</span></div><div class="frase">Quando <span class="tk ev">merge na main</span> se <span class="tk cd">lib/**</span> faça <span class="tk ac">bug finder · rápida</span> até 60 mil</div><span class="hint">Era o “Após merge na main” do Rodar sozinho.</span></button>
+<button class="tpl"><div class="row"><b>Bugs toda semana</b><span class="md auto end">Automático</span></div><div class="frase">Quando <span class="tk ev">toda segunda, 09:00</span> faça <span class="tk ac">bug finder · padrão</span> até 120 mil</div><span class="hint">Era o “Toda semana” do Rodar sozinho.</span></button>
+<button class="tpl"><div class="row"><b>CI falhou → corrigir</b><span class="md ask end">Perguntar</span></div><div class="frase">Quando <span class="tk ev">CI falhou</span> faça <span class="tk ac">corrigir CI</span> até 80 mil</div><span class="hint">Uma correção por commit vermelho. Para se a correção também ficar vermelha.</span></button>
+<button class="tpl"><div class="row"><b>Crítica ao criar spec</b><span class="md auto end">Automático</span></div><div class="frase">Quando <span class="tk ev">spec criada</span> faça <span class="tk ac">crítica de abordagem</span> até 40 mil</div><span class="hint">A crítica fica pronta antes de você abrir a spec.</span></button>
+<button class="tpl"><div class="row"><b>Revisar após comentário</b><span class="md auto end">Automático</span></div><div class="frase">Quando <span class="tk ev">PR recebeu comentário</span> se <span class="tk cd">não eu</span> faça <span class="tk ac">revisar de novo</span> até 50 mil</div><span class="hint">Só PRs de specs e sessões que o app conhece.</span></button>
+<button class="tpl"><div class="row"><b>Avisar nova tag</b><span class="md off end">sem tokens</span></div><div class="frase">Quando <span class="tk ev">nova tag</span> se <span class="tk cd">v*</span> faça <span class="tk ac">só avisar</span></div><span class="hint">Só o sino, sem agente.</span></button>
+</div>
+<div class="row" style="gap:10px;border-top:1px solid #252B35;padding-top:12px"><button class="btn s">Começar em branco</button><span class="hint">Ações que mexem no PR começam em Perguntar. Nenhuma regra faz merge, fecha issue ou apaga branch.</span><span class="row end" style="gap:6px"><button class="btn">Cancelar</button><button class="btn pri">Usar modelo</button></span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

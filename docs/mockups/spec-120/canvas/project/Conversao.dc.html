@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Converter automáticos antigos</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+<link rel="stylesheet" href="auto.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" uso="34%" reinicia="3h05" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Saúde</button><button class="tab">Bugs</button><button class="tab on">Automações</button><button class="tab">Configuração</button><button class="tab">Instruções</button><button class="tab">Memória</button><button class="tab">Métricas</button></div>
+<section class="col" style="gap:10px">
+<div class="row"><h1 class="h" style="margin:0;font-size:17px">Automações</h1><span class="row end" style="gap:6px"><button class="btn s">Histórico</button><button class="btn s">Modelos</button><button class="btn pri s">Nova regra</button></span></div>
+<div class="warn row" style="gap:10px"><span><b>2 automáticos no formato antigo.</b> <span class="mono">bugs.agendar</span> e <span class="mono">review.corrigir-ci</span> podem virar regras.</span><button class="btn s end">Converter</button></div>
+</section>
+</main>
+<div class="scrim"></div>
+<div class="dialog" role="dialog" aria-label="Converter em regras" style="left:163px;top:76px;width:1040px">
+<div class="row"><b style="font-size:16px">Converter em regras</b><span class="muted sm">o <span class="mono">.promptorium/config.yml</span> tem 2 automáticos no formato antigo</span></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px">
+<div style="display:flex;flex-direction:column;gap:10px">
+<div class="card">
+<div class="row"><span class="tk cd">bugs.agendar: apos-merge</span><span class="arw">→</span><b>Bugs depois do merge</b><span class="md auto end">Automático</span></div>
+<div class="frase">Quando <span class="tk ev">merge na main</span> faça <span class="tk ac">bug finder · rápida</span> até 60 mil · 200 mil por dia</div>
+<span class="hint">O Rodar sozinho da aba Bugs passa a abrir esta regra. A profundidade e os focos de <span class="mono">bugs:</span> vêm junto.</span>
+</div>
+<div class="card">
+<div class="row"><span class="tk cd">review.corrigir-ci: automatico</span><span class="arw">→</span><b>CI falhou → corrigir</b><span class="end"></span></div>
+<div class="frase">Quando <span class="tk ev">CI falhou</span> faça <span class="tk ac">corrigir CI</span> até 80 mil · 200 mil por dia</div>
+<div class="row" style="gap:10px"><span class="sm muted">Modo</span><span class="seg" role="group" aria-label="Modo"><button class="on">Automático</button><button>Perguntar</button></span><span class="hint">mantém o que você tinha</span></div>
+<span class="hint">Continua com o limite da SPEC-073: uma correção por commit vermelho, e para se a correção também ficar vermelha.</span>
+</div>
+<div class="ok">Até você converter, os dois seguem funcionando como hoje. Depois, “Pausar automáticos” segura os dois, inclusive o bug finder agendado.</div>
+</div>
+<pre class="ed" style="font-size:11.5px;line-height:1.6"><span class="ln">bugs:</span><span class="ln del">-  agendar: apos-merge</span><span class="ln">   profundidade: rapida</span><span class="ln">review:</span><span class="ln del">-  corrigir-ci: automatico</span><span class="ln">   revisor: automatico</span><span class="ln add">+automacoes:</span><span class="ln add">+  - id: bugs-apos-merge</span><span class="ln add">+    nome: Bugs depois do merge</span><span class="ln add">+    quando: merge-na-main</span><span class="ln add">+    faca: bug-finder</span><span class="ln add">+    com: { profundidade: rapida }</span><span class="ln add">+    modo: automatico</span><span class="ln add">+  - id: ci-falhou-corrigir</span><span class="ln add">+    quando: ci-falhou</span><span class="ln add">+    faca: corrigir-ci</span><span class="ln add">+    modo: automatico</span></pre>
+</div>
+<div class="row" style="gap:10px;border-top:1px solid #252B35;padding-top:12px"><span class="hint">As chaves antigas saem do arquivo. Comentários e a ordem das outras seções ficam como estão.</span><span class="row end" style="gap:6px"><button class="btn">Agora não</button><button class="btn pri">Converter as 2</button></span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
