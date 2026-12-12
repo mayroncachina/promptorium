@@ -15,7 +15,7 @@ export 'enums.dart';
 part 'app_database.g.dart';
 
 /// Current schema (see the migrations; `drift_schemas/` has v8 onwards).
-const appSchemaVersion = 42;
+const appSchemaVersion = 43;
 
 /// JSON array of strings stored in a TEXT column (`tasks.dependsOn`,
 /// `agent_settings.mcpServers`).
@@ -386,6 +386,43 @@ class StepRuns extends Table {
   /// When the attempt's gate ran again (its duration starts at
   /// [createdAt]).
   DateTimeColumn get endedAt => dateTime().nullable()();
+
+  // --- schema v43 (SPEC-121 R11) ----------------------------------------------
+
+  /// The record of the context of the run of this row (`run_contexts.id`);
+  /// null = the rows of before, or a run without a record.
+  IntColumn get contextId => integer().nullable().references(
+    RunContexts,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+}
+
+/// The record of the context of one start of an agent process (schema v43,
+/// SPEC-121 D4): hashes and metadata only, as the JSON of `RunContext`.
+/// Goes away with its session (D6).
+@TableIndex(name: 'run_contexts_session', columns: {#sessionId, #createdAt})
+@DataClassName('RunContextRow')
+class RunContexts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The session that started (null = a run of another kind, later).
+  TextColumn get sessionId => text().nullable().references(
+    Sessions,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+
+  /// `seq` of the `promptorium_run` event that points to this record.
+  IntColumn get eventSeq => integer().nullable()();
+
+  /// `RunContext.formatVersion` of [json].
+  IntColumn get format => integer()();
+  TextColumn get json => text()();
+
+  /// `RunContext.hash`: equal hashes, equal context.
+  TextColumn get hash => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
 /// Autopilot of the Quadro switched on for a workspace (schema v9): turned
@@ -1383,6 +1420,7 @@ class AppSettings extends Table {
     Notifications,
     SpecDuels,
     StepRuns,
+    RunContexts,
     SpecNotes,
     Snippets,
     ActivityEvents,
@@ -1832,6 +1870,18 @@ class AppDatabase extends _$AppDatabase {
           // v37: links of the debts and decisions (SPEC-112 R4). Nothing
           // is imported: the files are the source.
           // v39: the interview of the instructions (SPEC-113 R18).
+          // v43: the record of the context of each run (SPEC-121 D4). The
+          // rows of before have none.
+          from42To43: (m, v) async {
+            if (!await _hasTable('run_contexts')) {
+              await m.createTable(v.runContexts);
+              await m.createIndex(v.runContextsSession);
+            }
+            if (await _hasTable('step_runs') &&
+                !await _hasColumn('step_runs', 'context_id')) {
+              await m.addColumn(v.stepRuns, v.stepRuns.contextId);
+            }
+          },
           // v42: the gate policy (SPEC-119 R9, R12). The rows of before
           // keep the new columns null.
           from41To42: (m, v) async {

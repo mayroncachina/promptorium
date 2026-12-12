@@ -54,13 +54,14 @@ class StepRunsRepo {
 
   /// The attempt [id] of the gate policy ended: its gate ran again after
   /// it spent [tokens] (SPEC-119 R11).
-  /// [model] and [provider] are of the session that ran it (an `escalar`
-  /// or a `refazer` runs in a new one).
+  /// [model], [provider] and [sessionId] are of the session that ran it
+  /// (an `escalar` or a `refazer` runs in a new one).
   Future<void> finishAttempt(
     int id, {
     required int tokens,
     String? model,
     String? provider,
+    String? sessionId,
     DateTime? at,
   }) => (_db.update(_t)..where((r) => r.id.equals(id))).write(
     StepRunsCompanion(
@@ -68,6 +69,7 @@ class StepRunsRepo {
       endedAt: Value(at ?? DateTime.now()),
       model: Value.absentIfNull(model),
       provider: Value.absentIfNull(provider),
+      sessionId: Value.absentIfNull(sessionId),
     ),
   );
 

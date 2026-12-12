@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert' show jsonEncode, jsonDecode;
-import 'dart:io' show File;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -18,6 +19,8 @@ import '../../core/codex/codex_rpc.dart' show CodexRpc;
 import '../../core/git/worktree_roots.dart';
 import '../../core/codex/codex_probe.dart' show codexNoSandboxMessage;
 import '../../core/providers/provider_availability.dart';
+import '../../core/providers/workspace_assets.dart'
+    show CodexSkillsReady, codexSkillsProvider;
 import '../../ui/providers/provider_logos.dart' show providerModelLabel;
 import '../../core/claude/managed_hooks.dart';
 import '../../core/claude/run_extensions.dart';
@@ -59,6 +62,12 @@ import 'session_changes.dart';
 import 'session_composer_draft.dart';
 import '../context/compaction_controller.dart';
 import '../context/context_tracker.dart';
+import '../context/run_context.dart';
+import '../context/run_context_collector.dart';
+import '../mcp/codex_mcp_state.dart' show codexMcpListProvider;
+import '../mcp/mcp_cli.dart' show McpListEntry;
+import '../mcp/mcp_state.dart' show mcpListProvider;
+import 'run_context_capture.dart';
 import 'timeline.dart';
 import 'timeline_provider.dart';
 
@@ -106,6 +115,7 @@ class NewSessionRequest {
     this.draft = false,
     this.parentSessionId,
     this.startEvent,
+    this.runContext,
   });
 
   final Workspace workspace;
@@ -170,6 +180,10 @@ class NewSessionRequest {
   /// App event written before anything else (the "continuação" record,
   /// SPEC-099 P5): the note at the top of the timeline.
   final Map<String, dynamic>? startEvent;
+
+  /// What the caller adds to the run's context record (SPEC-121 R7, R8):
+  /// step kind, quota diversion, labelled pieces of the prompt.
+  final RunContextExtras? runContext;
 }
 
 /// A `can_use_tool` request waiting for the user (approvals queue).
@@ -509,6 +523,13 @@ class _Proc {
   /// said about them; the files the turn left (post-turn `formatar:`).
   ManagedHookPlan? hookPlan;
   CodexHookStatus? codexHooks;
+
+  /// SPEC-121: the context record of this process (D3: one per start) and
+  /// the chain that saves it and completes it with the agent's proof.
+  int? contextId;
+  RunContext? context;
+  bool sawInit = false;
+  Future<void> contextChain = Future.value();
   final Set<String> formatFiles = {};
 
   /// SPEC-076 R3: the newest tool calls (newest first), calls and edited
@@ -555,6 +576,14 @@ class SessionManager extends Notifier<SessionManagerState> {
   /// Skills…): clicking its "concluída / falhou" notification goes back
   /// there. Kept for the app session only (default: Sessões).
   final Map<String, AppSection> _origins = {};
+
+  /// SPEC-121: extras of the run given at [create], reused by the starts of
+  /// the same session while the app is open.
+  final Map<String, RunContextExtras> _runExtras = {};
+
+  /// SPEC-121 R8: the message a closed session is resumed with ([send]),
+  /// recorded (hash only) by the start it causes.
+  final Map<String, String> _startMessages = {};
 
   /// Set by [shutdown]: exits are not recorded (the next launch marks the
   /// sessions as interrupted) and no new process starts.
@@ -605,6 +634,7 @@ class SessionManager extends Notifier<SessionManagerState> {
     }
     final id = ref.read(sessionIdGeneratorProvider)();
     _origins[id] = ref.read(navigationProvider);
+    if (r.runContext != null) _runExtras[id] = r.runContext!;
     final ws = r.workspace;
     final git = ref.read(gitServiceFactoryProvider)(ws.path);
     String path = ws.path, branch;
@@ -774,7 +804,12 @@ class SessionManager extends Notifier<SessionManagerState> {
     }
     var p = await _liveProc(id);
     if (p == null) {
-      await resume(id);
+      _startMessages[id] = msg;
+      try {
+        await resume(id);
+      } finally {
+        _startMessages.remove(id);
+      }
       p = _procs[id];
       if (p == null) return;
     }
@@ -1826,6 +1861,21 @@ class SessionManager extends Notifier<SessionManagerState> {
           : AiMemoryRunKind.free,
     );
     final extra = {...marking, ...memory};
+    // SPEC-121 R1: the context record is collected beside the spawn.
+    // No timer and no wait (R1): the start never waits for the record.
+    var collected = false;
+    RunContext? ready;
+    final collecting =
+        _collectRunContext(
+          session,
+          options,
+          cwd: cwd,
+          root: root ?? cwd,
+          aiMemory: memory.isNotEmpty,
+        ).then((c) {
+          collected = true;
+          return ready = c;
+        });
     final processEnv = extra.isEmpty
         ? environment
         : {...?environment, ...extra};
@@ -2047,10 +2097,29 @@ class SessionManager extends Notifier<SessionManagerState> {
     if (environment != null) {
       ref.read(worktreeEnvProvider.notifier).set(cwd, environment);
     }
+    // SPEC-121: the record, if already collected (it ran beside the spawn),
+    // goes into the run event; else it is saved when ready and points to
+    // the event.
+    // Read once: the collection may finish during the awaits below, and
+    // the save here and the late link must agree on who saves it.
+    final wasReady = collected;
+    var ctx = wasReady ? ready : null;
+    if (ctx != null) {
+      ctx = _withStartProof(ctx, process, cwd: cwd, root: root ?? cwd);
+      p.context = ctx;
+      try {
+        p.contextId = await ref
+            .read(runContextsRepoProvider)
+            .save(ctx, sessionId: id);
+      } catch (e) {
+        debugPrint('sessão $id: registro do contexto não gravado — $e');
+      }
+    }
     // SPEC-087 R7: what this execution received (effective threshold).
-    await _appEvent(
+    final runSeq = await _appEvent(
       id,
       ContextEventTypes.runEvent(
+        contextId: p.contextId,
         // SPEC-107 R6: what the Codex received too.
         autocompact: ref.read(runPrefsProvider).autocompactOf(session.provider),
         model: session.model,
@@ -2061,6 +2130,18 @@ class SessionManager extends Notifier<SessionManagerState> {
             : null,
       ),
     );
+    final link = _linkRunContext(
+      id,
+      p,
+      late: wasReady ? null : collecting,
+      cwd: cwd,
+      root: root ?? cwd,
+      runSeq: runSeq,
+    );
+    // A record already saved is linked now (a quick write); a late one is
+    // saved in the background, before any proof.
+    if (wasReady) await link;
+    p.contextChain = link;
     if (agentPlan != null && options.resumeId == null) {
       await _note(
         id,
@@ -2498,6 +2579,13 @@ class SessionManager extends Notifier<SessionManagerState> {
     // 2. Status / usage.
     switch (e) {
       case SystemInit():
+        if (!p.sawInit) {
+          // SPEC-121 D2: the first init of the process is the proof.
+          p.sawInit = true;
+          p.contextChain = p.contextChain.then(
+            (_) => _proveRunContext(id, p, (c) => withSystemInit(c, e)),
+          );
+        }
         if (e.sessionId != null) await _repo.setExternalId(id, e.sessionId!);
         // SPEC-101 R11: a session on the provider's default records the
         // model the thread reports, so trailers and labels never say
@@ -3063,13 +3151,315 @@ class SessionManager extends Notifier<SessionManagerState> {
     );
   }
 
-  Future<void> _appEvent(String id, Map<String, dynamic> json) async {
+  // --- SPEC-121: the context record of each run ------------------------------
+
+  /// Collects the record of a process about to start. Never throws: a
+  /// failure is logged and the run goes on without a record.
+  Future<RunContext?> _collectRunContext(
+    Session session,
+    ClaudeOptions options, {
+    required String cwd,
+    required String root,
+    required bool aiMemory,
+  }) async {
+    try {
+      // R8: the first start takes what the caller put in the prompt (once:
+      // the map is emptied); a later start (resume, fork) carries what the
+      // conversation already had — from the last record, which survives a
+      // restart — plus the message it is resumed with.
+      final first = _runExtras.remove(session.id);
+      final message = _startMessages.remove(session.id);
+      var carried = const <RunContextItem>[];
+      RunContextExtras? extras = first;
+      if (first == null) {
+        // A fork reads its parent's; a resume (or a start again) its own.
+        final from = options.resumeId ?? session.id;
+        final before = await ref.read(runContextsRepoProvider).bySession(from);
+        if (before.lastOrNull?.context case final last?) {
+          carried = last.of(RunContextGroup.additions);
+          extras = RunContextExtras(
+            stepKind: last.exec(RunExecKeys.stepKind),
+            quotaDivert: last.exec(RunExecKeys.quotaDivert),
+          );
+        }
+      }
+      final input = await _runContextInput(
+        session,
+        permissionMode:
+            options.permissionMode?.cliValue ?? session.permissionMode,
+        cwd: cwd,
+        root: root,
+        aiMemory: aiMemory,
+        extras: extras,
+        startMessage: message,
+      );
+      final ctx = await collectRunContext(input);
+      return carried.isEmpty
+          ? ctx
+          : ctx.merge([
+              for (final i in carried)
+                if (ctx.item(i.group, i.key) == null) i,
+            ]);
+    } catch (e) {
+      debugPrint('sessão ${session.id}: registro do contexto falhou — $e');
+      return null;
+    }
+  }
+
+  /// The [RunContextInput] of [session] in [cwd]: what the collector reads
+  /// at a start, and what "antes de rodar" compares (R12, R14).
+  Future<RunContextInput> _runContextInput(
+    Session session, {
+    required String? permissionMode,
+    required String cwd,
+    required String root,
+    required bool aiMemory,
+    RunContextExtras? extras,
+    String? startMessage,
+  }) async {
+    {
+      final provider = session.provider;
+      String? specPath;
+      var bodies = const <String>[];
+      if (session.specId case final specId?) {
+        final spec = await ref.read(specsRepoProvider).getById(specId);
+        // The worktree's copy (git blob, Ver diff); else the root's, the
+        // one the step prompt read.
+        if (spec?.path case final rel?) {
+          specPath = File('$cwd/$rel').existsSync() ? rel : '$root/$rel';
+        }
+        final todo = {...?session.steps?.split(',').map((s) => s.trim())};
+        if (todo.isNotEmpty) {
+          final rows = await ref.read(specStepsRepoProvider).bySpec(specId);
+          bodies = [
+            for (final r in rows)
+              if (todo.contains(r.step) && r.body != null) r.body!,
+          ];
+        }
+      }
+      final mcp = await _mcpRules();
+      return RunContextInput(
+        root: cwd,
+        // R4: the memory the step prompt read (the workspace root's).
+        memoryRoot: root,
+        home: Platform.environment['HOME'],
+        provider: provider,
+        model: session.model,
+        // Only when already read (the probe is not started for this).
+        cliVersion: ref.exists(providerAvailabilityProvider(provider))
+            ? ref.read(providerAvailabilityProvider(provider)).value?.version
+            : null,
+        effort: session.effort,
+        permissionMode: permissionMode,
+        compactLimit: compactLimitOf(
+          ref.read(runPrefsProvider).autocompactOf(provider),
+        ),
+        agent: session.agentName,
+        stepKind: extras?.stepKind,
+        quotaDivert: extras?.quotaDivert,
+        specPath: specPath,
+        stepBodies: bodies,
+        aiMemory: RunAiMemory(hooksActive: aiMemory),
+        includeSkills: isClaudeCode(provider),
+        mcpServers: _runMcpServers(provider, cwd),
+        mcpRules: mcp,
+        additions: [
+          ...?extras?.additions,
+          if (startMessage != null && startMessage.trim().isNotEmpty)
+            RunAddition('mensagem ao retomar', startMessage),
+        ],
+      );
+    }
+  }
+
+  /// The MCP servers a run of [provider] in [cwd] is configured with, as
+  /// the app knows them before it starts (R6): the Claude Code's seen in
+  /// a `system/init` (Configurações), those the app turns off for its runs
+  /// marked `disabled`; the Codex's `codex mcp list`, when the MCP screen
+  /// already read it (no process is started for the record).
+  List<RunMcpServer> _runMcpServers(String provider, String cwd) {
+    if (isClaudeCode(provider)) {
+      final known = decodeKnownExtensions(
+        ref.read(appSettingsProvider)[AppSettingKeys.knownExtensions],
+      );
+      final off = ref.read(runExtensionsProvider).mcpServers;
+      // The transport, from the `claude mcp list` the app already ran (the
+      // MCP screen, the warm-up after the splash); none is started here.
+      final listed = <String, McpListEntry>{};
+      for (final key in {ref.read(activeWorkspaceProvider)?.path, cwd, null}) {
+        final provider = mcpListProvider(key);
+        if (!ref.exists(provider)) continue;
+        for (final e in ref.read(provider).value ?? const <McpListEntry>[]) {
+          listed.putIfAbsent(e.name, () => e);
+        }
+      }
+      String? transport(String name) => switch (listed[name]) {
+        null => null,
+        final e => e.isHttp ? 'http' : 'stdio',
+      };
+      return [
+        for (final s in known.servers)
+          RunMcpServer(
+            name: s.name,
+            transport: transport(s.name),
+            disabled: off.contains(s.name),
+          ),
+        for (final name in off)
+          if (!known.servers.any((s) => s.name == name))
+            RunMcpServer(name: name, disabled: true),
+      ];
+    }
+    if (provider != 'codex') return const [];
+    for (final key in [codexMcpListProvider(cwd), codexMcpListProvider(null)]) {
+      if (!ref.exists(key)) continue;
+      if (ref.read(key).value case final list?) {
+        return [
+          for (final s in list)
+            RunMcpServer(
+              name: s.name,
+              transport: s.transport.name,
+              disabled: !s.enabled,
+            ),
+        ];
+      }
+    }
+    return const [];
+  }
+
+  /// The input "Refazer etapa" of [step] of [specId] would collect (R14):
+  /// in the folder of its last record, with the provider, model and effort
+  /// of the last attempt (the step's session, the one the redo keeps, an
+  /// escalated one included: "refazer = modelo da última tentativa"), not
+  /// the Orchestrator's plan. Null when the step has no record, its session
+  /// is gone or its worktree was removed.
+  Future<RunContextInput?> runContextInputFor(int specId, String step) async {
+    final records = await ref
+        .read(runContextsRepoProvider)
+        .byStep(specId, step);
+    if (records.isEmpty) return null;
+    final last = records[records.keys.reduce((a, b) => a > b ? a : b)]!;
+    final sid = last.sessionId;
+    if (sid == null) return null;
+    final recorded = await _repo.getById(sid);
+    if (recorded == null) return null;
+    final cwd = recorded.worktreePath;
+    if (!Directory(cwd).existsSync()) return null;
+    // The same session `SpecRunner.redo` takes its model from.
+    final row = await ref.read(specStepsRepoProvider).byStep(specId, step);
+    final kept = row?.sessionId == null || row!.sessionId == sid
+        ? null
+        : await _repo.getById(row.sessionId!);
+    final session = kept == null
+        ? recorded
+        : recorded.copyWith(
+            model: kept.model,
+            effort: Value(kept.effort),
+            provider: kept.provider,
+          );
+    final ws = await ref
+        .read(workspacesRepoProvider)
+        .getById(session.workspaceId);
+    final memory = last.context
+        .of(RunContextGroup.memory)
+        .any((i) => i.summary?.startsWith('hooks ativos') ?? false);
+    return _runContextInput(
+      session,
+      permissionMode: session.permissionMode,
+      cwd: cwd,
+      root: ws?.path ?? cwd,
+      aiMemory: memory,
+    );
+  }
+
+  /// What the process already proved at its start: the Codex's
+  /// `instructionSources` (SPEC-104 R2) and, when the Skills tab has it,
+  /// the `skills/list` of the workspace.
+  RunContext _withStartProof(
+    RunContext ctx,
+    ManagedAgentRun process, {
+    required String cwd,
+    required String root,
+  }) {
+    if (process is! CodexRun) return ctx;
+    var out = ctx;
+    if (process.instructionSources case final sources?) {
+      out = out.withInstructionSources(sources, cwd);
+    }
+    final skills = codexSkillsProvider(root);
+    if (ref.exists(skills)) {
+      if (ref.read(skills).value case CodexSkillsReady(:final inventory)) {
+        out = out.withCodexSkills({
+          for (final s in inventory.skills) s.name: s.enabled,
+        });
+      }
+    }
+    return out;
+  }
+
+  /// Points the saved record to the run event; a record that missed the
+  /// budget is saved now ([late]), pointing to it too.
+  Future<void> _linkRunContext(
+    String id,
+    _Proc p, {
+    required Future<RunContext?>? late,
+    required int runSeq,
+    required String cwd,
+    required String root,
+  }) async {
+    final repo = ref.read(runContextsRepoProvider);
+    try {
+      if (late != null) {
+        var ctx = await late;
+        if (ctx == null) return;
+        ctx = _withStartProof(ctx, p.process, cwd: cwd, root: root);
+        p.context = ctx;
+        p.contextId = await repo.save(ctx, sessionId: id, eventSeq: runSeq);
+        return;
+      }
+      if (p.contextId case final cid?) await repo.setEventSeq(cid, runSeq);
+    } catch (e) {
+      debugPrint('sessão $id: registro do contexto não ligado — $e');
+    }
+  }
+
+  /// Completes the record with the agent's proof (D2) and stores it.
+  Future<void> _proveRunContext(
+    String id,
+    _Proc p,
+    RunContext Function(RunContext) prove,
+  ) async {
+    final ctx = p.context;
+    final cid = p.contextId;
+    if (ctx == null || cid == null) return;
+    final next = prove(ctx);
+    // The proof changes the evidence, which [RunContext.hash] leaves out.
+    if (next.encode() == ctx.encode()) return;
+    p.context = next;
+    try {
+      await ref.read(runContextsRepoProvider).update(cid, next);
+    } catch (e) {
+      debugPrint('sessão $id: prova do contexto não gravada — $e');
+    }
+  }
+
+  /// The record of the current process of [sessionId] (null = none yet):
+  /// the Quadro links it to the step runs (SPEC-121 R11).
+  Future<int?> runContextOf(String sessionId) async {
+    // Never waits on the collection (it is IO; the gate must not hang on
+    // it): the live process's record, else the last saved one.
+    if (_procs[sessionId]?.contextId case final id?) return id;
+    final saved = await ref.read(runContextsRepoProvider).bySession(sessionId);
+    return saved.isEmpty ? null : saved.last.id;
+  }
+
+  Future<int> _appEvent(String id, Map<String, dynamic> json) async {
     final row = await _repo.appendEvent(
       id,
       type: '${json['type']}',
       json: _encode(json),
     );
     _timeline(id).push(UnknownEvent(json), seq: row.seq);
+    return row.seq;
   }
 
   Future<void> _note(

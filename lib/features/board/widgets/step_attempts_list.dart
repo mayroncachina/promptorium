@@ -20,6 +20,14 @@ import '../step_gate.dart';
 /// An execution ends at a row without a reaction that passed or went on
 /// with a failure; a step running again starts a new one.
 List<StepRun> lastStepExecution(Iterable<StepRun> runs, String step) {
+  final executions = _executions(runs, step);
+  final open = executions.last;
+  if (open.any((r) => r.reaction != null)) return open;
+  if (executions.length < 2) return open;
+  return executions[executions.length - 2];
+}
+
+List<List<StepRun>> _executions(Iterable<StepRun> runs, String step) {
   final executions = <List<StepRun>>[[]];
   for (final r in runs) {
     if (r.step != step) continue;
@@ -30,11 +38,15 @@ List<StepRun> lastStepExecution(Iterable<StepRun> runs, String step) {
       executions.add([]);
     }
   }
-  final open = executions.last;
-  if (open.any((r) => r.reaction != null)) return open;
-  if (executions.length < 2) return open;
-  return executions[executions.length - 2];
+  return executions;
 }
+
+/// Every execution of [step] among [runs], oldest first, none empty
+/// (SPEC-121: the list shows the earlier ones too, to compare).
+List<List<StepRun>> stepExecutions(Iterable<StepRun> runs, String step) => [
+  for (final e in _executions(runs, step))
+    if (e.isNotEmpty) e,
+];
 
 /// The attempts of [step] of [specId] in its last execution (see
 /// [lastStepExecution]).
@@ -89,16 +101,30 @@ class StepAttemptsList extends StatelessWidget {
     super.key,
     required this.rows,
     this.trailing,
+    this.leading,
     this.showTotals = true,
+    this.showInitial = false,
+    this.showNote = true,
   });
 
   final List<StepRun> rows;
 
-  /// Extra cell at the end of each attempt (SPEC-121: "contexto mudou").
-  final Widget? Function(StepRun attempt)? trailing;
+  /// Extra cell at the end of each row (SPEC-121: "contexto mudou"):
+  /// [number] 0 is the step's first run, whose row is `rows.first`.
+  final Widget? Function(StepRun row, int number)? trailing;
+
+  /// Cell before the number of each row (SPEC-121: the box to compare).
+  final Widget? Function(StepRun row, int number)? leading;
 
   /// The header with the count, the total tokens and the duration.
   final bool showTotals;
+
+  /// An execution without attempts still shows its row "0 · execução"
+  /// (passed of first, waived, failed) instead of nothing.
+  final bool showInitial;
+
+  /// "A execução inicial não conta para o teto…".
+  final bool showNote;
 
   /// Below this width (the step trace beside the board) each attempt takes
   /// two lines instead of six columns cut to "…".
@@ -113,16 +139,20 @@ class StepAttemptsList extends StatelessWidget {
       for (final r in rows)
         if (r.reaction != null) r,
     ];
-    if (attempts.isEmpty) return const SizedBox.shrink();
+    if (attempts.isEmpty && (!showInitial || rows.isEmpty)) {
+      return const SizedBox.shrink();
+    }
     final end = rows.lastOrNull?.reaction == null ? rows.last : null;
     final tokens = attempts.fold<int>(0, (n, r) => n + (r.attemptTokens ?? 0));
-    final last = attempts.lastWhere(
-      (r) => r.endedAt != null,
-      orElse: () => attempts.first,
-    );
-    final duration = (last.endedAt ?? DateTime.now()).difference(
-      attempts.first.createdAt,
-    );
+    final last = attempts.isEmpty
+        ? null
+        : attempts.lastWhere(
+            (r) => r.endedAt != null,
+            orElse: () => attempts.first,
+          );
+    final duration = last == null
+        ? Duration.zero
+        : (last.endedAt ?? DateTime.now()).difference(attempts.first.createdAt);
     const head = TextStyle(
       fontSize: 10,
       fontWeight: FontWeight.w600,
@@ -140,6 +170,7 @@ class StepAttemptsList extends StatelessWidget {
       Key? key,
       Color? background,
       Widget? extra,
+      Widget? lead,
     }) => Container(
       key: key,
       color: background,
@@ -150,23 +181,32 @@ class StepAttemptsList extends StatelessWidget {
               children: [
                 Row(
                   children: [
+                    ?lead,
                     SizedBox(width: 22, child: cells[0]),
-                    Flexible(child: cells[1]),
+                    // The chip keeps its word on one line (E2E B1: it got
+                    // the leftover of the row and broke letter by letter).
+                    _OneLine(child: cells[1]),
                     const SizedBox(width: 8),
                     Expanded(child: cells[2]),
-                    ?extra,
                   ],
                 ),
                 const SizedBox(height: 3),
                 Padding(
-                  padding: const EdgeInsets.only(left: 22),
+                  padding: EdgeInsets.only(left: lead == null ? 22 : 50),
                   child: Row(
                     children: [
-                      Flexible(child: cells[3]),
-                      const Text(' · ', style: TextStyle(fontSize: 12)),
-                      cells[4],
-                      const Text(' · ', style: TextStyle(fontSize: 12)),
-                      cells[5],
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(child: cells[3]),
+                            const Text(' · ', style: TextStyle(fontSize: 12)),
+                            cells[4],
+                            const Text(' · ', style: TextStyle(fontSize: 12)),
+                            Flexible(child: cells[5]),
+                          ],
+                        ),
+                      ),
+                      ?extra,
                     ],
                   ),
                 ),
@@ -174,12 +214,13 @@ class StepAttemptsList extends StatelessWidget {
             )
           : Row(
               children: [
+                ?lead,
                 SizedBox(width: 22, child: cells[0]),
                 Expanded(
                   flex: 5,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: cells[1],
+                    child: _OneLine(child: cells[1]),
                   ),
                 ),
                 Expanded(flex: 4, child: cells[2]),
@@ -197,7 +238,17 @@ class StepAttemptsList extends StatelessWidget {
       'seguiu' || 'aguardando' || 'rodando' => AppColors.amber,
       _ => AppColors.red,
     };
-    final first = attempts.first;
+    final first = attempts.firstOrNull ?? rows.first;
+    // Row 0 of an execution without attempts: how it ended.
+    final initial = attempts.isNotEmpty
+        ? 'reprovou'
+        : switch (end?.result) {
+            StepRunResult.passed => 'passou',
+            StepRunResult.waived => 'seguiu',
+            null => 'rodando',
+            _ => 'reprovou',
+          };
+    final hasExtra = trailing != null;
     return Column(
       key: const ValueKey('step-attempts'),
       mainAxisSize: MainAxisSize.min,
@@ -209,14 +260,19 @@ class StepAttemptsList extends StatelessWidget {
             child: Row(
               children: [
                 Text('TENTATIVAS · ${attempts.length}', style: head),
-                const Spacer(),
-                Text(
-                  'total ${historyTokens(tokens)} tokens · '
-                  '${formatDuration(duration)}',
-                  key: const ValueKey('step-attempts-total'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'total ${historyTokens(tokens)} tokens · '
+                    '${formatDuration(duration)}',
+                    key: const ValueKey('step-attempts-total'),
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -232,24 +288,47 @@ class StepAttemptsList extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!compact) ...[
-                row([
-                  const Text('#', style: head),
-                  const Text('REAÇÃO', style: head),
-                  const Text('FALHOU', style: head),
-                  const Text('MODELO', style: head),
-                  const Text('TOKENS', style: head),
-                  const Text('RESULTADO', style: head),
-                ]),
+                row(
+                  [
+                    const Text('#', style: head),
+                    const Text('REAÇÃO', style: head),
+                    const Text('FALHOU', style: head),
+                    const Text('MODELO', style: head),
+                    const Text('TOKENS', style: head),
+                    const Text('RESULTADO', style: head),
+                  ],
+                  lead: leading == null ? null : const SizedBox(width: 28),
+                  extra: hasExtra
+                      ? const SizedBox(
+                          width: _extraWidth,
+                          child: Text('CONTEXTO', style: head),
+                        )
+                      : null,
+                ),
                 const Divider(height: 1, color: AppColors.border),
               ],
-              row(key: const ValueKey('step-attempt-0'), [
-                ellipsis('0', mono),
-                ellipsis('execução', cell),
-                ellipsis(first.gateCheck ?? '—', cell),
-                ellipsis(first.model, mono),
-                ellipsis('—', mono),
-                ellipsis('reprovou', cell.copyWith(color: AppColors.red)),
-              ]),
+              row(
+                key: const ValueKey('step-attempt-0'),
+                lead: _lead(first, 0),
+                extra: _extra(first, 0, compact),
+                background: initial == 'passou'
+                    ? AppColors.teal.withValues(alpha: 0.05)
+                    : null,
+                [
+                  ellipsis('0', mono),
+                  ellipsis('execução', cell),
+                  ellipsis(
+                    attempts.isEmpty ? '—' : (first.gateCheck ?? '—'),
+                    cell,
+                  ),
+                  ellipsis(first.model, mono),
+                  ellipsis('—', mono),
+                  ellipsis(
+                    initial,
+                    cell.copyWith(color: outcomeColor(initial)),
+                  ),
+                ],
+              ),
               for (var i = 0; i < attempts.length; i++) ...[
                 const Divider(height: 1, color: AppColors.border),
                 () {
@@ -273,7 +352,8 @@ class StepAttemptsList extends StatelessWidget {
                     background: outcome == 'passou'
                         ? AppColors.teal.withValues(alpha: 0.05)
                         : null,
-                    extra: trailing?.call(a),
+                    lead: _lead(a, i + 1),
+                    extra: _extra(a, i + 1, compact),
                     [
                       ellipsis('${i + 1}', mono),
                       GateReactionChip(reaction, fontSize: 11),
@@ -308,14 +388,52 @@ class StepAttemptsList extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        const Text(
-          'A execução inicial não conta para o teto; só as tentativas.',
-          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-        ),
+        if (showNote && attempts.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          const Text(
+            'A execução inicial não conta para o teto; só as tentativas.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+          ),
+        ],
       ],
     );
   }
+
+  static const _extraWidth = 190.0;
+
+  Widget? _lead(StepRun row, int number) {
+    if (leading == null) return null;
+    return SizedBox(width: 28, child: leading!(row, number));
+  }
+
+  Widget? _extra(StepRun row, int number, bool compact) {
+    if (trailing == null) return null;
+    final w = trailing!(row, number);
+    if (compact) {
+      return w == null
+          ? null
+          : Padding(padding: const EdgeInsets.only(left: 6), child: w);
+    }
+    return SizedBox(
+      width: _extraWidth,
+      child: Align(alignment: Alignment.centerLeft, child: w),
+    );
+  }
+}
+
+/// [child] on one line: shrunk to fit when the cell is narrower than it,
+/// never wrapped.
+class _OneLine extends StatelessWidget {
+  const _OneLine({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: child,
+  );
 }
 
 /// The attempts of [step] of [specId], watched (empty when none).
@@ -329,7 +447,7 @@ class StepAttemptsSection extends ConsumerWidget {
 
   final int specId;
   final String step;
-  final Widget? Function(StepRun attempt)? trailing;
+  final Widget? Function(StepRun row, int number)? trailing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -361,11 +479,16 @@ class StoppedStepSummary extends ConsumerWidget {
     required this.specId,
     required this.step,
     required this.report,
+    this.showList = true,
   });
 
   final int specId;
   final String step;
   final GateReport report;
+
+  /// The list below the sentence; the step trace of Specs has its own,
+  /// with the context of each attempt (SPEC-121 R11).
+  final bool showList;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -424,8 +547,10 @@ class StoppedStepSummary extends ConsumerWidget {
               style: const TextStyle(fontSize: 12, color: AppColors.text),
             ),
           ),
-          const SizedBox(height: 8),
-          StepAttemptsList(rows: rows),
+          if (showList) ...[
+            const SizedBox(height: 8),
+            StepAttemptsList(rows: rows),
+          ],
         ],
       ),
     );

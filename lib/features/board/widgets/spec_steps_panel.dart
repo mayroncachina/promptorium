@@ -21,6 +21,7 @@ import '../spec_runner.dart';
 import 'quota_widgets.dart';
 import 'gate_report_view.dart';
 import 'gate_waived_badge.dart';
+import '../../context/widgets/run_context_views.dart';
 import 'step_attempts_list.dart';
 import 'subagent_status.dart';
 import '../board_screen.dart';
@@ -176,6 +177,9 @@ Future<void> rewindStepAction(
                   ),
                 ),
               ],
+              // SPEC-121 R14: what changed since the last attempt (a line,
+              // never a block).
+              if (redo) RunContextSinceLastLine(specId: spec.id, step: step.id),
             ],
           ),
         ),
@@ -213,10 +217,15 @@ class SpecStepsPanel extends ConsumerWidget {
     super.key,
     required this.specId,
     this.inDialog = false,
+    this.tracedStep,
   });
 
   final int specId;
   final bool inDialog;
+
+  /// The step whose trace is open beside the panel (Specs): its attempts
+  /// and the way to them are there, not here.
+  final String? tracedStep;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -324,84 +333,134 @@ class SpecStepsPanel extends ConsumerWidget {
             ),
           ),
         ],
-        if (steps.any((x) => x.status == StepStatus.needsInput))
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: QuotaWaitPanel(specId: spec.id),
-          ),
         const SizedBox(height: 10),
+        // SPEC-121 (E2E B1): the steps and all that follows them scroll
+        // together above the actions. A fixed list with a tail of
+        // unbounded height (the attempts of a stopped step) overflowed and
+        // was painted over the step trace below it in Specs.
         Expanded(
-          flex: 1,
-          child: steps.isEmpty
-              ? const Center(
-                  child: Text(
-                    'A spec não tem requisitos. Escreva linhas "- R1 · …" na '
-                    'seção Requisitos.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
+          child: SingleChildScrollView(
+            // Until the rows load every step reads as pending: what they
+            // bring, or another spec, is no status change (R9).
+            key: ValueKey('steps-$specId-${stepRows.hasValue}'),
+            padding: const EdgeInsets.only(right: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (steps.any((x) => x.status == StepStatus.needsInput))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: QuotaWaitPanel(specId: spec.id),
+                  ),
+                if (steps.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      'A spec não tem requisitos. Escreva linhas "- R1 · …" '
+                      'na seção Requisitos.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
-                )
-              : ListView.separated(
-                  // Until the rows load every step reads as pending: what
-                  // they bring, or another spec, is no status change (R9).
-                  key: ValueKey('steps-$specId-${stepRows.hasValue}'),
-                  itemCount: steps.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(height: 1, color: AppColors.border),
-                  itemBuilder: (_, i) => _StepRow(
+                for (var i = 0; i < steps.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, color: AppColors.border),
+                  _StepRow(
                     key: ValueKey('step-row-${steps[i].id}'),
                     spec: spec,
                     step: steps[i],
                     inDialog: inDialog,
                   ),
+                ],
+                // SPEC-081 R8: what every origin of the spec cost, below
+                // the steps.
+                if (hasCost)
+                  Padding(
+                    key: const ValueKey('spec-cost-scroll'),
+                    padding: const EdgeInsets.only(top: 12),
+                    child: SpecCostSection(specId: spec.id, sessions: sessions),
+                  ),
+                Builder(
+                  builder: (context) {
+                    final subs = watchSubagentStatuses(
+                      ref,
+                      spec,
+                      steps,
+                      sessions,
+                    );
+                    if (subs.isEmpty) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: SubagentReport(statuses: subs),
+                    );
+                  },
                 ),
-        ),
-        // SPEC-081 R8: what every origin of the spec cost, below the steps.
-        if (hasCost)
-          Flexible(
-            flex: 2,
-            child: SingleChildScrollView(
-              key: const ValueKey('spec-cost-scroll'),
-              padding: const EdgeInsets.only(top: 12, right: 4),
-              child: SpecCostSection(specId: spec.id, sessions: sessions),
+                // SPEC-052 R7: the history of the agent's progress notes.
+                SpecNotesHistory(spec: spec),
+                const SizedBox(height: 12),
+                Material(
+                  color: Colors.transparent,
+                  child: CheckboxListTile(
+                    key: const ValueKey('steps-auto-advance'),
+                    value: spec.autoAdvance,
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    onChanged: (v) => ref
+                        .read(specsRepoProvider)
+                        .setAutoAdvance(spec.id, v ?? true),
+                    title: const Text(
+                      'Avanço automático: etapa concluída abre a próxima',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
+                // SPEC-119 R13: what was tried before the ladder stopped. The step
+                // whose trace is open beside it ([tracedStep]) shows its attempts
+                // there, with the context of each (SPEC-121 R11): not twice.
+                for (final st in steps)
+                  if (st.gateFailed &&
+                      st.status == StepStatus.needsInput &&
+                      st.id != tracedStep)
+                    StoppedStepSummary(
+                      specId: spec.id,
+                      step: st.id,
+                      report: st.gate!,
+                    ),
+                // SPEC-121 R11: the attempts with their context live in the step's
+                // trace (Specs); here, the way there.
+                for (final st in steps)
+                  if (st.gateFailed &&
+                      st.status == StepStatus.needsInput &&
+                      st.id != tracedStep)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: ValueKey('step-context-link-${st.id}'),
+                        onPressed: () {
+                          ref
+                              .read(selectedSpecProvider.notifier)
+                              .select(spec.id);
+                          ref
+                              .read(selectedStepProvider.notifier)
+                              .select(spec.id, st.id);
+                          ref
+                              .read(navigationProvider.notifier)
+                              .go(AppSection.specs);
+                          if (inDialog) Navigator.of(context).maybePop();
+                        },
+                        child: Text(
+                          'Tentativas e contexto de ${st.id}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+              ],
             ),
           ),
-        Builder(
-          builder: (context) {
-            final subs = watchSubagentStatuses(ref, spec, steps, sessions);
-            if (subs.isEmpty) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: SubagentReport(statuses: subs),
-            );
-          },
         ),
-        // SPEC-052 R7: the history of the agent's progress notes.
-        SpecNotesHistory(spec: spec),
-        const SizedBox(height: 12),
-        Material(
-          color: Colors.transparent,
-          child: CheckboxListTile(
-            key: const ValueKey('steps-auto-advance'),
-            value: spec.autoAdvance,
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            onChanged: (v) =>
-                ref.read(specsRepoProvider).setAutoAdvance(spec.id, v ?? true),
-            title: const Text(
-              'Avanço automático: etapa concluída abre a próxima',
-              style: TextStyle(fontSize: 12),
-            ),
-          ),
-        ),
-        // SPEC-119 R13: what was tried before the ladder stopped.
-        for (final st in steps)
-          if (st.gateFailed && st.status == StepStatus.needsInput)
-            StoppedStepSummary(specId: spec.id, step: st.id, report: st.gate!),
         const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.end,
