@@ -289,35 +289,43 @@ void showNeedToast(
             children: [
               Icon(icon, size: 16, color: AppColors.teal),
               const SizedBox(width: 10),
+              // The action and the item wrap (up to 2 lines) and the note
+              // goes under them: on one line they cut each other (E2E M7).
               Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
                       TextSpan(
-                        text: strong,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        children: [
+                          TextSpan(
+                            text: strong,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          TextSpan(text: rest),
+                        ],
                       ),
-                      TextSpan(text: rest),
+                      key: const ValueKey('need-toast-text'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (note != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        note,
+                        key: const ValueKey('need-toast-note'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                     ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  ],
                 ),
               ),
-              if (note != null) ...[
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    note,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
               if (undoable) ...[
                 const SizedBox(width: 12),
                 const StepKbd('U'),
@@ -401,7 +409,9 @@ class NeedBoxActions {
       );
       return;
     }
-    if (!await confirmDismissNeed(context, item)) return;
+    if (needsDismissConfirm(item) && !await confirmDismissNeed(context, item)) {
+      return;
+    }
     await dismissNeed(ref.read, item);
     if (!context.mounted) return;
     showNeedToast(
@@ -413,7 +423,15 @@ class NeedBoxActions {
   }
 
   Future<void> undo() async {
-    if (!await undoLastNeed(ref.read) || !context.mounted) return;
+    final key = ref.read(needLastActionProvider)?.undo.key;
+    if (!await undoLastNeed(ref.read)) return;
+    // The item comes back selected: `A` / `R` / `D` act on it, not on
+    // whatever the index pointed at while it was out (E2E M5).
+    if (key != null) {
+      final s = ref.read(needSelectionProvider);
+      ref.read(needSelectionProvider.notifier).set((key: key, index: s.index));
+    }
+    if (!context.mounted) return;
     showNeedToast(context, 'Desfeito', ' · o item voltou para a caixa');
   }
 
@@ -475,6 +493,19 @@ class _NeedsMeKeysState extends ConsumerState<NeedsMeKeys> {
             ctx.findAncestorWidgetOfExactType<EditableText>() != null);
   }
 
+  /// After a filter: the item the detail shows is selected by its key, so
+  /// an item coming back (an undo landing late) does not move the
+  /// selection under the next key (E2E M5).
+  void _pinSelection() {
+    final items = ref.read(needsMeShownProvider);
+    final current = selectedNeedOf(items, ref.read(needSelectionProvider));
+    if (current == null) return;
+    ref.read(needSelectionProvider.notifier).set((
+      key: current.key,
+      index: items.indexOf(current),
+    ));
+  }
+
   void _move(List<NeedItem> items, int by) {
     if (items.isEmpty) return;
     final s = ref.read(needSelectionProvider);
@@ -513,10 +544,12 @@ class _NeedsMeKeysState extends ConsumerState<NeedsMeKeys> {
     };
     if (bands[k] case final i?) {
       ref.read(needBandFilterProvider.notifier).set(NeedBand.values[i]);
+      _pinSelection();
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.digit0) {
       ref.read(needBandFilterProvider.notifier).set(null);
+      _pinSelection();
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.keyU) {

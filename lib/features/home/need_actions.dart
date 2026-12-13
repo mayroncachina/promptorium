@@ -89,7 +89,10 @@ String needOpenLabel(NeedItem item) => switch (item.kind) {
   NeedKind.duel => 'Abrir Comparar A/B',
   NeedKind.questions => 'Responder na Specs',
   NeedKind.bug => 'Abrir na aba Bugs',
-  NeedKind.issue => 'Abrir no Quadro',
+  NeedKind.issue =>
+    item.target.section == AppSection.specs
+        ? 'Abrir na Specs'
+        : 'Abrir no Quadro',
   NeedKind.debtSuggestion ||
   NeedKind.piggyback ||
   NeedKind.decision => 'Abrir em Débitos',
@@ -280,6 +283,7 @@ Future<void> snoozeNeed(
   NeedItem item,
   NeedSnoozeOption option,
 ) async {
+  read(needPendingHiddenProvider.notifier).add(item.key, item.stamp);
   final undo = await read(needSnoozeActionsProvider).snooze(item, option);
   read(needLastActionProvider.notifier).set(NeedLastAction(undo));
 }
@@ -301,6 +305,9 @@ String needDismissReason(NeedItem item) => switch (item.kind) {
 /// ([NeedNotDismissible] otherwise). A debt suggestion is refused through
 /// SPEC-112, the same as "Descartar" of the suggestions strip.
 Future<void> dismissNeed(Reader read, NeedItem item) async {
+  if (item.dismissible) {
+    read(needPendingHiddenProvider.notifier).add(item.key, item.stamp);
+  }
   final undo = await read(needSnoozeActionsProvider)
       .dismiss(item, reason: needDismissReason(item));
   final link = item.kind == NeedKind.debtSuggestion ? item.debtLink?.id : null;
@@ -314,6 +321,7 @@ Future<bool> undoLastNeed(Reader read) async {
   final last = read(needLastActionProvider);
   if (last == null) return false;
   read(needLastActionProvider.notifier).set(null);
+  read(needPendingHiddenProvider.notifier).remove(last.undo.key);
   await read(needSnoozeActionsProvider).undo(last.undo);
   if (last.refusedLink case final link?) {
     await read(debtServiceProvider).restoreSuggestion(link);
@@ -324,6 +332,7 @@ Future<bool> undoLastNeed(Reader read) async {
 /// "Desfazer" of the tab "Dispensados" (R11): the item is back, and a
 /// refused suggestion is pending again.
 Future<void> undoDismissedNeed(Reader read, NeedSnoozed s) async {
+  read(needPendingHiddenProvider.notifier).remove(s.key);
   await read(needSnoozeActionsProvider).undoDismiss(s.key);
   if (needDebtLinkOf(s.key) case final link?) {
     await read(debtServiceProvider).restoreSuggestion(link);
@@ -334,6 +343,7 @@ Future<void> undoDismissedNeed(Reader read, NeedSnoozed s) async {
 
 /// "Trazer de volta" of the tab "Adiados" (R10).
 Future<void> bringBackNeed(Reader read, NeedSnoozed s) async {
+  read(needPendingHiddenProvider.notifier).remove(s.key);
   await read(needSnoozeActionsProvider).bringBack(s.key);
   final last = read(needLastActionProvider);
   if (last?.undo.key == s.key) read(needLastActionProvider.notifier).set(null);
@@ -592,6 +602,13 @@ const sectionTitleMuted = TextStyle(
   letterSpacing: .7,
   color: AppColors.textMuted,
 );
+
+/// Whether `D` asks first (R11): only where dismissing touches the source
+/// or can be mistaken for it, a debt suggestion (refused) and a finding
+/// (still new in Bugs). The rest of the bands 3 and 4 only leaves the box,
+/// with `U` to undo.
+bool needsDismissConfirm(NeedItem item) =>
+    item.kind == NeedKind.debtSuggestion || item.kind == NeedKind.bug;
 
 /// The confirmation of `D` (canvas 6). True = dismiss.
 Future<bool> confirmDismissNeed(BuildContext context, NeedItem item) async {

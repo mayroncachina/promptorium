@@ -1121,6 +1121,7 @@ class ActivityGroup {
     required this.name,
     required this.items,
     this.label,
+    this.forYou,
   });
 
   final int workspaceId;
@@ -1130,7 +1131,15 @@ class ActivityGroup {
   /// `Autopilot 2/3`, `Corrigir CI automático`.
   final String? label;
 
-  int get needsYou => items.where((a) => a.needsYou).length;
+  /// The ids the tab "Para você" shows (SPEC-123 R15, from the box); null =
+  /// [Activity.needsYou], as before.
+  final Set<String>? forYou;
+
+  /// "1 precisa de você" of the header: the same count as the tab "Para
+  /// você" (a snoozed item or a PR of the band 2 does not count).
+  int get needsYou => forYou == null
+      ? items.where((a) => a.needsYou).length
+      : items.where((a) => forYou!.contains(a.id)).length;
   bool get hasError => items.any((a) => a.error);
 }
 
@@ -1179,6 +1188,7 @@ List<ActivityGroup> groupActivities(
         name: names[e.key]!,
         items: e.value..sort(compareActivities),
         label: labels[e.key],
+        forYou: forYou,
       ),
   ];
   int pos(int id) {

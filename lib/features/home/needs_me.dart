@@ -20,6 +20,7 @@ import '../bugs/widgets/bug_screen_providers.dart'
     show bugFindingsProvider, bugScansProvider;
 import '../debts/debt_board.dart'
     show DebtRowView, DecisionRowView, debtBoardProvider, debtKeyOf;
+import '../issues/issue_state_watcher.dart' show issueStateWatcherProvider;
 import '../issues/issue_status_cache.dart';
 import '../notifications/alert_target.dart';
 import '../prompt/conversation_manager.dart';
@@ -409,8 +410,16 @@ class NeedCounts {
 
 // --- providers -----------------------------------------------------------------
 
-/// The specs whose "Executar" warned of open questions (R4): they enter the
-/// box until they run or the questions are answered.
+/// How many open questions the spec file [text] has (R4); 0 without a
+/// file.
+int openQuestionsCount(String? text) =>
+    text == null ? 0 : SpecDocument.parse(text).openQuestions.length;
+
+/// The specs about to run with open questions that the app warned of (R4):
+/// the manual "Executar" that showed the warning and was not run anyway,
+/// and the specs the Autopilot, "Executar tudo" or the palette started with
+/// questions open (nobody saw them). They stay in the box until the
+/// questions are answered, the person runs it anyway or the spec is done.
 class NeedRunWarnings extends Notifier<Set<int>> {
   @override
   Set<int> build() => const {};
@@ -421,6 +430,14 @@ class NeedRunWarnings extends Notifier<Set<int>> {
 
   void clear(int specId) {
     if (state.contains(specId)) state = {...state}..remove(specId);
+  }
+
+  /// The spec [specId] is about to run with the file [text]: warns when it
+  /// has open questions, clears when it has none. Returns how many.
+  int check(int specId, String? text) {
+    final n = openQuestionsCount(text);
+    n > 0 ? warn(specId) : clear(specId);
+    return n;
   }
 }
 
@@ -477,6 +494,19 @@ final needOpenQuestionsProvider = FutureProvider.autoDispose
       }
     });
 
+/// Whether the box starts the check of the issues by itself (off under
+/// `flutter test`, where it would call the host).
+final needWatchesIssuesProvider = Provider<bool>(
+  (ref) => !Platform.environment.containsKey('FLUTTER_TEST'),
+);
+
+/// The first check of the issues of a workspace and the timer of 10 min
+/// (SPEC-116 R18), started by the box: a cancelled issue enters it without
+/// opening the Quadro (criterion 2). Once per workspace while the app runs.
+final needIssueWatchProvider = FutureProvider.family<int, int>(
+  (ref, workspaceId) => ref.read(issueStateWatcherProvider).watch(workspaceId),
+);
+
 /// The inputs of every open workspace.
 final needsMeInputProvider = Provider.autoDispose<List<NeedsMeWorkspace>>((
   ref,
@@ -509,6 +539,10 @@ final needsMeInputProvider = Provider.autoDispose<List<NeedsMeWorkspace>>((
           )
           .value;
       if (q != null) questions[s.id] = q;
+    }
+    if (ref.watch(needWatchesIssuesProvider) &&
+        specs.any((s) => s.issueNumber != null)) {
+      ref.listen(needIssueWatchProvider(ws.id), (_, _) {});
     }
     final issues = <int, CachedIssueStatus>{};
     final kept = <int, String>{};

@@ -385,6 +385,43 @@ void main() {
     });
   });
 
+  group('E2E M4 · confirmação só onde a spec pede', () {
+    test('sugestão de débito e achado pedem; o resto das faixas 3 e 4 não', () {
+      expect(needsDismissConfirm(item(NeedKind.debtSuggestion)), isTrue);
+      expect(needsDismissConfirm(item(NeedKind.bug)), isTrue);
+      expect(needsDismissConfirm(item(NeedKind.questions)), isFalse);
+    });
+
+    boxTest('D numa pergunta em aberto dispensa direto, com U', (tester) async {
+      final c = await pumpBox(tester);
+      final q = item(NeedKind.questions);
+      c.read(needSelectionProvider.notifier).set((key: q.key, index: 0));
+      await settle(tester, 2);
+      await _press(tester, LogicalKeyboardKey.keyD);
+      expect(find.byKey(_k('need-dismiss-dialog')), findsNothing);
+      expect(find.byKey(_k('need-item-${q.key}')), findsNothing);
+      expect(find.byKey(_k('need-toast')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(_k('need-tab-count-dismissed'))).data,
+        '1',
+      );
+      // Move away, then U: the item comes back selected (E2E M5).
+      c.read(needSelectionProvider.notifier).set((
+        key: items.first.key,
+        index: 0,
+      ));
+      await _press(tester, LogicalKeyboardKey.keyU);
+      expect(find.byKey(_k('need-item-${q.key}')), findsOneWidget);
+      expect(c.read(needSelectionProvider).key, q.key);
+      // A band filter pins the selection by key: the item shown stays the
+      // one `A` / `R` act on.
+      await _press(tester, LogicalKeyboardKey.digit1);
+      final shown = c.read(needsMeShownProvider);
+      expect(c.read(needSelectionProvider).key, shown.first.key);
+      await _press(tester, LogicalKeyboardKey.digit0);
+    });
+  });
+
   group('R12 · empty', () {
     boxTest('"Nada esperando por você" with the next snoozed to come back', (
       tester,
@@ -470,7 +507,15 @@ void main() {
         (g) => g.title == 'Caixa · Para você',
       );
       final keys = [for (final e in box.entries) e.keys];
-      for (final k in ['Ctrl+J', 'J · K · ↓↑', 'Enter', 'A · R', 'S', 'D', 'U']) {
+      for (final k in [
+        'Ctrl+J',
+        'J · K · ↓↑',
+        'Enter',
+        'A · R',
+        'S',
+        'D',
+        'U',
+      ]) {
         expect(keys, contains(k));
       }
       expect(filterShortcuts('adiar').single.title, 'Caixa · Para você');
