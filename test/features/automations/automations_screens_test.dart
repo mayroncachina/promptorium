@@ -11,6 +11,7 @@ import 'package:promptorium/features/automations/automation_migration.dart';
 import 'package:promptorium/features/automations/automation_preview.dart';
 import 'package:promptorium/features/automations/automation_rule.dart';
 import 'package:promptorium/features/automations/automation_switches.dart';
+import 'package:promptorium/features/automations/automation_store.dart';
 import 'package:promptorium/features/automations/automations_backend.dart';
 import 'package:promptorium/features/automations/widgets/automation_activities.dart';
 import 'package:promptorium/features/automations/widgets/automation_history.dart';
@@ -125,6 +126,52 @@ void main() {
     expect(find.byKey(const ValueKey('automation-editor')), findsNothing);
   });
 
+  test('histórico: a contagem de eventos não se repete (M4)', () {
+    AutomationRunRecord run(int events, String summary) => fixtureRun(
+      'x',
+      'bugs-apos-merge',
+      'Bugs depois do merge',
+      AutomationEvent.merge,
+      AutomationAction.bugFinder,
+      fixtureNow,
+      events: events,
+      summary: summary,
+    );
+    // The engine's summary of a recovered group already has the count.
+    expect(
+      automationRunEventsLine(run(2, '2 eventos · 241b14c · Merge x')),
+      '2 eventos · 241b14c · Merge x',
+    );
+    expect(automationRunEventsLine(run(2, 'tag v2')), '2 eventos · tag v2');
+    expect(automationRunEventsLine(run(1, 'tag v2')), 'tag v2');
+  });
+
+  testWidgets('modelo em Nova regra guarda o id do modelo (M2)', (
+    tester,
+  ) async {
+    final backend = await pumpTab(
+      tester,
+      fixtureView(
+        statuses: [
+          for (final s in fixtureStatuses())
+            if (s.entry.id != 'bugs-apos-merge') s,
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('automations-new')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('automation-template-bugs-apos-merge')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('automation-templates-use')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('automation-editor-save')));
+    await tester.pumpAndSettle();
+    // Not `bugs-depois-do-merge`: the box of the Bugs tab finds it.
+    expect(backend.saved.single.id, 'bugs-apos-merge');
+  });
+
   testWidgets('editor: trocar o evento troca a ação inválida (R4)', (
     tester,
   ) async {
@@ -141,6 +188,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('automation-editor-save')));
+    await tester.pumpAndSettle();
+    // M3: the rule is on here; another event says what it drops first.
+    expect(
+      find.byKey(const ValueKey('automation-editor-event-change')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('recomeça'), findsOneWidget);
+    expect(backend.saved, isEmpty);
+    await tester.tap(
+      find.byKey(const ValueKey('automation-editor-event-change-go')),
+    );
     await tester.pumpAndSettle();
     final saved = backend.saved.single;
     expect(saved.id, 'ci-falhou-corrigir');
@@ -479,6 +537,43 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(backend.calls.last, 'save:bugs-toda-semana');
+  });
+
+  testWidgets('Rodar sozinho reconhece a regra pelo conteúdo, não só pelo id '
+      '(M2)', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // Created in "Nova regra" before the fix: the id came from the name.
+    const yaml = '''
+automacoes:
+  - id: bugs-depois-do-merge
+    nome: Bugs depois do merge
+    quando: merge-na-main
+    faca: bug-finder
+    com: { profundidade: rapida }
+    modo: automatico
+''';
+    final backend = FakeAutomationsBackend(
+      fixtureView(statuses: fixtureStatuses(yaml: yaml)),
+    );
+    await tester.pumpWidget(
+      automationsHarness(
+        backend,
+        SingleChildScrollView(
+          child: BugRunAloneBox(workspace: fixtureWs, now: fixtureNow),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final box = find.byKey(
+      const ValueKey('bug-run-alone-check-bugs-apos-merge'),
+    );
+    expect(tester.widget<Checkbox>(box).value, isTrue);
+    // Unchecking turns the existing rule off: no second rule.
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(backend.calls, ['off:bugs-depois-do-merge']);
   });
 }
 

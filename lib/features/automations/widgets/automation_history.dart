@@ -373,7 +373,7 @@ class _HistoryRow extends StatelessWidget {
               style: TextStyle(fontSize: 12.5, color: dim),
             ),
             Text(
-              r.events > 1 ? '${r.events} eventos · ${r.summary}' : r.summary,
+              automationRunEventsLine(r),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, color: dim),
@@ -440,4 +440,14 @@ class _HistoryRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The events of a run in the history (M4): the engine's summary of a group
+/// already starts with "N eventos" (a recovered run); the count goes in
+/// front only when it does not.
+String automationRunEventsLine(AutomationRunRecord r) {
+  if (r.events <= 1) return r.summary;
+  final count = '${r.events} eventos';
+  if (r.summary.startsWith(count)) return r.summary;
+  return r.summary.isEmpty ? count : '$count · ${r.summary}';
 }

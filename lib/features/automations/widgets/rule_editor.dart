@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/providers.dart';
 import '../../../ui/theme/tokens.dart';
+import '../../../ui/widgets/app_dialog.dart';
 import '../../bugs/bug_contract.dart' show BugFocus, BugScanDepth;
 import '../../bugs/widgets/bug_style.dart'
     show BugSegmented, BugToggleChip, bugFocusShort;
@@ -122,6 +123,13 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
   String get _id {
     if (_editing) return widget.initial!.id;
     final name = _name.text.trim();
+    // A template keeps its id while its name is kept (the box "Depois do
+    // merge" of the Bugs tab finds `bugs-apos-merge`, not one named after
+    // "Bugs depois do merge").
+    if (widget.initial case final t?
+        when name == t.name.trim() && !widget.takenIds.contains(t.id)) {
+      return t.id;
+    }
     return AutomationRule.idFor(
       name.isEmpty ? (widget.initial?.id ?? 'regra') : name,
       widget.takenIds,
@@ -204,6 +212,8 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
       setState(() => _error = 'Os tetos precisam ser de 1 mil tokens ou mais.');
       return;
     }
+    if (!await _confirmEventChange()) return;
+    if (!mounted) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -223,6 +233,62 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
     if (!mounted) return;
     ref.invalidate(automationsViewProvider(widget.workspace));
     widget.onClose();
+  }
+
+  /// M3: a rule on here that changes its event starts over: the point it
+  /// would continue from and its events waiting are of the old event. Says
+  /// so before saving (another cap, a rename or new conditions keep them).
+  Future<bool> _confirmEventChange() async {
+    final before = widget.initial;
+    if (!_editing || before == null || before.event == _event) return true;
+    final view = ref.read(automationsViewProvider(widget.workspace)).value;
+    final on =
+        view?.statuses.any((s) => s.entry.id == before.id && s.enabledHere) ??
+        false;
+    if (!on) return true;
+    final waiting =
+        view?.waiting
+            .where((w) => w.ruleId == before.id)
+            .fold<int>(0, (n, w) => n + w.events) ??
+        0;
+    return await showAppDialog<bool>(
+          context: context,
+          barrierColor: AppColors.scrim,
+          builder: (context) => AlertDialog(
+            key: const ValueKey('automation-editor-event-change'),
+            backgroundColor: AppColors.panel,
+            title: const Text(
+              'Trocar o evento da regra?',
+              style: TextStyle(fontSize: 15),
+            ),
+            content: Text(
+              [
+                'A regra passa de “${before.event.label}” para '
+                    '“${_event.label}” e recomeça: o ponto de onde ela '
+                    'continuaria é descartado',
+                if (waiting > 0)
+                  ', com ${waiting == 1 ? '1 evento esperando' : '$waiting eventos esperando'}',
+                '. Ela só olha o que acontecer daqui em diante.',
+              ].join(),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                key: const ValueKey('automation-editor-event-change-go'),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Trocar e salvar'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/claude/claude_args.dart';
+import '../../core/providers/agent_event.dart' show AssistantMessage, Usage;
 import '../../core/providers/agent_provider.dart' show AgentAccess;
 import '../../core/providers/structured_run.dart';
 import '../../core/git/git_service.dart';
@@ -323,6 +324,28 @@ String prReviewerPrompt({
 /// structured verdict. "corrigir" with rounds left → a `REVn` step with the
 /// comments runs like any step (gate included) and the reviewer runs again;
 /// "aprovar" or no rounds left → the user's Review.
+/// The cap of a round started by a rule (SPEC-120 R9): the tokens the
+/// round spent so far and whether it stopped at [cap].
+class AutoReviewBudget {
+  AutoReviewBudget(this.cap);
+
+  final int cap;
+  int spent = 0;
+  bool capped = false;
+  final Completer<void> _stop = Completer<void>();
+  final Set<String> _seen = {};
+
+  /// One answer of the model (counted once per `message.id`).
+  void add(String messageId, Usage usage) {
+    if (!_seen.add(messageId)) return;
+    spent += usage.total;
+    if (spent >= cap && !capped) {
+      capped = true;
+      if (!_stop.isCompleted) _stop.complete();
+    }
+  }
+}
+
 class AutoReviewer {
   AutoReviewer(this._ref);
 
@@ -341,13 +364,26 @@ class AutoReviewer {
 
   /// [providerOnce]: "Revisar com o … desta vez" after a failure (R2): this
   /// round only, the config never changes.
-  Future<void> review(int specId, {String? providerOnce}) async {
+  ///
+  /// [budget]: the round of a rule (SPEC-120) stops at its cap and the
+  /// spec goes to the person with the reason.
+  Future<void> review(
+    int specId, {
+    String? providerOnce,
+    AutoReviewBudget? budget,
+  }) async {
     if (!_running.add(specId)) return;
     try {
-      await _review(specId, providerOnce: providerOnce);
+      await _review(specId, providerOnce: providerOnce, budget: budget);
     } on ReviewerRunFailure catch (e) {
       debugPrint('revisor automático de $specId: $e');
-      await _handOver(specId, failure: e.message, provider: e.provider);
+      await _handOver(
+        specId,
+        failure: budget != null && budget.capped
+            ? 'parou no teto de ${budget.cap} tokens da automação'
+            : e.message,
+        provider: e.provider,
+      );
     } catch (e) {
       debugPrint('revisor automático de $specId: $e');
       await _handOver(specId, failure: '$e');
@@ -380,7 +416,11 @@ class AutoReviewer {
     }
   }
 
-  Future<void> _review(int specId, {String? providerOnce}) async {
+  Future<void> _review(
+    int specId, {
+    String? providerOnce,
+    AutoReviewBudget? budget,
+  }) async {
     final specs = _ref.read(specsRepoProvider);
     final spec = await specs.getById(specId);
     if (spec == null || spec.worktreePath == null) return;
@@ -445,6 +485,19 @@ class AutoReviewer {
           cwd: spec.worktreePath!,
           // R6: on the Codex the limit is the time (turn/interrupt).
           timeout: timeout,
+          // SPEC-120 R9: the cap of the rule's run.
+          cancelled: budget?._stop.future,
+          onEvent: budget == null
+              ? null
+              : (e) {
+                  if (e is! AssistantMessage) return;
+                  final m = e.json['message'];
+                  if (m is! Map || m['usage'] is! Map) return;
+                  budget.add(
+                    e.messageId,
+                    Usage.fromJson((m['usage'] as Map).cast<String, dynamic>()),
+                  );
+                },
           // SPEC-081 R2: the reviewer of the spec, by round.
           specId: specId,
           usageSource: UsageSource.revisor,

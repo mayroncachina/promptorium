@@ -9,6 +9,7 @@ import '../../../ui/shell/navigation.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../sessions/widgets/session_style.dart' show SmallButton;
 import '../automation_migration.dart';
+import '../automation_switches.dart' show AutomationsFileWatch;
 import '../automation_templates.dart';
 import 'automation_dialogs.dart' show automationLegacyKey;
 import '../automations_backend.dart';
@@ -36,6 +37,34 @@ class BugRunAloneBox extends ConsumerStatefulWidget {
 class _BugRunAloneBoxState extends ConsumerState<BugRunAloneBox> {
   var _busy = false;
 
+  /// M1: a rule written by hand shows up here too.
+  late AutomationsFileWatch _watch;
+
+  void _onFileChanged() {
+    if (mounted) ref.invalidate(automationsViewProvider(widget.workspace));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _watch = AutomationsFileWatch(widget.workspace.path, _onFileChanged);
+  }
+
+  @override
+  void didUpdateWidget(BugRunAloneBox old) {
+    super.didUpdateWidget(old);
+    if (old.workspace.path != widget.workspace.path) {
+      _watch.dispose();
+      _watch = AutomationsFileWatch(widget.workspace.path, _onFileChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _watch.dispose();
+    super.dispose();
+  }
+
   Future<void> _toggle(
     AutomationsView view,
     AutomationTemplate t,
@@ -44,11 +73,11 @@ class _BugRunAloneBoxState extends ConsumerState<BugRunAloneBox> {
     if (_busy) return;
     setState(() => _busy = true);
     final backend = ref.read(automationsBackendProvider);
-    final existing = view.statuses
-        .where((s) => s.entry.id == t.id)
-        .firstOrNull
-        ?.entry
-        .rule;
+    final existing = automationTemplateRule(
+      t,
+      view.statuses,
+      (s) => s.entry.rule,
+    )?.entry.rule;
     try {
       if (existing != null) {
         await backend.setEnabled(widget.workspace, existing, on);
@@ -70,12 +99,14 @@ class _BugRunAloneBoxState extends ConsumerState<BugRunAloneBox> {
         .where((i) => i.kind == LegacyAutomationKind.bugSchedule)
         .firstOrNull;
     Widget box(AutomationTemplate t, String label) {
-      final status = view?.statuses
-          .where((s) => s.entry.id == t.id)
-          .firstOrNull;
+      // By the content too (M2): a rule created from the template in "Nova
+      // regra", or by hand, under another id, is this box's.
+      final status = view == null
+          ? null
+          : automationTemplateRule(t, view.statuses, (s) => s.entry.rule);
       final rule = status?.entry.rule ?? t.rule;
       final on = status?.enabledHere ?? false;
-      final last = view?.lastRuns[t.id];
+      final last = view?.lastRuns[status?.entry.id ?? t.id];
       return Container(
         key: ValueKey('bug-run-alone-${t.id}'),
         padding: const EdgeInsets.all(12),

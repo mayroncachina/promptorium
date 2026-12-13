@@ -233,7 +233,15 @@ abstract final class LegacyAutomations {
     final alone = body.nodes.length == 1;
     final start = alone ? sectionKey!.span.start.line : itemKey.span.start.line;
     final end = alone ? endLine(body) : endLine(value);
-    lines.removeRange(start, end.clamp(start, lines.length));
+    var stop = end.clamp(start, lines.length);
+    // M5: the span of a block runs up to the next key, over the comments
+    // (and blank lines) written above it: they belong to what follows.
+    while (stop > start + 1) {
+      final t = lines[stop - 1].trim();
+      if (t.isNotEmpty && !t.startsWith('#')) break;
+      stop--;
+    }
+    lines.removeRange(start, stop);
     return lines.join('\n');
   }
 

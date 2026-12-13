@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/bugs/widgets/bug_finding_detail.dart';
 import 'package:promptorium/features/bugs/widgets/bug_issues_dialog.dart';
+import 'package:promptorium/features/bugs/widgets/bug_scan_form.dart'
+    show bugAgentModelLabel;
 import 'package:promptorium/features/bugs/widgets/bugs_tab.dart';
 import 'package:promptorium/features/settings/settings_sections.dart';
 import 'package:promptorium/ui/shell/navigation.dart';
@@ -13,6 +15,21 @@ import 'bug_fakes.dart';
 /// SPEC-117 T3: the screens of the bug finder (R1, R9, R11–R13) with fakes
 /// of the contract.
 void main() {
+  test('o modelo e o esforço mostrados são os de Configurações (M9)', () {
+    expect(bugAgentModelLabel(const {}, 'claude'), 'opus · esforço alto');
+    expect(
+      bugAgentModelLabel(const {
+        'claude.model.bugFinder': 'haiku',
+        'claude.effort.bugFinder': 'low',
+      }, 'claude'),
+      'haiku · esforço baixo',
+    );
+    expect(
+      bugAgentModelLabel(const {}, 'codex'),
+      'modelo padrão · esforço padrão',
+    );
+  });
+
   Finder key(String k) => find.byKey(ValueKey(k));
 
   BugHarness withFindings() => BugHarness(

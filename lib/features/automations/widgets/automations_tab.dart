@@ -67,10 +67,33 @@ class _AutomationsTabState extends ConsumerState<AutomationsTab> {
 
   Workspace get _ws => widget.workspace;
 
+  /// M1: the tab follows config.yml (a rule by hand, a teammate's commit).
+  late AutomationsFileWatch _watch;
+
   @override
   void initState() {
     super.initState();
+    _watch = AutomationsFileWatch(_ws.path, _onFileChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _consumeRequest());
+  }
+
+  @override
+  void didUpdateWidget(AutomationsTab old) {
+    super.didUpdateWidget(old);
+    if (old.workspace.path != _ws.path) {
+      _watch.dispose();
+      _watch = AutomationsFileWatch(_ws.path, _onFileChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _watch.dispose();
+    super.dispose();
+  }
+
+  void _onFileChanged() {
+    if (mounted) _reload();
   }
 
   void _consumeRequest() {
@@ -994,8 +1017,26 @@ class _Side extends ConsumerWidget {
                           style: const TextStyle(fontSize: 12.5),
                         ),
                       ),
-                      if (automationTemplateInUse(t, rules))
-                        const AutomationTag('em uso', color: AppColors.teal)
+                      // M8: the rule of the file that does it says whether
+                      // it is in use (on here) or only in the file.
+                      if (automationTemplateRule(
+                            t,
+                            view.statuses,
+                            (s) => s.entry.rule,
+                          )
+                          case final s?)
+                        Tooltip(
+                          message: 'Regra ${s.entry.rule!.name}',
+                          child: s.enabledHere
+                              ? const AutomationTag(
+                                  'em uso',
+                                  color: AppColors.teal,
+                                )
+                              : const AutomationTag(
+                                  'no arquivo · desligada',
+                                  color: AppColors.textSecondary,
+                                ),
+                        )
                       else
                         SmallButton(
                           key: ValueKey('automations-use-${t.id}'),

@@ -91,6 +91,8 @@ As regras rodam **só com o app aberto**, como o agendamento do bug finder (SPEC
       teto-dia: 200000
   ```
 
+  As chaves que o editor grava são estas. `quando:` aceita `merge-na-main`, `issue-fechada`, `ci-falhou`, `pr-comentario`, `nova-tag`, `spec-criada` e `horario`. `faca:` aceita `bug-finder`, `critica`, `revisar`, `corrigir-ci`, `rodar-ci` e `avisar`. Escritos à mão, o app também lê os apelidos `bugs`, `critica-de-abordagem`, `revisao`, `revisar-de-novo`, `rodar-ci-de-novo` e `so-avisar`, mas o editor grava sempre a chave canônica.
+
   O editor grava no arquivo sem perder comentários nem a ordem das outras seções, como o `ProjectConfig` já faz. Um `config.yml` inválido mostra o erro na aba e desliga só a regra com problema.
 - R18 · **Ligar na máquina.** Uma regra que chega pelo repositório (um colega a commitou) começa **desligada nesta máquina**, com o aviso "Regra nova do projeto: ligar?". O estado ligada ou desligada fica no `app_settings`, por workspace e por regra.
 - R18b · **Regra alterada no projeto.** Ao ligar uma regra (ou salvá-la pelo editor desta máquina), o app guarda a impressão dela: evento, condições, ação com parâmetros, modo e tetos. Se o arquivo chegar com essa impressão diferente (um colega mudou a regra e commitou), a regra volta a ficar **desligada nesta máquina**, com o aviso "Regra alterada no projeto: revisar e ligar?" e o que mudou. Mudar só o nome não desliga.

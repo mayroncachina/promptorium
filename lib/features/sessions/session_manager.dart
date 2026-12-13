@@ -517,6 +517,12 @@ class _Proc {
   /// Ids of the neutral calls of the turn already counted (SPEC-095).
   final Set<String> seenNeutral = {};
 
+  /// Tokens of the running (or last) turn so far, subagents included: the
+  /// usage of each answer of the model, counted once per `message.id`
+  /// (SPEC-120 R9: a rule follows its turn up to the cap).
+  int turnTokens = 0;
+  final Set<String> turnMessages = {};
+
   /// A message was sent and its `result` has not arrived yet (turn running).
   bool busy = false;
 
@@ -861,7 +867,9 @@ class SessionManager extends Notifier<SessionManagerState> {
       ..files.clear()
       ..formatFiles.clear()
       ..seenNeutral.clear()
+      ..turnTokens = 0
       ..limitNoted = false;
+    proc.turnMessages.clear();
     _quotaHits.remove(id);
     _publish();
     // SPEC-084 R1: the restore point of the turn, before the message goes
@@ -1485,6 +1493,10 @@ class SessionManager extends Notifier<SessionManagerState> {
     }
     await stop(id);
   }
+
+  /// Tokens of the running (or last) turn of [id] so far (0 without a
+  /// process): what a rule of SPEC-120 measures against its cap.
+  int turnTokens(String id) => _procs[id]?.turnTokens ?? 0;
 
   /// Whether the turn of [id] can be interrupted now (a Codex turn running).
   bool canInterrupt(String id) {
@@ -2692,6 +2704,10 @@ class SessionManager extends Notifier<SessionManagerState> {
       case ControlCancel():
         if (_take(id, e.requestId) != null) await _afterAnswer(id);
       case AssistantMessage():
+        if (e.json['message'] case {'usage': final Map<String, dynamic> u}
+            when p.turnMessages.add(e.messageId)) {
+          p.turnTokens += Usage.fromJson(u).total;
+        }
         if (e.json['message'] case {'usage': final Map<String, dynamic> u}
             when e.parentToolUseId == null) {
           final usage = Usage.fromJson(u);
