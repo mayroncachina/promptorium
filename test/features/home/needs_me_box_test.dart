@@ -385,6 +385,31 @@ void main() {
     });
   });
 
+  group('E2E M4 · confirmação só onde a spec pede', () {
+    test('sugestão de débito e achado pedem; o resto das faixas 3 e 4 não', () {
+      expect(needsDismissConfirm(item(NeedKind.debtSuggestion)), isTrue);
+      expect(needsDismissConfirm(item(NeedKind.bug)), isTrue);
+      expect(needsDismissConfirm(item(NeedKind.questions)), isFalse);
+    });
+
+    boxTest('D numa pergunta em aberto dispensa direto, com U', (tester) async {
+      final c = await pumpBox(tester);
+      final q = item(NeedKind.questions);
+      c.read(needSelectionProvider.notifier).set((key: q.key, index: 0));
+      await settle(tester, 2);
+      await _press(tester, LogicalKeyboardKey.keyD);
+      expect(find.byKey(_k('need-dismiss-dialog')), findsNothing);
+      expect(find.byKey(_k('need-item-${q.key}')), findsNothing);
+      expect(find.byKey(_k('need-toast')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(_k('need-tab-count-dismissed'))).data,
+        '1',
+      );
+      await _press(tester, LogicalKeyboardKey.keyU);
+      expect(find.byKey(_k('need-item-${q.key}')), findsOneWidget);
+    });
+  });
+
   group('R12 · empty', () {
     boxTest('"Nada esperando por você" with the next snoozed to come back', (
       tester,

@@ -596,6 +596,13 @@ const sectionTitleMuted = TextStyle(
   color: AppColors.textMuted,
 );
 
+/// Whether `D` asks first (R11): only where dismissing touches the source
+/// or can be mistaken for it, a debt suggestion (refused) and a finding
+/// (still new in Bugs). The rest of the bands 3 and 4 only leaves the box,
+/// with `U` to undo.
+bool needsDismissConfirm(NeedItem item) =>
+    item.kind == NeedKind.debtSuggestion || item.kind == NeedKind.bug;
+
 /// The confirmation of `D` (canvas 6). True = dismiss.
 Future<bool> confirmDismissNeed(BuildContext context, NeedItem item) async {
   final (title, body, button) = switch (item.kind) {

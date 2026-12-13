@@ -401,7 +401,9 @@ class NeedBoxActions {
       );
       return;
     }
-    if (!await confirmDismissNeed(context, item)) return;
+    if (needsDismissConfirm(item) && !await confirmDismissNeed(context, item)) {
+      return;
+    }
     await dismissNeed(ref.read, item);
     if (!context.mounted) return;
     showNeedToast(
