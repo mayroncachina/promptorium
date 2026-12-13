@@ -298,11 +298,13 @@ class DuelJudgeController extends Notifier<DuelJudgeState> {
       }
       // R12, R13 (T4): the workspace's ceiling and Leitura dupla, and the
       // provider that is not on the sides when there is one.
-      final (request, _) = await prepareJudgeRequest(
+      final sideA = await _providerOf(duel.sessionA);
+      final sideB = await _providerOf(duel.sessionB);
+      final (request, choice) = await prepareJudgeRequest(
         ref,
         built,
-        sideA: await _providerOf(duel.sessionA),
-        sideB: await _providerOf(duel.sessionB),
+        sideA: sideA,
+        sideB: sideB,
       );
       if (cancel.isCompleted) throw const JudgeCancelled();
       _set(
@@ -314,9 +316,16 @@ class DuelJudgeController extends Notifier<DuelJudgeState> {
           estimate: JudgeService.estimate(request),
         ),
       );
-      final verdict = await ref
-          .read(judgeServiceProvider)
-          .judge(request, cancelled: cancel.future);
+      // B1 do E2E: a neutral provider that fails hands the reading to
+      // another one.
+      final verdict = await judgeWithFallback(
+        ref,
+        request,
+        choice,
+        sideA: sideA,
+        sideB: sideB,
+        cancelled: cancel.future,
+      );
       // Chosen or discarded meanwhile: nothing to recommend any more.
       final now = await repo.getById(duelId);
       if (now == null || now.state != 'pronto') {

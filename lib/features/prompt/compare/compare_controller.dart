@@ -1050,8 +1050,9 @@ class CompareController extends Notifier<Map<int, CompareView>> {
     // R13 (T4): the workspace's options and "o provedor que não está nos
     // lados".
     final JudgeRequest req;
+    final JudgeProviderChoice choice;
     try {
-      (req, _) = await prepareJudgeRequest(
+      (req, choice) = await prepareJudgeRequest(
         ref,
         judgeRequest(id)!,
         sideA: live.run.a.provider,
@@ -1073,9 +1074,16 @@ class CompareController extends Notifier<Map<int, CompareView>> {
       );
     _publish();
     try {
-      final verdict = await ref
-          .read(judgeServiceProvider)
-          .judge(req, cancelled: cancel.future);
+      // B1 do E2E: a neutral provider that fails hands the reading to
+      // another one.
+      final verdict = await judgeWithFallback(
+        ref,
+        req,
+        choice,
+        sideA: live.run.a.provider,
+        sideB: live.run.b.provider,
+        cancelled: cancel.future,
+      );
       if (!identical(_lives[id], live) || cancel.isCompleted) return null;
       live.run = live.run.copyWith(verdict: verdict);
       return verdict;
