@@ -11,6 +11,7 @@ import '../../../ui/shell/navigation.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../../settings/settings_sections.dart';
+import '../../automations/widgets/bug_run_alone.dart';
 import '../bug_contract.dart';
 import 'bug_screen_providers.dart';
 import 'bug_style.dart';
@@ -537,28 +538,6 @@ class BugFormSide extends ConsumerStatefulWidget {
 }
 
 class _BugFormSideState extends ConsumerState<BugFormSide> {
-  late BugSchedule _schedule;
-
-  @override
-  void initState() {
-    super.initState();
-    _schedule = ref
-        .read(bugScheduleSettingProvider)
-        .read(widget.workspace.path);
-  }
-
-  Future<void> _setSchedule(BugSchedule s) async {
-    final before = _schedule;
-    setState(() => _schedule = s);
-    final ok = await runBugAction(context, () async {
-      await ref
-          .read(bugScheduleSettingProvider)
-          .write(widget.workspace.path, s);
-      return true;
-    }, failure: 'Não deu para gravar o agendamento');
-    if (ok == null && mounted) setState(() => _schedule = before);
-  }
-
   @override
   Widget build(BuildContext context) {
     const steps = [
@@ -649,33 +628,9 @@ class _BugFormSideState extends ConsumerState<BugFormSide> {
           ),
         ),
         const SizedBox(height: 12),
-        BugBox(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Rodar sozinho',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              BugSegmented<BugSchedule>(
-                keyPrefix: 'bug-schedule',
-                keyOf: (s) => s.key,
-                values: BugSchedule.values,
-                selected: _schedule,
-                label: (s) => s.label,
-                expand: true,
-                onChanged: _setSchedule,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Agendado roda na pasta das mudanças, em profundidade rápida, '
-                'e só avisa se achar alto ou crítico.',
-                style: _muted,
-              ),
-            ],
-          ),
-        ),
+        // SPEC-120 D15: "Rodar sozinho" is two boxes, each one turning on
+        // its rule.
+        BugRunAloneBox(workspace: widget.workspace),
       ],
     );
   }
