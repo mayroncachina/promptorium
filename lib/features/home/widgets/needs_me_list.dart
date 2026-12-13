@@ -289,35 +289,43 @@ void showNeedToast(
             children: [
               Icon(icon, size: 16, color: AppColors.teal),
               const SizedBox(width: 10),
+              // The action and the item wrap (up to 2 lines) and the note
+              // goes under them: on one line they cut each other (E2E M7).
               Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
                       TextSpan(
-                        text: strong,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        children: [
+                          TextSpan(
+                            text: strong,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          TextSpan(text: rest),
+                        ],
                       ),
-                      TextSpan(text: rest),
+                      key: const ValueKey('need-toast-text'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (note != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        note,
+                        key: const ValueKey('need-toast-note'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                     ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  ],
                 ),
               ),
-              if (note != null) ...[
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    note,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
               if (undoable) ...[
                 const SizedBox(width: 12),
                 const StepKbd('U'),

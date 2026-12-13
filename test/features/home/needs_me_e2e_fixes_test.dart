@@ -1,8 +1,11 @@
 // Correções do E2E da SPEC-123 (os menores): a caixa lê as issues sem abrir
-// o Quadro (M1); "Desde a sua última visita" segue a caixa (M2).
+// o Quadro (M1); "Desde a sua última visita" segue a caixa (M2); o toast
+// da aprovação não corta o texto (M7).
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
@@ -10,7 +13,10 @@ import 'package:promptorium/features/activities/activities_state.dart'
     show activitiesProvider;
 import 'package:promptorium/features/home/needs_me.dart';
 import 'package:promptorium/features/issues/issue_state_watcher.dart';
+import 'package:promptorium/features/home/widgets/needs_me_list.dart'
+    show showNeedToast;
 import 'package:promptorium/features/notifications/alert_target.dart';
+import 'package:promptorium/ui/theme/app_theme.dart';
 import 'package:promptorium/features/resume/resume_summary.dart';
 import 'package:promptorium/features/resume/widgets/since_last_visit.dart'
     show sinceLastVisitItems;
@@ -136,4 +142,38 @@ void main() {
       );
     },
   );
+
+  testWidgets('M7: o toast da aprovação mostra o texto e a nota inteiros', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              ctx = context;
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      ),
+    );
+    showNeedToast(
+      ctx,
+      'Aprovado',
+      ' · git push origin HEAD na niveis. O agente continuou.',
+      note: 'o item saiu da caixa, do menu e da bandeja',
+    );
+    await tester.pumpAndSettle();
+    RenderParagraph para(String key) =>
+        tester.renderObject(find.byKey(ValueKey(key)));
+    expect(para('need-toast-text').didExceedMaxLines, isFalse);
+    expect(para('need-toast-note').didExceedMaxLines, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 }
