@@ -10,6 +10,7 @@ import '../../ui/widgets/app_dialog.dart';
 import '../../ui/widgets/app_icon.dart';
 import '../automations/automations_backend.dart';
 import '../automations/widgets/automations_tab.dart';
+import '../bugs/widgets/bug_screen_providers.dart' show bugsOpenScanProvider;
 import '../bugs/widgets/bugs_tab.dart';
 import '../instructions/instructions_view.dart';
 import '../sessions/widgets/session_style.dart';
@@ -188,13 +189,24 @@ class _OnAutomationsRequestState extends ConsumerState<_OnAutomationsRequest> {
   }
 
   void _check() {
-    if (!mounted || ref.read(automationsRequestProvider) == null) return;
+    if (!mounted) return;
+    // R15: "Produziu" of a scan opens the Bugs tab, which opens the scan.
+    if (ref.read(bugsOpenScanProvider) != null) {
+      DefaultTabController.of(context).index = 1;
+      return;
+    }
+    if (ref.read(automationsRequestProvider) == null) return;
     DefaultTabController.of(context).index = 2;
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(automationsRequestProvider, (_, asked) {
+      if (asked != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+      }
+    });
+    ref.listen(bugsOpenScanProvider, (_, asked) {
       if (asked != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _check());
       }

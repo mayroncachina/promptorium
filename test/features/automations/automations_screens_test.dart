@@ -3,6 +3,8 @@
 // conversão e o "Rodar sozinho" da aba Bugs.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/automations/automation_engine.dart'
     show AutomationWaiting;
 import 'package:promptorium/features/automations/automation_migration.dart';
@@ -14,6 +16,15 @@ import 'package:promptorium/features/automations/widgets/automation_activities.d
 import 'package:promptorium/features/automations/widgets/automation_history.dart';
 import 'package:promptorium/features/automations/widgets/automations_tab.dart';
 import 'package:promptorium/features/automations/widgets/bug_run_alone.dart';
+import 'package:promptorium/features/automations/widgets/automation_links_nav.dart';
+import 'package:promptorium/features/automations/widgets/automation_request_card.dart';
+import 'package:promptorium/features/bugs/widgets/bug_screen_providers.dart'
+    show bugsOpenScanProvider;
+import 'package:promptorium/features/sessions/session_manager.dart'
+    show selectedSessionProvider;
+import 'package:promptorium/features/specs/spec_service.dart'
+    show selectedSpecProvider;
+import 'package:promptorium/ui/shell/navigation.dart';
 import 'package:promptorium/ui/shell/notification_center.dart';
 
 import 'automation_fixture.dart';
@@ -181,6 +192,78 @@ void main() {
     expect(find.byKey(const ValueKey('automation-history')), findsNothing);
   });
 
+  testWidgets('"Produziu" abre o que a regra produziu (R15)', (tester) async {
+    await pumpTab(tester, fixtureView());
+    await tester.tap(find.byKey(const ValueKey('automations-history')));
+    await tester.pumpAndSettle();
+    final c = ProviderScope.containerOf(
+      tester.element(find.byKey(const ValueKey('automation-history'))),
+    );
+
+    // The scan: Projeto › Bugs opens it.
+    await tester.tap(find.text('Varredura de hoje'));
+    await tester.pumpAndSettle();
+    expect(c.read(bugsOpenScanProvider), 12);
+    expect(c.read(navigationProvider), AppSection.project);
+
+    // The critique: the spec.
+    await tester.tap(find.text('Crítica da SPEC-046'));
+    await tester.pumpAndSettle();
+    expect(c.read(selectedSpecProvider), 46);
+    expect(c.read(navigationProvider), AppSection.specs);
+
+    // The CI fix: its session.
+    await tester.tap(find.text('Correção do CI'));
+    await tester.pumpAndSettle();
+    expect(c.read(selectedSessionProvider), 's29');
+    expect(c.read(navigationProvider), AppSection.sessions);
+
+    // Nothing to open: no link.
+    expect(automationLinkOpens(null), isFalse);
+    expect(automationLinkOpens('outra:1'), isFalse);
+  });
+
+  testWidgets('pedido aberto pelo sino troca para o workspace dele (R16)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(480, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final other = Workspace(
+      id: 2,
+      path: '/tmp/loja',
+      name: 'loja',
+      createdAt: DateTime(2026),
+    );
+    final actions = _FakeWorkspaceActions();
+    var closed = 0;
+    await tester.pumpWidget(
+      automationsHarness(
+        FakeAutomationsBackend(fixtureView()),
+        AutomationRequestCard(
+          workspace: other,
+          request: fixtureRequest,
+          compact: true,
+          onOpen: () => closed++,
+        ),
+        overrides: [workspaceActionsProvider.overrideWith(actions.bind)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('loja · Regra'), findsOneWidget);
+    await tester.tap(
+      find.byKey(ValueKey('automation-request-open-${fixtureRequest.id}')),
+    );
+    await tester.pumpAndSettle();
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(AutomationRequestCard)),
+    );
+    expect(actions.selected, [2]);
+    expect(closed, 1);
+    expect(c.read(automationsRequestProvider), AutomationsPage.rules);
+    expect(c.read(navigationProvider), AppSection.project);
+  });
+
   test('o histórico lê os links da T4', () {
     expect(
       automationProducedText(fixtureRuns[2], fixtureNow),
@@ -234,10 +317,39 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('2 eventos esperando'), findsOneWidget);
+    expect(
+      find.text('Cada regra roda uma vez pelo que esperou.'),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('automations-waiting-run')));
     await tester.pumpAndSettle();
     expect(backend.calls, ['run-waiting:bugs-apos-merge']);
   });
+
+  testWidgets(
+    'durante a pausa os eventos esperando aparecem, sem rodar (R11)',
+    (tester) async {
+      final backend = FakeAutomationsBackend(
+        fixtureView(
+          requests: false,
+          waiting: [AutomationWaiting('bugs-apos-merge', 2, fixtureNow)],
+        ),
+      );
+      await tester.pumpWidget(
+        automationsHarness(
+          backend,
+          const AutomationActivitiesStrip(),
+          paused: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2 eventos esperando'), findsOneWidget);
+      expect(find.text('Retome os automáticos para rodar.'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('automations-waiting-run')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, isEmpty);
+    },
+  );
 
   test('recuperação: o aviso único abre o histórico (R8)', () {
     expect(
@@ -368,4 +480,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.calls.last, 'save:bugs-toda-semana');
   });
+}
+
+class _FakeWorkspaceActions {
+  final selected = <int>[];
+
+  WorkspaceActions bind(Ref ref) => _Actions(ref, selected);
+}
+
+class _Actions extends WorkspaceActions {
+  _Actions(super.ref, this.selected);
+
+  final List<int> selected;
+
+  @override
+  Future<void> select(int id) async => selected.add(id);
 }

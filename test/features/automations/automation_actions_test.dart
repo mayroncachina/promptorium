@@ -204,6 +204,7 @@ AutomationRunRequest request(
   List<AutomationOccurrence> occurrences = const [],
   int tokenCap = 60000,
   AutomationRunOrigin origin = AutomationRunOrigin.live,
+  Future<void> Function(String link)? started,
 }) => AutomationRunRequest(
   workspace: ws,
   rule: rule,
@@ -211,6 +212,7 @@ AutomationRunRequest request(
   occurrences: occurrences,
   tokenCap: tokenCap,
   origin: origin,
+  started: started,
 );
 
 BugFinding finding(BugSeverity s, BugConfidence c) => BugFinding(
@@ -302,6 +304,22 @@ void main() {
         expect(AutomationLinks.parse(out.link), ('bugs:varredura', '1'));
       },
     );
+
+    test('a varredura diz de qual regra veio assim que começa (R16)', () async {
+      final marked = <String>[];
+      await action.run(
+        request(
+          rule,
+          const AutomationTarget(
+            kind: AutomationTargetKind.commits,
+            from: 'm1',
+            to: 'm3',
+          ),
+          started: (link) async => marked.add(link),
+        ),
+      );
+      expect(marked, [AutomationLinks.bugScan(1)]);
+    });
 
     test('profundidade e focos da regra valem sobre os do projeto', () async {
       final custom = rule.copyWith(
@@ -531,6 +549,13 @@ id: SPEC-031
       ).run(request(rule, prTarget));
       expect(port.reviewed, [7]);
       expect(port.since, now);
+      // R16: the review says which rule ran it before it runs.
+      final marked = <String>[];
+      await ReviewAutomationAction(
+        FakeReviewer(),
+        clock: () => now,
+      ).run(request(rule, prTarget, started: (l) async => marked.add(l)));
+      expect(marked, [AutomationLinks.review(7)]);
       expect(out.tokens, 12000);
       expect(out.link, AutomationLinks.review(7));
     });
@@ -563,7 +588,10 @@ id: SPEC-031
 
     test('manda o log para a sessão, automática', () async {
       final ci = FakeCi();
-      final out = await CiFixAutomationAction(ci).run(request(rule, prTarget));
+      final marked = <String>[];
+      final out = await CiFixAutomationAction(ci)
+          .run(request(rule, prTarget, started: (l) async => marked.add(l)));
+      expect(marked, [AutomationLinks.ci('s1')]);
       expect(ci.fixes, [true]);
       expect(out.result, AutomationRunResult.ran);
       expect(out.link, AutomationLinks.ci('s1'));

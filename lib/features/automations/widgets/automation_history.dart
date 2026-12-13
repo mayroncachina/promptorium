@@ -10,6 +10,7 @@ import '../automation_actions.dart' show AutomationLinks;
 import '../automation_rule.dart';
 import '../automation_store.dart';
 import '../automations_backend.dart';
+import 'automation_links_nav.dart';
 import 'automation_style.dart';
 
 /// R15: the history shows the last 7 days.
@@ -202,7 +203,14 @@ class _AutomationHistoryViewState extends ConsumerState<AutomationHistoryView> {
                       style: muted,
                     ),
                   ),
-                for (final r in shown) _HistoryRow(record: r, now: now),
+                for (final r in shown)
+                  _HistoryRow(
+                    record: r,
+                    now: now,
+                    onOpen: automationLinkOpens(r.link)
+                        ? () => openAutomationLink(ref, r.link)
+                        : null,
+                  ),
               ],
             ),
           ),
@@ -266,15 +274,61 @@ class _ResultChip extends StatelessWidget {
   );
 }
 
-class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required AutomationRunRecord this.record, this.now})
-    : header = false;
+/// The "Produziu" cell: a link when it opens somewhere (R15).
+class _Produced extends StatelessWidget {
+  const _Produced({super.key, required this.text, this.onOpen});
 
-  const _HistoryRow.header() : record = null, now = null, header = true;
+  final String text;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 12,
+        color: text == '—' ? AppColors.textMuted : AppColors.teal,
+        decoration: onOpen == null ? null : TextDecoration.underline,
+        decorationColor: AppColors.teal.withValues(alpha: .5),
+      ),
+    );
+    if (onOpen == null) return label;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Tooltip(
+        message: 'Abrir $text',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: onOpen,
+          child: label,
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({
+    required AutomationRunRecord this.record,
+    this.now,
+    this.onOpen,
+  }) : header = false;
+
+  const _HistoryRow.header()
+    : record = null,
+      now = null,
+      onOpen = null,
+      header = true;
 
   final AutomationRunRecord? record;
   final DateTime? now;
   final bool header;
+
+  /// "Produziu" opens what the run produced (the scan, the spec, the
+  /// session); null when it points nowhere.
+  final VoidCallback? onOpen;
 
   static const _widths = [96.0, null, null, 90.0, 100.0, null, 70.0, null];
   static const _flex = [0, 3, 3, 0, 0, 3, 0, 2];
@@ -361,16 +415,10 @@ class _HistoryRow extends StatelessWidget {
                   : automationTokens(r.tokens),
               style: const TextStyle(fontFamily: AppFonts.mono, fontSize: 12),
             ),
-            Text(
-              automationProducedText(r, now!),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: automationProducedText(r, now!) == '—'
-                    ? AppColors.textMuted
-                    : AppColors.teal,
-              ),
+            _Produced(
+              key: ValueKey('automation-run-open-${r.id}'),
+              text: automationProducedText(r, now!),
+              onOpen: onOpen,
             ),
           ];
     return Container(

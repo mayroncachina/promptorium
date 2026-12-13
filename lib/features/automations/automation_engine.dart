@@ -68,10 +68,16 @@ class AutomationRunRequest {
     required this.occurrences,
     required this.tokenCap,
     required this.origin,
+    this.started,
   });
 
   final Workspace workspace;
   final AutomationRule rule;
+
+  /// R16: the action calls this with the link of what it started (the scan,
+  /// the critique, the fix) as soon as it exists, so the screens show "por
+  /// regra" on it while it runs. Null in tests that do not care.
+  final Future<void> Function(String link)? started;
 
   /// What the run covers: for a range of merges, the whole range (R8).
   final AutomationTarget target;
@@ -779,6 +785,7 @@ class AutomationEngine {
           occurrences: g.events,
           tokenCap: cap,
           origin: origin,
+          started: (link) => log.markOrigin(ws.id, link, rule),
         ),
       );
     } catch (e) {

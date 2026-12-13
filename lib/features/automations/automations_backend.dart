@@ -32,7 +32,11 @@ class AutomationsView {
     this.waiting = const [],
     this.legacy = const [],
     this.quotaUsed,
+    this.origins = const {},
   });
+
+  /// R16: link (see [AutomationLinks]) → name of the rule that started it.
+  final Map<String, String> origins;
 
   /// Every entry of `automacoes:` with its state here (R17, R18, R18b).
   final List<AutomationRuleStatus> statuses;
@@ -88,6 +92,9 @@ abstract class AutomationsBackend {
 
   Future<AutomationPreview> preview(Workspace ws, AutomationRule rule);
 
+  /// R16: link → name of the rule that started it ("por regra").
+  Future<Map<String, String>> origins(int workspaceId);
+
   /// T4's conversion ([AutomationMigration.convert]); the CI rule keeps
   /// [fixCiMode] (D14: automatic unless the person picks Perguntar).
   Future<void> convertLegacy(Workspace ws, {required AutomationMode fixCiMode});
@@ -129,8 +136,13 @@ class LiveAutomationsBackend implements AutomationsBackend {
       waiting: await _engine.waiting(ws),
       legacy: await _ref.read(automationMigrationProvider).pending(ws),
       quotaUsed: samples.isEmpty ? null : samples.last.used,
+      origins: await origins(ws.id),
     );
   }
+
+  @override
+  Future<Map<String, String>> origins(int workspaceId) =>
+      _engine.log.origins(workspaceId);
 
   @override
   Future<void> save(
@@ -260,18 +272,30 @@ final automationsRequestProvider =
       AutomationsRequest.new,
     );
 
-/// R16 · "por regra": the sessions a rule's CI fix runs in (the link the
-/// action recorded, [AutomationLinks.ci]), by session id → rule name, so
-/// Atividades marks the row.
+/// R16 · "por regra" of a workspace: link (see [AutomationLinks]) → name of
+/// the rule that started it, as the actions recorded it
+/// ([AutomationRunRequest.started]) — the Bugs tab and the spec read it.
+final automationOriginsProvider = FutureProvider.autoDispose
+    .family<Map<String, String>, int>((ref, workspaceId) async {
+      try {
+        return await ref.watch(automationsBackendProvider).origins(workspaceId);
+      } catch (e) {
+        debugPrint('Automações: origens de $workspaceId — $e');
+        return const {};
+      }
+    });
+
+/// R16 · "por regra" in Atividades: the sessions a rule's CI fix or rerun
+/// runs in ([AutomationLinks.ci]), session id → rule name.
 final automationActivityOriginsProvider =
     Provider.autoDispose<Map<String, String>>((ref) {
       final out = <String, String>{};
       for (final (Workspace _, AutomationsView view)
           in ref.watch(automationAllViewsProvider).value ??
               const <(Workspace, AutomationsView)>[]) {
-        for (final r in view.lastRuns.values) {
-          if (AutomationLinks.parse(r.link) case ('ci', final session)) {
-            out[session] = r.ruleName;
+        for (final MapEntry(key: link, value: rule) in view.origins.entries) {
+          if (AutomationLinks.parse(link) case ('ci', final session)) {
+            out[session] = rule;
           }
         }
       }

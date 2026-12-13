@@ -211,6 +211,25 @@ void main() {
     expect(runner.runs, hasLength(1));
   });
 
+  test('a ação grava de qual regra veio o que ela começou (R16)', () async {
+    final e = engine();
+    await e.tick();
+    merges.add(merge());
+    runner.gate = Completer<void>();
+    final outs = await e.tick();
+    for (var i = 0; i < 50 && runner.runs.isEmpty; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    // Still running: the scan already says which rule started it.
+    await runner.runs.single.started!('bugs:varredura:41');
+    final log = AutomationRunLog(container.read(appSettingsRepoProvider));
+    expect(await log.origins(ws.id), {'bugs:varredura:41': bugs.name});
+    runner.gate!.complete();
+    await settle(outs);
+    // The history's link counts too.
+    expect((await log.origins(ws.id))['scan:1'], bugs.name);
+  });
+
   test('app fechado por 3 dias: uma execução para os merges e um aviso só '
       '(R8)', () async {
     await engine().tick(); // Friday: seeds.

@@ -148,6 +148,8 @@ class _NotificationsDialog extends ConsumerWidget {
                     workspace: ws,
                     request: r,
                     compact: true,
+                    // R16: opening it switches to its workspace.
+                    onOpen: () => Navigator.of(context).pop(),
                   ),
                 ),
                 const Divider(height: 1, color: AppColors.border),

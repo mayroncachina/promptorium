@@ -4,6 +4,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:promptorium/features/activities/activities_screen.dart';
+import 'package:promptorium/features/activities/activities_state.dart';
+import 'package:promptorium/features/activities/activity.dart';
+import 'package:promptorium/features/activities/automation_pause.dart';
+import 'package:promptorium/features/activities/quota_forecast.dart';
 import 'package:promptorium/features/automations/automation_engine.dart'
     show AutomationWaiting;
 import 'package:promptorium/features/automations/automation_migration.dart';
@@ -14,6 +19,7 @@ import 'package:promptorium/features/automations/widgets/automation_activities.d
 import 'package:promptorium/features/automations/widgets/automations_tab.dart';
 import 'package:promptorium/features/automations/widgets/bug_run_alone.dart';
 
+import '../../helpers/test_db.dart';
 import '../board/canvas_fixture.dart' show loadAppFonts;
 import 'automation_fixture.dart';
 
@@ -163,4 +169,106 @@ void main() {
     await tap(tester, 'automation-banner-see-revisar-apos-comentario');
     await _shot(tester, '11-regra-alterada-no-projeto');
   }, skip: !on);
+
+  testWidgets('9 · Pausar automáticos', (tester) async {
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final now = DateTime.now();
+    final view = fixtureView(
+      requests: false,
+      waiting: [
+        AutomationWaiting('bugs-apos-merge', 2, fixtureNow),
+        AutomationWaiting('ci-falhou-corrigir', 1, fixtureNow),
+      ],
+    );
+    final items = [
+      Activity(
+        id: 'session:s44',
+        workspaceId: fixtureWs.id,
+        workspaceName: fixtureWs.name,
+        kind: ActivityKind.spec,
+        column: ActivityColumn.running,
+        pose: ActivityPose.sleep,
+        title: 'SPEC-044 · Fila de e-mails',
+        subtitle: 'O turno em andamento terminou',
+        status: 'pausado',
+        tone: ActivityTone.attention,
+        startedAt: now.subtract(const Duration(minutes: 40)),
+        sessionId: 's44',
+        specCode: 'SPEC-044',
+        seed: 'spec:1:SPEC-044',
+        model: 'opus',
+      ),
+      Activity(
+        id: 'session:s29',
+        workspaceId: fixtureWs.id,
+        workspaceName: fixtureWs.name,
+        kind: ActivityKind.ciFix,
+        column: ActivityColumn.review,
+        pose: ActivityPose.edit,
+        title: 'SPEC-029 · Corrigir CI',
+        subtitle: 'Terminou antes da pausa',
+        status: 'CI verde',
+        startedAt: now.subtract(const Duration(minutes: 52)),
+        sessionId: 's29',
+        specCode: 'SPEC-029',
+        seed: 'spec:1:SPEC-029',
+        model: 'sonnet',
+      ),
+    ];
+    await tester.pumpWidget(
+      automationsHarness(
+        FakeAutomationsBackend(view),
+        const ActivitiesScreen(),
+        paused: true,
+        overrides: [
+          databaseOverride(memoryDatabase()),
+          activitiesSnapshotProvider.overrideWith(
+            (ref) => (
+              items: items,
+              labels: const {1: 'Autopilot pausado'},
+              order: const [1],
+            ),
+          ),
+          automationPausedProvider.overrideWith(_Paused.new),
+          automationPausedSinceProvider.overrideWithValue(
+            DateTime(2026, 12, 14, 13, 20),
+          ),
+          automationAllViewsProvider.overrideWith(
+            (ref) async => [(fixtureWs, view)],
+          ),
+          quotaSamplesProvider.overrideWith(_Samples.new),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(const ValueKey('activities-paused-banner')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('pausados desde 13:20'), findsOneWidget);
+    expect(find.text('3 eventos esperando'), findsOneWidget);
+    expect(find.text('por regra · CI falhou → corrigir'), findsOneWidget);
+    await _shot(tester, '9-pausar-automaticos');
+    await tester.pumpWidget(const SizedBox());
+  }, skip: !on);
+}
+
+class _Paused extends AutomationPause {
+  @override
+  bool build() => true;
+
+  @override
+  Future<void> set(bool paused) async => state = paused;
+}
+
+class _Samples extends QuotaSamples {
+  @override
+  List<QuotaSample> build() {
+    final now = DateTime.now();
+    final resets = now.add(const Duration(hours: 2));
+    return [(at: now, used: .47, resetsAt: resets)];
+  }
 }

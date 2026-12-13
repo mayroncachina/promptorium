@@ -284,6 +284,7 @@ AutomationsView fixtureView({
     waiting: waiting,
     legacy: legacy,
     quotaUsed: .34,
+    origins: {for (final r in runs.reversed) ?r.link: r.ruleName},
   );
 }
 
@@ -355,6 +356,9 @@ class FakeAutomationsBackend implements AutomationsBackend {
   @override
   Future<AutomationPreview> preview(Workspace ws, AutomationRule rule) async =>
       previewResult ?? fixturePreview;
+
+  @override
+  Future<Map<String, String>> origins(int workspaceId) async => view.origins;
 
   @override
   Future<void> convertLegacy(

@@ -13,6 +13,11 @@ import 'bug_scan_form.dart';
 import 'bug_scan_progress.dart';
 import 'bug_screen_providers.dart';
 import 'bug_style.dart';
+import '../../automations/automation_actions.dart' show AutomationLinks;
+import '../../automations/automations_backend.dart'
+    show automationOriginsProvider;
+import '../../automations/widgets/automation_style.dart'
+    show AutomationByRuleTag;
 
 const _muted = TextStyle(fontSize: 12, color: AppColors.textSecondary);
 
@@ -62,6 +67,27 @@ class _BugsTabState extends ConsumerState<BugsTab> {
     ref.invalidate(bugScansProvider(_ws.id));
   }
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeAsked());
+  }
+
+  /// SPEC-120 R15: a scan asked from outside ("Produziu" in the history of
+  /// the rules).
+  void _takeAsked() {
+    if (!mounted) return;
+    final id = ref.read(bugsOpenScanProvider.notifier).consume();
+    if (id == null) return;
+    setState(() {
+      _detailIds = null;
+      _form = false;
+      _scanId = id;
+    });
+    ref.invalidate(bugScansProvider(_ws.id));
+    ref.invalidate(automationOriginsProvider(_ws.id));
+  }
+
   void _openScan(BugScan scan) => setState(() {
     _detailIds = null;
     _form = false;
@@ -90,6 +116,17 @@ class _BugsTabState extends ConsumerState<BugsTab> {
     // R16: opening the tab checks the issues of the findings (the badge
     // and resolved / dismissed), as the Quadro does for the specs.
     ref.watch(bugIssueCheckProvider(_ws.id));
+    ref.listen(bugsOpenScanProvider, (_, asked) {
+      if (asked != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _takeAsked());
+      }
+    });
+    // SPEC-120 R16: the scans a rule started say so.
+    final origins =
+        ref.watch(automationOriginsProvider(_ws.id)).value ??
+        const <String, String>{};
+    String? byRule(int? id) =>
+        id == null ? null : origins[AutomationLinks.bugScan(id)];
     final running = _runningId ?? api.runningScan(_ws);
     final scans = ref.watch(bugScansProvider(_ws.id));
     final history = scans.value ?? const <BugScan>[];
@@ -109,6 +146,7 @@ class _BugsTabState extends ConsumerState<BugsTab> {
       _runningId ??= running;
       body = _split(
         main: [
+          if (byRule(running) case final rule?) _byRuleLine(rule),
           BugScanProgressView(
             key: ValueKey('bug-progress-$running'),
             scanId: running,
@@ -128,7 +166,7 @@ class _BugsTabState extends ConsumerState<BugsTab> {
               style: const TextStyle(fontSize: 12, color: AppColors.red),
             ),
           ],
-          ..._history(history, current: null),
+          ..._history(history, current: null, byRule: byRule),
         ],
         side: BugFormSide(workspace: _ws),
       );
@@ -138,6 +176,7 @@ class _BugsTabState extends ConsumerState<BugsTab> {
       final id = _scanId ?? history.first.id!;
       body = _split(
         main: [
+          if (byRule(id) case final rule?) _byRuleLine(rule),
           BugFindingsView(
             key: ValueKey('bug-findings-$id'),
             workspace: _ws,
@@ -149,7 +188,7 @@ class _BugsTabState extends ConsumerState<BugsTab> {
             }),
             onNewScan: () => setState(() => _form = true),
           ),
-          ..._history(history, current: id),
+          ..._history(history, current: id, byRule: byRule),
         ],
         side: BugFindingsSide(scanId: id),
       );
@@ -197,7 +236,21 @@ class _BugsTabState extends ConsumerState<BugsTab> {
         },
       );
 
-  List<Widget> _history(List<BugScan> scans, {required int? current}) {
+  /// SPEC-120 R16: "por regra · Bugs depois do merge" above the scan.
+  Widget _byRuleLine(String rule) => Padding(
+    key: const ValueKey('bug-scan-by-rule'),
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: AutomationByRuleTag(rule),
+    ),
+  );
+
+  List<Widget> _history(
+    List<BugScan> scans, {
+    required int? current,
+    required String? Function(int?) byRule,
+  }) {
     final others = [
       for (final s in scans)
         if (s.id != current) s,
@@ -215,6 +268,7 @@ class _BugsTabState extends ConsumerState<BugsTab> {
             for (final (i, s) in others.indexed)
               _HistoryRow(
                 scan: s,
+                byRule: byRule(s.id),
                 last: i == others.length - 1,
                 onTap: () => _openScan(s),
               ),
@@ -261,9 +315,13 @@ class _HistoryRow extends ConsumerWidget {
     required this.scan,
     required this.last,
     required this.onTap,
+    this.byRule,
   });
 
   final BugScan scan;
+
+  /// The rule that started it (SPEC-120 R16).
+  final String? byRule;
   final bool last;
   final VoidCallback onTap;
 
@@ -283,7 +341,7 @@ class _HistoryRow extends ConsumerWidget {
     };
     final meta = [
       s.request.depth.label.toLowerCase(),
-      if (s.request.scheduled) 'agendada',
+      if (s.request.scheduled && byRule == null) 'agendada',
       ?state,
     ].join(' · ');
     return InkWell(
@@ -326,6 +384,22 @@ class _HistoryRow extends ConsumerWidget {
                 style: const TextStyle(fontSize: 12.5),
               ),
             ),
+            if (byRule case final rule?) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 3,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: AutomationByRuleTag(
+                      rule,
+                      key: ValueKey('bug-history-by-rule-${s.id}'),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(width: 12),
             SizedBox(
               width: 86,

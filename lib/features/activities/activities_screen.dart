@@ -172,6 +172,7 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
               children: [
                 _Header(),
                 const SizedBox(height: 14),
+                const _PausedBanner(),
                 _Tabs(tab: tab, counts: counts, grouped: grouped),
                 const SizedBox(height: 10),
                 if (tab == ActivityTab.all || tab == ActivityTab.needsYou)
@@ -286,6 +287,67 @@ class _Header extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Automáticos pausados desde 13:20" (SPEC-076 R8, SPEC-120 R11): what is
+/// held and that the events are still noted.
+class _PausedBanner extends ConsumerWidget {
+  const _PausedBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(automationPausedProvider)) return const SizedBox.shrink();
+    final since = ref.watch(automationPausedSinceProvider);
+    final hm = since == null
+        ? null
+        : '${since.hour.toString().padLeft(2, '0')}:'
+              '${since.minute.toString().padLeft(2, '0')}';
+    return Container(
+      key: const ValueKey('activities-paused-banner'),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: AppColors.amber.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.amber.withValues(alpha: .35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.pause, size: 14, color: AppColors.amber),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: hm == null
+                        ? 'Automáticos pausados.'
+                        : 'Automáticos pausados desde $hm.',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const TextSpan(
+                    text:
+                        ' As regras, o Autopilot e o Corrigir CI estão '
+                        'parados. Os eventos continuam anotados e os cursores '
+                        'não andam.',
+                  ),
+                ],
+              ),
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.4,
+                color: AppColors.amber,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

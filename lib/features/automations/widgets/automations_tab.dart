@@ -1087,10 +1087,15 @@ class AutomationWaitingCard extends ConsumerWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Cada regra roda uma vez pelo que esperou.',
-                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                  paused
+                      ? 'Retome os automáticos para rodar.'
+                      : 'Cada regra roda uma vez pelo que esperou.',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textMuted,
+                  ),
                 ),
               ),
               SmallButton(

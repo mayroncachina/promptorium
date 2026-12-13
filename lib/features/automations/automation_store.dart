@@ -17,6 +17,12 @@ import 'automation_rule.dart';
 String automationRunsKey(int workspaceId) =>
     'automacoes.execucoes.$workspaceId';
 
+/// `app_settings`: what each run of the rules started, written as soon as it
+/// exists (a scan still running, a critique, a CI fix), so the screens show
+/// "por regra" on it (R16). A list of `{link, ruleId, ruleName}`.
+String automationOriginsKey(int workspaceId) =>
+    'automacoes.origens.$workspaceId';
+
 /// `app_settings`: the pending requests of the ask mode of a workspace (R5).
 String automationRequestsKey(int workspaceId) =>
     'automacoes.pedidos.$workspaceId';
@@ -254,6 +260,38 @@ class AutomationRunLog {
       final kept = list.length > keep ? list.sublist(list.length - keep) : list;
       await _settings.set(key, jsonEncode(kept));
     });
+  }
+
+  /// R16: [link] (see `AutomationLinks`) was started by [rule]. Written by
+  /// the action as soon as the thing exists, before the run ends.
+  Future<void> markOrigin(int workspaceId, String link, AutomationRule rule) {
+    final key = automationOriginsKey(workspaceId);
+    return _queue.run(key, () async {
+      final list = [
+        for (final o in _decodeList(await _settings.get(key)))
+          if (o is Map && o['link'] != link) o,
+        {'link': link, 'ruleId': rule.id, 'ruleName': rule.name},
+      ];
+      final kept = list.length > keep ? list.sublist(list.length - keep) : list;
+      await _settings.set(key, jsonEncode(kept));
+    });
+  }
+
+  /// R16: link → name of the rule that started it: what [markOrigin] wrote
+  /// and the links of the history.
+  Future<Map<String, String>> origins(int workspaceId) async {
+    final out = <String, String>{};
+    for (final r in (await runs(workspaceId)).reversed) {
+      if (r.link case final link?) out[link] = r.ruleName;
+    }
+    for (final o in _decodeList(
+      await _settings.get(automationOriginsKey(workspaceId)),
+    )) {
+      if (o is Map && o['link'] is String && o['ruleName'] is String) {
+        out[o['link'] as String] = o['ruleName'] as String;
+      }
+    }
+    return out;
   }
 
   /// Tokens spent by [ruleId] on the local day of [day] (R9).

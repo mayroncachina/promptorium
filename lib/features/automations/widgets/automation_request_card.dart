@@ -2,10 +2,13 @@
 // SPEC-031 · Corrigir CI?", com "Ignorar" e "Corrigir", que expira em 24 h.
 // Full in Atividades › Precisa de você; compact in the bell and in the side
 // of the Automações tab.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/providers.dart';
+import '../../../ui/shell/navigation.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../../sessions/widgets/session_style.dart'
@@ -71,6 +74,14 @@ Future<void> answerAutomationRequest(
   }
 }
 
+/// Opens the request where it lives: its workspace becomes the active one
+/// and Projeto › Automações shows its rules (R16, the bell).
+void openAutomationRequest(WidgetRef ref, Workspace workspace) {
+  unawaited(ref.read(workspaceActionsProvider).select(workspace.id));
+  ref.read(automationsRequestProvider.notifier).open(AutomationsPage.rules);
+  ref.read(navigationProvider.notifier).go(AppSection.project);
+}
+
 class AutomationRequestCard extends ConsumerWidget {
   const AutomationRequestCard({
     super.key,
@@ -80,10 +91,15 @@ class AutomationRequestCard extends ConsumerWidget {
     this.tokenCap,
     this.quotaUsed,
     this.now,
+    this.onOpen,
   });
 
   final Workspace workspace;
   final AutomationRequest request;
+
+  /// "Abrir" (the bell): what to do after [openAutomationRequest] switched
+  /// to the request's workspace (close the dialog). Null = no button.
+  final VoidCallback? onOpen;
 
   /// The bell and the side of the tab.
   final bool compact;
@@ -104,6 +120,18 @@ class AutomationRequestCard extends ConsumerWidget {
     final buttons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (onOpen != null) ...[
+          SmallButton(
+            key: ValueKey('automation-request-open-${r.id}'),
+            label: 'Abrir',
+            height: compact ? 26 : 32,
+            onTap: () {
+              openAutomationRequest(ref, workspace);
+              onOpen!();
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
         SmallButton(
           key: ValueKey('automation-request-ignore-${r.id}'),
           label: 'Ignorar',
@@ -143,6 +171,7 @@ class AutomationRequestCard extends ConsumerWidget {
           const SizedBox(height: 3),
           Text(
             [
+              if (onOpen != null) workspace.name,
               'Regra ${r.ruleName}',
               if (r.events > 1) '${r.events} eventos',
               if (estimate.isNotEmpty) estimate,

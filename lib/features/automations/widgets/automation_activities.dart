@@ -38,7 +38,9 @@ class AutomationActivitiesStrip extends ConsumerWidget {
         );
       }
       final waiting = view.waiting.where((w) => w.events > 0).toList();
-      if (!paused && waiting.isNotEmpty) {
+      // R11: what waited shows during the pause too; "Rodar agora" after
+      // "Retomar automáticos".
+      if (waiting.isNotEmpty) {
         children.add(
           AutomationWaitingCard(
             workspace: ws,
