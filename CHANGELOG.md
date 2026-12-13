@@ -2,6 +2,96 @@
 
 Todas as mudanças relevantes do Promptorium.
 
+## [0.32.0] - 2026-12-13
+
+### Funcionalidades
+
+- **automacoes:** Modelo das regras e automacoes: no config.yml (SPEC-120 T1) (aa3a4c2)
+- **automacoes:** Fontes de evento e condições (SPEC-120 T2) (8494e38)
+- **automacoes:** Motor com recuperação, tetos, cota, pausa e trava (SPEC-120 T3) (a931401)
+- **automacoes:** Ações, conversão do formato antigo e motor no main (SPEC-120 T4) (e01efb6)
+- **automacoes:** Telas das automações por evento (SPEC-120 T5) (660c62e)
+- **automacoes:** Produziu navega, sino troca de workspace e selo por regra (SPEC-120 T5) (b26b6bc)
+- **spec-123:** Registro needsMe (T1, R1–R5) (3ebaf6b)
+- **spec-123:** Adiar e dispensar na caixa (T2, R10, R11) (a190050)
+- **home:** SPEC-123 T3 · a caixa "Para você" no Início (3b02ce8)
+- **spec-123:** Pontos de leitura leem da caixa (T4, R13–R17) (7d78384)
+- **caixa:** Itens novos da faixa 2 e achados críticos notificam sem robô, uma vez por item (B3, R16) (12baaeb)
+- **spec-124:** Núcleo do juiz da comparação (T1) (6b4261b)
+- **spec-124:** Juiz no Comparar do Prompt (T2) (e0b9c19)
+- **spec-124:** Linha do juiz em Provedores e provedor neutro (T4) (3b4be7e)
+- **spec-124:** Juiz no Comparar A/B do Quadro (T3, v46) (6ba6ef0)
+- **permissoes:** SPEC-126 contrato do conferente (4f534d0)
+- **permissoes:** SPEC-126 T2 conferente de comandos (f8f2211)
+- **permissoes:** SPEC-126 T1 nível CHECKED, perfil Cuidadoso e decisão com o conferente (fb1b8ea)
+- **permissoes:** SPEC-126 T3 telas e registro das decisões (v45) (b56c0b6)
+- **spec-123:** Adiar esconde o cartão flutuante; conflito de PR só na caixa (2a2f508)
+- **permissoes:** AUTO liberado pelo hook do Claude Code entra no registro (SPEC-126) (4c3a1c8)
+
+### Correções
+
+- **automacoes:** Correção de CI e revisor por regra respeitam o teto e contam tokens; Rodar sozinho acha a regra pelo conteúdo (d3890a1)
+- **automacoes:** Editar regra ligada guarda cursor e eventos esperando; trocar o evento avisa antes (99a51a9)
+- **automacoes:** A aba Automações e o Rodar sozinho relêem o config.yml quando ele muda (ac0eef6)
+- **automacoes:** Histórico sem contagem repetida; converter guarda os comentários da seção seguinte (9967eb2)
+- **automacoes:** Modelos prontos dizem se a regra está ligada; aba Bugs mostra o modelo e o esforço de Configurações; chaves de faca: na spec (6a6bf35)
+- **automacoes:** O teto da correção de CI só conta o turno da própria correção (5dbd166)
+- **caixa:** Issue cancelada de spec na Bandeja abre a Specs e diz onde a spec está (B1) (f40fe00)
+- **caixa:** Executar, Executar tudo e Autopilot avisam das perguntas em aberto (B2, R4) (21f9458)
+- **caixa:** A caixa confere as issues ao abrir, sem esperar o Quadro (M1) (98fdf54)
+- **início:** "Desde a sua última visita" segue o filtro e os dispensados da caixa (M2) (0f57383)
+- **atividades:** Cabeçalho do grupo conta como a aba "Para você" (M3) (8d110b2)
+- **caixa:** Só a sugestão de débito e o achado pedem confirmação ao dispensar (M4, R11) (103b4ac)
+- **caixa:** Toast da aprovação quebra a linha e põe a nota embaixo, sem cortar (M7) (6e5190d)
+- **caixa:** Adiar e dispensar escondem na hora; U e o filtro fixam a seleção pela chave (M5, M6) (a16dd06)
+- **quadro:** Executar lê as perguntas em aberto sem esperar IO antes do diálogo (regressão do B2) (37ef184)
+- **caixa:** Reabrir não repete o aviso, texto após Cancelar e o Retomar respeita os dispensados (re-E2E) (5bf43ab)
+- **juiz:** Codex sem sandbox não é juiz neutro; falha do neutro tenta outro provedor (a078d26)
+- **juiz:** Máscara de segredos sem engolir pontuação; critérios pelo número; teto e reserva (8406769)
+- **comparar:** Resposta com altura útil, rodapé do parecer, gasto do juiz por etapa e Pedir de novo (f670358)
+- **compare:** Painel compacto mantém a resposta visível no Prompt (B3) (8910b60)
+- **permissoes:** SPEC-126 correções do E2E (e0949ce)
+- **permissoes:** Título do conferente indisponível legível, pontuação e aviso do sandbox no rodapé (SPEC-126) (47e1625)
+- **120+123:** Pedidos das regras na caixa sem montar o registro nas telas (b960bd7)
+- **spec-120:** Ajustes do re-E2E (N1–N6) (63731d8)
+- **spec-123:** Cartão flutuante só lê a caixa quando há pedido pendente (6d87f1b)
+
+### Documentação
+
+- **spec:** SPEC-120 automações por evento: "quando x, faça y" (3507d3f)
+- **specs:** SPEC-120 decisões do grill de 12/12 (8895eb3)
+- **spec-120:** Canvas e telas (f4f9599)
+- **spec-120:** Canvas validado e decisões (60ecfaa)
+- **spec-120:** Regra alterada por colega volta a desligar (R18b, D15) (e53d6f3)
+- **spec:** SPEC-123 caixa "o que precisa de mim" (50adb57)
+- **specs:** SPEC-123 decisões do grill de 12/12 (0b991c2)
+- **spec-123:** Canvas e telas (4e3fa43)
+- **spec-123:** Canvas validado e decisões (536f847)
+- **spec-123:** Telas da T4 · o mesmo número lido da caixa (9f9e693)
+- **spec-123:** Prints do E2E e do re-E2E (cf7b65e)
+- **spec:** SPEC-124 juiz na comparação (ff071f1)
+- **specs:** SPEC-124 decisões do grill de 12/12 (be17c44)
+- **spec-124:** Canvas e telas (ccedf6a)
+- **spec-124:** Canvas validado e decisões (35734e8)
+- **spec-124:** Telas do juiz no Prompt (T2) (de1063b)
+- **spec-124:** Prints dos E2E do juiz na comparação (66280b1)
+- **spec-126:** Conferente e registro das permissões (parte da SPEC-118 que foi para a 0.32) (71f66ee)
+- **spec-126:** Número da issue (514bd1e)
+- **spec-126:** Canvas e telas (558cf8f)
+- **spec-126:** Canvas validado e decisões (d547a8c)
+- **spec-126:** Prints do E2E do conferente de permissões (fd839ec)
+- **spec-120:** Prints do re-E2E da build 22f4fffd (0972457)
+
+### Testes
+
+- **board:** SPEC-123 T3 · o passo parado abre pela caixa do Início (ba78451)
+- **juiz:** Codex também roda o juiz da comparação (0fd1721)
+- **permissoes:** Sempre permitir no cartão ASK do Codex (SPEC-126) (f7c38a4)
+
+### Wip
+
+- **automacoes:** Telas da SPEC-120 T5 (a891a34)
+
 ## [0.31.0] - 2026-12-12
 
 ### Funcionalidades
