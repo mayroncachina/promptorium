@@ -157,8 +157,9 @@ String maskedLogCommand(String text) {
       : '${line.substring(0, permissionLogCommandLimit)}…';
 }
 
-/// The action of [e] as the record keeps it: the shell command, or the
-/// decisive part of [d] for another tool.
+/// The action of [e] as the record keeps it: the shell command (without
+/// the Codex's `zsh -lc '…'`), or the decisive part of [d] for another
+/// tool.
 String logActionOf(PermissionRequest e, PermissionDecision d) {
   final (tool, input) = levelsToolOf(
     e.toolName,
@@ -166,7 +167,7 @@ String logActionOf(PermissionRequest e, PermissionDecision d) {
     permissionRequestOf(e),
   );
   final shell = permissionToolGroups['shell']!.contains(tool);
-  final command = shell ? shellCommandOf(input) : '';
+  final command = shell ? shownShellCommandOf(input) : '';
   return command.trim().isEmpty ? d.decisive.text : command;
 }
 

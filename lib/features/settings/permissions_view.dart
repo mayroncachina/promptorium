@@ -12,6 +12,7 @@ import '../../core/permissions/permission_level.dart';
 import '../../core/permissions/permission_log.dart';
 import '../../core/permissions/permission_rules_store.dart';
 import '../../core/providers/structured_run.dart';
+import '../../core/secrets/secret_scanner.dart' show maskSecretsInText;
 import '../../data/providers.dart';
 import '../../data/repos/permission_decisions_repo.dart'
     show permissionLogLimit;
@@ -23,7 +24,7 @@ import '../sessions/widgets/session_style.dart';
 import '../sessions/widgets/side_panel.dart'
     show CheckVerdictBox, CheckerUnavailableBox, VerdictChip;
 import '../sessions/widgets/tool_expanded_view.dart' show openInCodeProvider;
-import 'settings_sections.dart';
+import 'checker_settings.dart' show showCheckerRow;
 
 /// Configurações › Permissões (SPEC-118 R10, SPEC-126 R8, R11;
 /// docs/mockups/spec-118/1–3, spec-126/1, 2, 7): the profile and the table
@@ -803,8 +804,9 @@ class _ProbePageState extends ConsumerState<_ProbePage> {
                   key: ValueKey('perm-probe-part-$i'),
                   cells: [
                     Text('${i + 1}', style: _secondary),
+                    // SPEC-126 E2E (M1): the part with its secrets masked.
                     Text(
-                      p.text,
+                      maskSecretsInText(p.text),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: _mono.copyWith(
@@ -1054,7 +1056,7 @@ class _ResultBox extends StatelessWidget {
                 border: Border.all(color: AppColors.border),
               ),
               child: SelectableText(
-                message,
+                maskSecretsInText(message),
                 style: _mono.copyWith(fontSize: 12.5, color: AppColors.text),
               ),
             ),
@@ -1097,7 +1099,7 @@ class _ProvenCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  command,
+                  maskSecretsInText(command),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: _mono.copyWith(color: AppColors.text),
@@ -1447,7 +1449,7 @@ String _effortWord(String e) => switch (e) {
 };
 
 /// "[Conferente] Claude Code · haiku · esforço baixo · 20 s de limite.
-/// Falhou ou demorou, vira ASK. [Trocar em Provedores]" (canvas 1).
+/// Falhou ou demorou, vira ASK. [Trocar em Modelo e consumo]" (canvas 1).
 class _CheckerLine extends ConsumerWidget {
   const _CheckerLine();
 
@@ -1464,7 +1466,7 @@ class _CheckerLine extends ConsumerWidget {
     final prefs = ref.watch(runPrefsProvider);
     final secs = commandCheckerTimeout.inSeconds;
     final text = off
-        ? 'Desligado em Provedores: toda ação CHECKED vira ASK.'
+        ? 'Desligado em Modelo e consumo: toda ação CHECKED vira ASK.'
         : [
             providerDisplayName(provider),
             if (provider == 'claude') ...[
@@ -1501,12 +1503,12 @@ class _CheckerLine extends ConsumerWidget {
         const SizedBox(width: 8),
         SmallButton(
           key: const ValueKey('perm-checker-providers'),
-          label: 'Trocar em Provedores',
+          label: 'Trocar em Modelo e consumo',
           height: 26,
           fontSize: 11.5,
-          onTap: () => ref
-              .read(selectedSettingsSectionProvider.notifier)
-              .select(SettingsSection.providers),
+          // SPEC-126 E2E (B2): the row lives in Modelo e consumo › Provedor
+          // por tipo; open the page on it.
+          onTap: () => showCheckerRow(ref),
         ),
       ],
     );

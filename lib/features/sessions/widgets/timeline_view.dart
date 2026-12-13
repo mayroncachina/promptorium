@@ -1254,12 +1254,12 @@ class _ToolCardState extends State<ToolCard>
         Row(
           key: ValueKey('tool-denied-${t.id}'),
           mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(Icons.block, size: 13, color: AppColors.textSecondary),
-            SizedBox(width: 5),
+          children: [
+            const Icon(Icons.block, size: 13, color: AppColors.textSecondary),
+            const SizedBox(width: 5),
             Text(
-              'Negada, não aplicada',
-              style: TextStyle(color: AppColors.textSecondary),
+              deniedToolText(TimelinePermissionScope.of(context)?.byTool[t.id]),
+              style: const TextStyle(color: AppColors.textSecondary),
             ),
           ],
         )

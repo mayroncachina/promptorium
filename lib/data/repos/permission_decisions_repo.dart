@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show immutable;
 
 import '../../core/permissions/command_checker.dart';
 import '../../core/permissions/permission_level.dart';
@@ -111,6 +112,16 @@ class PermissionDecisionsRepo {
           .watch()
           .map((rows) => [for (final r in rows) _of(r)]);
 
+  /// The checks of the conferente since [since], every project (canvas 3,
+  /// "Últimos 7 dias"): each row with a verdict, the reused ones included.
+  Future<CheckerWeek> checksSince(DateTime since) async => CheckerWeek.of(
+    await (_db.select(_t)..where(
+          (r) =>
+              r.verdict.isNotNull() & r.createdAt.isBiggerOrEqualValue(since),
+        ))
+        .get(),
+  );
+
   /// How many decisions [projectPath] has ("37 neste projeto").
   Stream<int> watchCountOf(String projectPath) {
     final n = _t.id.count();
@@ -120,4 +131,46 @@ class PermissionDecisionsRepo {
         .watchSingle()
         .map((r) => r.read(n) ?? 0);
   }
+}
+
+/// What the conferente did in a period (canvas 3): how many checks, the
+/// tokens and how many of each verdict.
+@immutable
+class CheckerWeek {
+  const CheckerWeek({
+    this.safe = 0,
+    this.dangerous = 0,
+    this.unavailable = 0,
+    this.tokens = 0,
+  });
+
+  factory CheckerWeek.of(Iterable<PermissionDecisionRow> rows) {
+    var safe = 0, dangerous = 0, unavailable = 0, tokens = 0;
+    for (final r in rows) {
+      switch (r.verdict) {
+        case 'safe':
+          safe++;
+        case 'dangerous':
+          dangerous++;
+        case 'unavailable':
+          unavailable++;
+        default:
+          continue;
+      }
+      tokens += r.tokens;
+    }
+    return CheckerWeek(
+      safe: safe,
+      dangerous: dangerous,
+      unavailable: unavailable,
+      tokens: tokens,
+    );
+  }
+
+  final int safe;
+  final int dangerous;
+  final int unavailable;
+  final int tokens;
+
+  int get total => safe + dangerous + unavailable;
 }

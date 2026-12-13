@@ -104,11 +104,12 @@ final checkerRunnerProvider = Provider<CheckerRunner>(
 
 /// Why the conferente cannot run now (R5), or null when it can: the row
 /// "Conferente de comandos" turned off, its provider turned off or not
-/// released for the flow, or already probed and not available.
+/// released for the flow, or already probed and not available (or, the
+/// Codex, with no sandbox on this machine).
 String? checkerUnavailableReason(Ref ref) {
   final settings = ref.read(appSettingsProvider);
   if (providerKindIsOff(settings, ProviderKind.checker)) {
-    return '$checkerUnavailableText: desligado em Provedores';
+    return '$checkerUnavailableText: desligado em Modelo e consumo';
   }
   final flows = ref.read(providerFlowsProvider);
   final provider = providerForKind(
@@ -123,9 +124,16 @@ String? checkerUnavailableReason(Ref ref) {
   }
   // Read only when already probed: a check never starts the probe.
   final probe = providerAvailabilityProvider(provider);
-  if (ref.exists(probe) && ref.read(probe).value?.available == false) {
+  final probed = ref.exists(probe) ? ref.read(probe).value : null;
+  if (probed?.available == false) {
     return '$checkerUnavailableText: ${providerDisplayName(provider)} '
         'indisponível';
+  }
+  // SPEC-126 E2E (M4): the Codex with no sandbox fails every check; say why
+  // at once instead of waiting for the failure.
+  if (probed?.sandboxWarning != null) {
+    return '$checkerUnavailableText: ${providerDisplayName(provider)} sem '
+        'sandbox nesta máquina';
   }
   return null;
 }

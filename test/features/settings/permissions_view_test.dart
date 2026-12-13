@@ -10,6 +10,8 @@ import 'package:promptorium/data/repos/permission_rules_repo.dart';
 import 'package:promptorium/core/permissions/command_checker.dart';
 import 'package:promptorium/core/permissions/permission_log.dart';
 import 'package:promptorium/features/project/project_config.dart';
+import 'package:promptorium/core/providers/structured_run.dart';
+import 'package:promptorium/features/settings/checker_settings.dart';
 import 'package:promptorium/features/settings/permissions_view.dart';
 import 'package:promptorium/features/settings/settings_sections.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
@@ -222,6 +224,39 @@ void main() {
     );
   });
 
+  testWidgets('Provar um comando mascara o segredo na parte, na entrada do '
+      'conferente e nas provas anteriores (SPEC-126 E2E, M1)', (tester) async {
+    await _pump(tester, page: PermissionsPage.probe);
+    final secret = 'GITHUB_TOKEN=$fakeGithub npm install left-pad';
+    await tester.enterText(
+      find.byKey(const ValueKey('perm-probe-field')),
+      secret,
+    );
+    await tester.tap(find.byKey(const ValueKey('perm-probe-run')));
+    await tester.pumpAndSettle();
+    // A second command keeps the first as a card below.
+    await tester.enterText(
+      find.byKey(const ValueKey('perm-probe-field')),
+      'ls',
+    );
+    await tester.tap(find.byKey(const ValueKey('perm-probe-run')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('perm-probe-field')), '');
+    await tester.pumpAndSettle();
+    final shown = [
+      for (final w in tester.widgetList<Text>(find.byType(Text)))
+        w.data ?? w.textSpan?.toPlainText() ?? '',
+      for (final w in tester.widgetList<SelectableText>(
+        find.byType(SelectableText),
+      ))
+        w.data ?? w.textSpan?.toPlainText() ?? '',
+    ].join('\n');
+    expect(shown, contains('npm install left-pad'));
+    expect(shown, isNot(contains(fakeGithub)));
+    // Proven again, the part itself shows the masked value.
+    await _proveAndCheck(tester, secret);
+  });
+
   testWidgets('Regras: the config.yml rules with their state, the loosening '
       'one ignored with the reason; the app rules with origin and Desfazer '
       '(R5, R10, R11)', (tester) async {
@@ -294,6 +329,19 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('perm-checker-providers')), findsOne);
+    // SPEC-126 E2E (B2): the row lives in Modelo e consumo; the button opens
+    // that page on it.
+    expect(find.text('Trocar em Modelo e consumo'), findsOneWidget);
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(PermissionsView)),
+    );
+    await tester.tap(find.byKey(const ValueKey('perm-checker-providers')));
+    await tester.pumpAndSettle();
+    expect(
+      c.read(selectedSettingsSectionProvider),
+      SettingsSection.consumption,
+    );
+    expect(c.read(providerKindFocusProvider), ProviderKind.checker);
     await tester.tap(find.byKey(const ValueKey('perm-open-log')));
     await tester.pumpAndSettle();
     expect(find.text('Registro'), findsOneWidget);
@@ -476,4 +524,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
   });
+}
+
+/// Proves [command] and checks that no part, no result and no checker input
+/// shows its secret value.
+Future<void> _proveAndCheck(WidgetTester tester, String command) async {
+  await tester.enterText(
+    find.byKey(const ValueKey('perm-probe-field')),
+    command,
+  );
+  await tester.tap(find.byKey(const ValueKey('perm-probe-run')));
+  await tester.pumpAndSettle();
+  final part = tester.widget<Text>(
+    find
+        .descendant(
+          of: find.byKey(const ValueKey('perm-probe-part-0')),
+          matching: find.byType(Text),
+        )
+        .at(1),
+  );
+  expect(part.data, startsWith('GITHUB_TOKEN=ghp_'));
+  expect(part.data, isNot(contains(fakeGithub)));
 }

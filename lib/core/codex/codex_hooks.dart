@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../claude/managed_hooks.dart';
+import '../permissions/shell_parse.dart' show unwrapShellCommand;
+
+export '../permissions/shell_parse.dart' show unwrapShellCommand;
 
 /// The app's hooks in a Codex session (SPEC-103 R3–R5).
 ///
@@ -278,24 +281,6 @@ List<String> codexApprovalCommands(Map<String, dynamic> input) {
     if (a is Map && a['command'] is String) out.add(a['command'] as String);
   }
   return out;
-}
-
-/// `/usr/bin/zsh -lc 'rm -rf ~'` → `rm -rf ~`; anything else unchanged.
-String unwrapShellCommand(String cmd) {
-  final m = RegExp(r'^\S*\b(?:ba|z)?sh\s+-l?c\s+([\s\S]+)$')
-      .firstMatch(cmd.trim());
-  if (m == null) return cmd;
-  final rest = m.group(1)!.trim();
-  if (rest.length >= 2 && rest.startsWith("'") && rest.endsWith("'")) {
-    return rest.substring(1, rest.length - 1).replaceAll("'\\''", "'");
-  }
-  if (rest.length >= 2 && rest.startsWith('"') && rest.endsWith('"')) {
-    return rest
-        .substring(1, rest.length - 1)
-        .replaceAll(r'\"', '"')
-        .replaceAll(r'\\', r'\');
-  }
-  return rest;
 }
 
 /// P2: the rule that refuses a command approval of the Codex, or null.

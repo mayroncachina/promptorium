@@ -155,9 +155,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         on: s == selected,
                         changed: sectionChanged(s, settings, config),
                         enabled: g == SettingsGroup.app || ws != null,
-                        onTap: () => ref
-                            .read(selectedSettingsSectionProvider.notifier)
-                            .select(s),
+                        onTap: () {
+                          // SPEC-126 E2E (M7): the menu item goes back to
+                          // the root of Permissões from a subpage.
+                          if (s == SettingsSection.permissions) {
+                            ref
+                                .read(permissionsPageProvider.notifier)
+                                .go(PermissionsPage.levels);
+                          }
+                          ref
+                              .read(selectedSettingsSectionProvider.notifier)
+                              .select(s);
+                        },
                       ),
                 ],
                 if (visible.isEmpty)

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/claude/claude_event.dart' show FileChangeKind;
+import '../../../core/permissions/shell_parse.dart' show unwrapShellCommand;
+import '../../../core/secrets/secret_scanner.dart' show maskSecretsInText;
 import '../../../data/providers.dart';
 import '../../../ui/shell/navigation.dart';
 import '../../../ui/theme/motion.dart';
@@ -353,11 +355,12 @@ final _numbered = RegExp(r'^\s*(\d+)[→\t](.*)$');
   return lines.isEmpty ? null : (lines: lines, numbers: numbers);
 }
 
+/// The input as JSON, with every secret value masked (SPEC-126 E2E, B1).
 String _prettyInput(Map<String, dynamic> input) {
   try {
-    return const JsonEncoder.withIndent('  ').convert(input);
+    return maskSecretsInText(const JsonEncoder.withIndent('  ').convert(input));
   } catch (_) {
-    return '$input';
+    return maskSecretsInText('$input');
   }
 }
 
@@ -461,7 +464,11 @@ class _ToolExpandedViewState extends ConsumerState<ToolExpandedView> {
           (
             id: 'command',
             label: 'Comando',
-            content: _TextContent(cmd is String ? cmd : '', wrap: true),
+            // SPEC-126 E2E (B1, M5): masked, without the Codex's `zsh -lc`.
+            content: _TextContent(
+              cmd is String ? maskSecretsInText(unwrapShellCommand(cmd)) : '',
+              wrap: true,
+            ),
           ),
         ];
       case 'Write' when showsDiff:

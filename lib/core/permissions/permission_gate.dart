@@ -170,8 +170,10 @@ Future<PermissionDecision> checkByLevel(
     permissionRequestOf(e),
   );
   final shell = permissionToolGroups['shell']!.contains(tool);
+  // SPEC-126 E2E (M5): the conferente reads the command, not the Codex's
+  // `zsh -lc '…'` around it.
   final action = shell
-      ? shellCommandOf(input)
+      ? shownShellCommandOf(input)
       : checkedParts.map((p) => p.text).join('\n');
   CheckResult result;
   try {

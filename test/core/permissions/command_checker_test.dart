@@ -154,7 +154,7 @@ void main() {
 
     test('conferente desligado: não roda', () async {
       final r = await checker(
-        off: '$checkerUnavailableText: desligado em Provedores',
+        off: '$checkerUnavailableText: desligado em Modelo e consumo',
       ).check(_req());
       expect(r.verdict, CheckVerdict.unavailable);
       expect(runner.runs, isEmpty);
