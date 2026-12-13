@@ -413,16 +413,21 @@ class CheckerUnavailableBox extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        // A long chip ("Codex sem sandbox nesta máquina") goes to the next
+        // line and wraps there; the title keeps its words (E2E, N1).
+        Wrap(
+          key: const ValueKey('approval-checker-head'),
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Expanded(
-              child: Text(
-                checkerUnavailableText,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
+            const Text(
+              checkerUnavailableText,
+              key: ValueKey('approval-checker-title'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
               ),
             ),
             Container(

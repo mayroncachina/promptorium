@@ -132,4 +132,56 @@ void main() {
     expect(find.byKey(const ValueKey('context-checker')), findsOneWidget);
     expect(find.text('1 conferida · ~1,6 mil tokens'), findsOneWidget);
   });
+
+  // SPEC-126 E2E (N1): a long chip squeezed the title letter by letter.
+  for (final reason in [
+    '$checkerUnavailableText: Codex sem sandbox nesta máquina',
+    '$checkerUnavailableText: desligado em Modelo e consumo',
+  ]) {
+    testWidgets('a long chip leaves the title on one line: $reason', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 360,
+                child: CheckerUnavailableBox(
+                  check: CheckResult.unavailable(reason),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final title = tester.getSize(
+        find.byKey(const ValueKey('approval-checker-title')),
+      );
+      final why = tester.getSize(
+        find.byKey(const ValueKey('approval-checker-why')),
+      );
+      // One line of 12 px text (the test font is 12 px a letter), not a
+      // column of syllables.
+      expect(title.height, lessThan(20));
+      expect(title.width, greaterThan(200));
+      expect(why.width, greaterThan(0));
+      // The chip went below the title.
+      expect(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('approval-checker-why')))
+            .dy,
+        greaterThan(
+          tester
+              .getBottomLeft(
+                find.byKey(const ValueKey('approval-checker-title')),
+              )
+              .dy,
+        ),
+      );
+    });
+  }
 }
