@@ -96,6 +96,32 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('M6 do E2E: "Pedir de novo" mantém o parecer anterior até o '
+      'novo chegar', (tester) async {
+    final (db, duel) = await duelDb(verdict: verdictByCriterion());
+    final fake = FakeJudge((r) => answerFor(r, letter: 'B'))
+      ..gate = Completer<void>();
+    await tester.pumpWidget(duelHost(duelOverrides(db, fake: fake), duel));
+    await _open(tester);
+    expect(find.byKey(const ValueKey('duel-judge-badge-A')), findsOneWidget);
+    await tester.tap(find.text('Pedir de novo'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('duel-judge-reading')), findsOneWidget);
+    // The old verdict stays: badge and strip, without a second "Pedir de
+    // novo".
+    expect(find.byKey(const ValueKey('duel-judge-badge-A')), findsOneWidget);
+    expect(find.byKey(const ValueKey('duel-judge-previous')), findsOneWidget);
+    expect(find.text('Pedir de novo'), findsNothing);
+    fake.gate!.complete();
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('duel-judge-previous')), findsNothing);
+    expect(find.byKey(const ValueKey('duel-judge-badge-B')), findsOneWidget);
+    await _close(tester);
+  });
+
   testWidgets('parecer por critério reaberto: critérios, medidas do app e '
       'ordem sorteada (R8, R10, R11)', (tester) async {
     final (db, duel) = await duelDb(verdict: verdictByCriterion());
@@ -135,7 +161,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('duel-judge-view')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('duel-judge-partial')), findsOneWidget);
-    expect(find.textContaining('~212 mil tokens e o teto é 150 mil'), findsOne);
+    // M2 do E2E: the message counts the fixed reserve of the answer.
+    expect(
+      find.textContaining(
+        'O material tinha ~212 mil tokens. Do teto de 150 mil, 18 mil ficam '
+        'para a resposta e a leitura do código; sobraram ~132 mil para o '
+        'material.',
+      ),
+      findsOne,
+    );
     expect(find.textContaining('Fora (9):'), findsOneWidget);
     expect(find.textContaining('formato_data.dart (B) · +4'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('duel-judge-left-out-all')));

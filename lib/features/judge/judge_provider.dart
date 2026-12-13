@@ -15,6 +15,7 @@ import '../../core/providers/provider_preferences.dart';
 import '../../core/providers/structured_run.dart';
 import '../../data/providers.dart';
 import 'judge_material.dart' show judgeCeilingKey;
+import 'judge_models.dart';
 import 'judge_service.dart';
 
 /// Providers that can judge (R13: `ProviderFlows.defaults` releases
@@ -114,6 +115,10 @@ String? sameProviderWarning(List<String> sides) {
 /// - The same provider on both sides: the other one, if available and
 ///   released for the judge; else the row.
 /// - Claude × Codex: no neutral provider, the row.
+///
+/// [exclude] lists providers that already failed for this comparison
+/// (B1 do E2E): they are never neutral, and when the row is one of them the
+/// judge goes to a provider of the sides that did not fail.
 JudgeProviderChoice chooseJudgeProvider({
   required String sideA,
   required String sideB,
@@ -121,17 +126,28 @@ JudgeProviderChoice chooseJudgeProvider({
   required bool Function(String providerId) available,
   int? workspaceId,
   ProviderFlows flows = ProviderFlows.defaults,
+  Set<String> exclude = const {},
 }) {
-  final row = providerForKind(
+  var row = providerForKind(
     settings,
     ProviderKind.judge,
     workspaceId: workspaceId,
     flows: flows,
   );
+  if (exclude.contains(row)) {
+    row =
+        [
+          sideA,
+          sideB,
+          ...judgeProviderIds,
+        ].where((id) => !exclude.contains(id)).firstOrNull ??
+        row;
+  }
   final neutral = [
     for (final id in judgeProviderIds)
       if (id != sideA &&
           id != sideB &&
+          !exclude.contains(id) &&
           flows.allows(id, AppFlow.judge) &&
           !flows.isOff(id) &&
           available(id))
@@ -157,6 +173,11 @@ JudgeProviderChoice chooseJudgeProvider({
   );
 }
 
+/// Whether [a] can run the read-only judge: connected and, on the Codex,
+/// with the sandbox (B1 do E2E: without it the Codex only runs with full
+/// access in a worktree, which the judge never has).
+bool judgeCanRunOn(ProviderAvailability a) => a.available && a.sandboxAvailable;
+
 /// [chooseJudgeProvider] with the app's settings, flows and availability.
 /// The availability is probed only for the possible neutral providers.
 Future<JudgeProviderChoice> resolveJudgeProvider(
@@ -164,13 +185,14 @@ Future<JudgeProviderChoice> resolveJudgeProvider(
   required String sideA,
   required String sideB,
   int? workspaceId,
+  Set<String> exclude = const {},
 }) async {
   final ready = <String>{};
   for (final id in judgeProviderIds) {
-    if (id == sideA || id == sideB) continue;
+    if (id == sideA || id == sideB || exclude.contains(id)) continue;
     try {
       final a = await ref.read(providerAvailabilityProvider(id).future);
-      if (a.available) ready.add(id);
+      if (judgeCanRunOn(a)) ready.add(id);
     } catch (_) {
       // Not probed: not available for the neutral pick.
     }
@@ -182,6 +204,7 @@ Future<JudgeProviderChoice> resolveJudgeProvider(
     available: ready.contains,
     workspaceId: workspaceId,
     flows: ref.read(providerFlowsProvider),
+    exclude: exclude,
   );
 }
 
@@ -218,6 +241,46 @@ Future<(JudgeRequest, JudgeProviderChoice)> prepareJudgeRequest(
     slot: request.slot,
   );
   return (choice.applyTo(withOptions), choice);
+}
+
+/// Runs the judge on [choice] and, when a neutral provider fails (B1 do
+/// E2E: a Codex that cannot start, say), tries once more on another one:
+/// the row, or the sides' provider, with the same-provider warning (R13).
+/// [onFallback] tells the screen who judges now. Cancelling is never
+/// retried.
+Future<JudgeVerdict> judgeWithFallback(
+  Ref ref,
+  JudgeRequest request,
+  JudgeProviderChoice choice, {
+  required String sideA,
+  required String sideB,
+  Future<void>? cancelled,
+  void Function(JudgeRequest request, JudgeProviderChoice choice)? onFallback,
+}) async {
+  final service = ref.read(judgeServiceProvider);
+  try {
+    return await service.judge(request, cancelled: cancelled);
+  } on JudgeFailure catch (first) {
+    if (!choice.neutral) rethrow;
+    final other = await resolveJudgeProvider(
+      ref,
+      sideA: sideA,
+      sideB: sideB,
+      workspaceId: request.workspaceId,
+      exclude: {choice.providerId},
+    );
+    if (other.providerId == choice.providerId) rethrow;
+    final retry = other.applyTo(request);
+    onFallback?.call(retry, other);
+    try {
+      return await service.judge(retry, cancelled: cancelled);
+    } on JudgeFailure catch (second) {
+      throw JudgeFailure(
+        '${providerDisplayName(choice.providerId)}: ${first.reason} · '
+        '${providerDisplayName(other.providerId)}: ${second.reason}',
+      );
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

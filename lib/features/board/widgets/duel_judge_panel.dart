@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../ui/theme/tokens.dart';
-import '../../judge/judge_material.dart' show JudgeInput;
+import '../../judge/judge_material.dart'
+    show JudgeInput, judgePartialBudgetText;
 import '../../judge/judge_models.dart';
 import '../../judge/judge_service.dart';
 import '../../prompt/compare/compare_run.dart' show compareProviderLabel;
@@ -305,11 +306,12 @@ class DuelJudgeVerdictStrip extends StatelessWidget {
             border: _judgeBorder,
             onTap: onTogglePanel,
           ),
-          SmallButton(
-            key: const ValueKey('duel-judge-again'),
-            label: 'Pedir de novo',
-            onTap: onAskAgain,
-          ),
+          if (onAskAgain != null)
+            SmallButton(
+              key: const ValueKey('duel-judge-again'),
+              label: 'Pedir de novo',
+              onTap: onAskAgain,
+            ),
         ],
       ),
     );
@@ -386,10 +388,7 @@ class _DuelVerdictPanelState extends State<DuelVerdictPanel> {
                       ),
                       TextSpan(
                         text:
-                            '${v.materialTokens > 0 ? 'O material tinha '
-                                      '${judgeTokensLabel(v.materialTokens)} '
-                                      'e o teto é '
-                                      '${formatJudgeTokens(v.ceilingTokens)}. ' : ''}'
+                            '${judgePartialBudgetText(materialTokens: v.materialTokens, ceilingTokens: v.ceilingTokens)} '
                             'Ficaram primeiro os arquivos que os critérios '
                             'citam, depois o código; saíram testes e '
                             'gerados.',

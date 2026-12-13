@@ -166,7 +166,7 @@ class CompareJudgeStrip extends StatelessWidget {
         [JudgeAskButton(estimate: estimate, onTap: onAsk)],
       ),
       CompareJudgeStripKind.running => (
-        _Reading(judging: judging!),
+        _Reading(judging: judging!, previous: verdict),
         [
           SmallButton(
             key: const ValueKey('judge-cancel'),
@@ -339,9 +339,13 @@ class _VerdictText extends StatelessWidget {
 }
 
 class _Reading extends StatelessWidget {
-  const _Reading({required this.judging});
+  const _Reading({required this.judging, this.previous});
 
   final CompareJudging judging;
+
+  /// The verdict "Pedir de novo" will replace (M6 do E2E): it stays on
+  /// screen until the new one arrives.
+  final JudgeVerdict? previous;
 
   @override
   Widget build(BuildContext context) => CompareTicker(
@@ -392,10 +396,19 @@ class _Reading extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Cancelar não deixa parecer pela metade. Os botões de escolha '
-            'seguem livres.',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          Text(
+            [
+              'Cancelar não deixa parecer pela metade.',
+              if (previous case final p?)
+                'O parecer anterior (${judgeCallLabel(p)}) fica até o novo '
+                    'chegar.',
+              'Os botões de escolha seguem livres.',
+            ].join(' '),
+            key: const ValueKey('judge-reading-note'),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
       );

@@ -3,6 +3,8 @@ import 'package:promptorium/core/secrets/secret_rules.dart';
 import 'package:promptorium/core/secrets/secret_scanner.dart';
 import 'package:promptorium/features/board/step_gate.dart';
 import 'package:promptorium/features/judge/judge_material.dart';
+import 'package:promptorium/features/judge/judge_service.dart'
+    show judgeInstructions;
 import 'package:promptorium/features/judge/judge_models.dart';
 
 import '../../core/secrets/fake_secrets.dart';
@@ -110,6 +112,23 @@ void main() {
         expect(out, 'ClaudeEvent em lib/core/claude_args.dart');
       },
     );
+
+    test('B2 do E2E: a máscara não engole a crase nem o ponto, e as '
+        'instruções dizem que [redigido] é do app', () {
+      final out = blindText(
+        'O `.env.example` tem `API_KEY=nao-e-segredo-de-verdade`. O nome '
+        'mostra que é exemplo.',
+        const JudgeHidden(),
+      );
+      expect(
+        out,
+        'O `.env.example` tem `API_KEY=[redigido]`. O nome mostra que é '
+        'exemplo.',
+      );
+      expect(judgeInstructions, contains('[redigido]'));
+      expect(judgeInstructions, contains('foram postas pelo app'));
+      expect(judgeInstructions, contains('Não julgue'));
+    });
   });
 
   group('ordem (R4)', () {

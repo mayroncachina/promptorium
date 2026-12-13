@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../ui/providers/provider_logos.dart' show providerModelLabel;
 import '../../../../ui/theme/tokens.dart';
+import '../../../judge/judge_material.dart' show judgePartialBudgetText;
 import '../../../judge/judge_models.dart';
 import '../../../sessions/widgets/session_style.dart';
 import '../compare_weight.dart' show compareDuration, compareTokens;
@@ -38,6 +39,13 @@ String judgeWhoLabel(JudgeVerdict v) {
 String judgeSpentLabel(JudgeVerdict v) =>
     '${compareTokens(v.tokens)} tokens · '
     '${compareDuration(v.elapsed.inMilliseconds)}';
+
+/// [text] with each number glued to its unit (M3 do E2E: "1 min 33" and
+/// "s" went to different lines).
+String judgeKeepUnits(String text) => text.replaceAllMapped(
+  RegExp(r'(\d) (min|s|mil|tokens)\b'),
+  (m) => '${m[1]}\u00a0${m[2]}',
+);
 
 /// "Sonnet · médio · 21,4 mil tokens · 41 s" (the strip's line).
 String judgeShortLine(JudgeVerdict v) {
@@ -547,18 +555,23 @@ class JudgeVerdictPanel extends StatelessWidget {
       fontFamily: AppFonts.mono,
       color: AppColors.text,
     );
+    // M3 do E2E: a gap between the facts, so a wrapped value never runs
+    // into the next one ("1 min 33ligada").
     Widget fact(String title, String text, {Key? key}) => Expanded(
-      child: Column(
-        key: key,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(title.toUpperCase(), style: _headStyle),
-          ),
-          const SizedBox(height: 4),
-          Text(text, style: value),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.only(right: 16),
+        child: Column(
+          key: key,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(title.toUpperCase(), style: _headStyle),
+            ),
+            const SizedBox(height: 4),
+            Text(text, style: value),
+          ],
+        ),
       ),
     );
     final warning = judgeSameProviderWarning(v.provider, sideProviders);
@@ -632,9 +645,8 @@ class JudgeVerdictPanel extends StatelessWidget {
             color: AppColors.amber,
             lead: 'Parecer parcial.',
             body:
-                'O material passou do teto'
-                '${v.materialTokens > 0 && v.ceilingTokens > 0 ? ' (~${compareTokens(v.materialTokens)} tokens; o teto é ${compareTokens(v.ceilingTokens)})' : ''}'
-                ' e ficou de fora: '
+                '${judgePartialBudgetText(materialTokens: v.materialTokens, ceilingTokens: v.ceilingTokens)} '
+                'Ficou de fora: '
                 '${v.leftOut.isEmpty ? 'parte do material' : v.leftOut.map((l) => l.label).join(', ')}.',
           ),
         ],
@@ -659,7 +671,7 @@ class JudgeVerdictPanel extends StatelessWidget {
             fact('Juiz', judgeWhoLabel(v), key: const ValueKey('judge-who')),
             fact(
               'Gasto',
-              judgeSpentLabel(v),
+              judgeKeepUnits(judgeSpentLabel(v)),
               key: const ValueKey('judge-spent'),
             ),
             fact(

@@ -176,6 +176,148 @@ void main() {
     });
   });
 
+  group('B1 do E2E: Codex sem sandbox e falha do neutro', () {
+    ProviderContainer container({
+      String? sandboxWarning,
+      Set<String> failing = const {},
+      List<String>? ran,
+    }) => ProviderContainer(
+      overrides: [
+        databaseOverride(memoryDatabase()),
+        providerAvailabilityProvider.overrideWith(
+          (ref, id) async => ProviderAvailability(
+            ProviderStatus.ready,
+            '',
+            sandboxWarning: id == 'codex' ? sandboxWarning : null,
+          ),
+        ),
+        judgeRandomProvider.overrideWithValue(FixedRandom([true])),
+        judgeRunnerProvider.overrideWithValue((run) async {
+          final id = run.request.providerId ?? 'claude';
+          ran?.add(id);
+          if (failing.contains(id)) {
+            throw const PlannerException('Falha ao iniciar: sem sandbox');
+          }
+          return (
+            data: answerFor(run, letter: 'A'),
+            provider: id,
+            model: null,
+            effort: null,
+            tokens: 1000,
+            elapsed: const Duration(seconds: 1),
+          );
+        }),
+      ],
+    );
+
+    Future<(JudgeRequest, JudgeProviderChoice)> prepare(
+      ProviderContainer c,
+    ) async {
+      await c.read(appSettingsProvider.notifier).load();
+      return c.read(
+        FutureProvider(
+          (ref) => prepareJudgeRequest(
+            ref,
+            JudgeRequest(input: promptInput(), cwd: '/w'),
+            sideA: 'claude',
+            sideB: 'claude',
+          ),
+        ).future,
+      );
+    }
+
+    test('Claude × Claude com o Codex sem sandbox: a linha, com o aviso de '
+        'mesmo provedor', () async {
+      final c = container(sandboxWarning: 'Sandbox do Codex indisponível');
+      addTearDown(c.dispose);
+      final (req, choice) = await prepare(c);
+      expect(choice.providerId, 'claude');
+      expect(choice.pick, JudgePick.row);
+      expect(choice.warning, contains('dos lados A e B'));
+      expect(req.providerId, 'claude');
+    });
+
+    test('com o sandbox, o Codex segue neutro', () async {
+      final c = container();
+      addTearDown(c.dispose);
+      final (_, choice) = await prepare(c);
+      expect(choice.providerId, 'codex');
+      expect(choice.neutral, isTrue);
+    });
+
+    test('o neutro falhou: a leitura vai para outro provedor', () async {
+      final ran = <String>[];
+      final c = container(failing: {'codex'}, ran: ran);
+      addTearDown(c.dispose);
+      final (req, choice) = await prepare(c);
+      expect(choice.providerId, 'codex');
+      JudgeProviderChoice? fallback;
+      final verdict = await c.read(
+        FutureProvider(
+          (ref) => judgeWithFallback(
+            ref,
+            req,
+            choice,
+            sideA: 'claude',
+            sideB: 'claude',
+            onFallback: (_, other) => fallback = other,
+          ),
+        ).future,
+      );
+      expect(ran, ['codex', 'claude']);
+      expect(verdict.provider, 'claude');
+      expect(fallback?.providerId, 'claude');
+      expect(fallback?.warning, contains('dos lados A e B'));
+    });
+
+    test('os dois falharam: o erro cita os dois', () async {
+      final c = container(failing: {'codex', 'claude'});
+      addTearDown(c.dispose);
+      final (req, choice) = await prepare(c);
+      // A plain Provider hands the Ref over: a failing FutureProvider would
+      // be retried by Riverpod.
+      final ref = c.read(Provider<Ref>((ref) => ref));
+      await expectLater(
+        judgeWithFallback(ref, req, choice, sideA: 'claude', sideB: 'claude'),
+        throwsA(
+          isA<JudgeFailure>().having(
+            (e) => e.reason,
+            'reason',
+            allOf(contains('Codex'), contains('Claude')),
+          ),
+        ),
+      );
+    });
+
+    test('exclude: a linha no provedor que falhou vai para o dos lados', () {
+      final c = chooseJudgeProvider(
+        sideA: 'claude',
+        sideB: 'claude',
+        settings: {ProviderKind.judge.settingKey: 'codex'},
+        available: _all,
+        exclude: const {'codex'},
+      );
+      expect(c.providerId, 'claude');
+      expect(c.pick, JudgePick.row);
+    });
+  });
+
+  group('M2 do E2E: teto e reserva', () {
+    test('um teto salvo abaixo da reserva vale o mínimo', () {
+      final o = JudgeOptions.of(const {judgeCeilingKey: '500'}, null);
+      expect(o.ceilingTokens, judgeMinCeilingTokens);
+      expect(judgeMinCeilingTokens, greaterThan(judgeReserveTokens));
+    });
+
+    test('a mensagem de parcial conta a reserva', () {
+      expect(
+        judgePartialBudgetText(materialTokens: 479, ceilingTokens: 500),
+        'O material tinha ~479 tokens. Do teto de 500, 18 mil ficam para a '
+        'resposta e a leitura do código; não sobrou nada para o material.',
+      );
+    });
+  });
+
   group('R3, R12, D5: opções por workspace com reserva global', () {
     test(
       'salva no workspace e lê o global quando o workspace não tem',

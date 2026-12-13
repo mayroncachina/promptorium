@@ -12,6 +12,8 @@ import '../../data/providers.dart';
 import '../../ui/theme/tokens.dart';
 import '../agents/widgets/agent_style.dart';
 import '../cost/cost_format.dart' show formatTokenWords;
+import '../judge/judge_material.dart'
+    show judgeMinCeilingTokens, judgeReserveTokens;
 import '../judge/judge_provider.dart';
 import '../judge/judge_service.dart';
 import '../sessions/widgets/session_style.dart';
@@ -118,6 +120,17 @@ class _JudgeKindRowState extends ConsumerState<JudgeKindRow> {
     final tokens = parseJudgeCeiling(_ceiling.text);
     if (tokens == null) {
       setState(() => _ceilingError = 'Use um número de tokens, como 150 mil.');
+      return;
+    }
+    // M2 do E2E: 18 mil stay for the answer and the reading of the code.
+    if (tokens < judgeMinCeilingTokens) {
+      setState(
+        () => _ceilingError =
+            'O teto precisa ser de pelo menos '
+            '${formatTokenWords(judgeMinCeilingTokens)}: '
+            '${formatTokenWords(judgeReserveTokens)} ficam para a resposta e '
+            'a leitura do código.',
+      );
       return;
     }
     setState(() => _ceilingError = null);

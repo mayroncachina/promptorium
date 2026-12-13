@@ -156,6 +156,21 @@ void main() {
     );
   });
 
+  testWidgets('M2 do E2E: teto abaixo da reserva de 18 mil avisa e não '
+      'salva', (tester) async {
+    final c = await pumpCard(tester, workspace: _ws);
+    await tester.enterText(find.byKey(const ValueKey('judge-ceiling')), '500');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('judge-ceiling-error')), findsOneWidget);
+    expect(find.textContaining('pelo menos 20 mil'), findsOneWidget);
+    expect(find.textContaining('18 mil ficam para a resposta'), findsOne);
+    expect(
+      c.read(appSettingsProvider)['comparar.juiz.teto-tokens.workspace.4'],
+      isNull,
+    );
+  });
+
   testWidgets('provedor, modelo e esforço da linha; Restaurar padrão volta '
       'ao Claude Code · Sonnet · médio', (tester) async {
     final c = await pumpCard(tester, workspace: _ws);

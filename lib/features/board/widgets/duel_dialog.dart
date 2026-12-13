@@ -326,7 +326,7 @@ class _DuelDialogState extends ConsumerState<_DuelDialog> {
               style: const TextStyle(fontSize: 12, color: AppColors.amberLight),
             ),
           ),
-      ] else
+      ] else ...[
         DuelJudgeAskStrip(
           input: input,
           estimate: estimate,
@@ -335,6 +335,21 @@ class _DuelDialogState extends ConsumerState<_DuelDialog> {
           onAsk: _ask,
           onCancel: () => ref.read(duelJudgeProvider.notifier).cancel(d.id),
         ),
+        // M6 do E2E: "Pedir de novo" keeps the verdict it replaces on screen
+        // until the new one arrives.
+        if (verdict != null && running != null) ...[
+          const SizedBox(height: 8),
+          KeyedSubtree(
+            key: const ValueKey('duel-judge-previous'),
+            child: DuelJudgeVerdictStrip(
+              verdict: verdict,
+              panelShown: _panel,
+              onTogglePanel: () => setState(() => _panel = !_panel),
+              onAskAgain: null,
+            ),
+          ),
+        ],
+      ],
       if (error != null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
