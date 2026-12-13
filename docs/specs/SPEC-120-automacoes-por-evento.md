@@ -93,6 +93,7 @@ As regras rodam **só com o app aberto**, como o agendamento do bug finder (SPEC
 
   O editor grava no arquivo sem perder comentários nem a ordem das outras seções, como o `ProjectConfig` já faz. Um `config.yml` inválido mostra o erro na aba e desliga só a regra com problema.
 - R18 · **Ligar na máquina.** Uma regra que chega pelo repositório (um colega a commitou) começa **desligada nesta máquina**, com o aviso "Regra nova do projeto: ligar?". O estado ligada ou desligada fica no `app_settings`, por workspace e por regra.
+- R18b · **Regra alterada no projeto.** Ao ligar uma regra (ou salvá-la pelo editor desta máquina), o app guarda a impressão dela: evento, condições, ação com parâmetros, modo e tetos. Se o arquivo chegar com essa impressão diferente (um colega mudou a regra e commitou), a regra volta a ficar **desligada nesta máquina**, com o aviso "Regra alterada no projeto: revisar e ligar?" e o que mudou. Mudar só o nome não desliga.
 
 ## Decisões
 
@@ -110,6 +111,7 @@ As regras rodam **só com o app aberto**, como o agendamento do bug finder (SPEC
 - D12 · **Crítica só com "spec criada"** (P6a), para ficar pronta antes de a pessoa abrir a spec.
 - D13 · **Aba "Automações" no Projeto** (P7a), porque as regras são do projeto.
 - D14 · **A conversão respeita a escolha anterior.** A regra "CI falhou → corrigir" convertida de `review.corrigir-ci: automatico` continua automática; regras novas que mexem no PR começam em perguntar (R5).
+- D15 · **Regra alterada por colega volta a desligar** (decidido em 12/12/2026, R18b). Ninguém roda nesta máquina uma ação que a pessoa não aprovou; renomear não conta como mudança.
 - D15 · **"Rodar sozinho" com duas caixas.** O "Rodar sozinho" da aba Bugs vira duas caixas de marcar, "Depois do merge" e "Toda semana", cada uma ligando a sua regra.
 - D16 · **"Pausar automáticos" continua em Atividades.** A aba Automações mostra o estado e um botão de pausar e retomar.
 
@@ -157,7 +159,7 @@ A desenhar no canvas:
 
 - T1 · **Modelo e config** (R1–R4, R17, R18): regras, eventos, ações, condições, leitura e escrita de `automacoes:`, ligar por máquina. Verificar: testes de parse e de escrita do yml (comentários preservados, regra inválida isolada).
 - T2 · **Fontes de evento** (R2, R3, R7): merge, issue, CI, comentário, tag, spec criada e horário. Verificar: testes com git, `gh` e relógio falsos, um por evento e por condição.
-- T3 · **Motor** (R5, R8–R12): cursores, recuperação agrupada, tetos, cota, pausa, trava e marca de origem. Verificar: testes de app fechado por 3 dias, teto do dia, cota acima de 80%, pausa e evento causado pela própria regra.
+- T3 · **Motor** (R5, R8–R12, R18b): cursores, recuperação agrupada, tetos, cota, pausa, trava e marca de origem. Verificar: testes de app fechado por 3 dias, teto do dia, cota acima de 80%, pausa e evento causado pela própria regra.
 - T4 · **Ações e migração** (R4, R6, P1, P4): os seis adaptadores, a conversão de `bugs.agendar` e de `review.corrigir-ci`, e o `BugScheduler` como fonte de evento. Verificar: os testes do `bug_schedule` continuam passando pela regra; a correção de CI respeita "uma vez por commit vermelho".
 - T5 · **Telas** (R13–R16): aba, editor, prévia, histórico, pedido, recuperação, regra nova. Verificar: testes de widget de cada estado.
 - T6 · **Ponta a ponta** no app compilado, com dados isolados, contra os repositórios `promptorium-e2e` no GitHub e no GitLab. Verificar: prints e relatório.
@@ -172,4 +174,5 @@ A desenhar no canvas:
 - [ ] Uma regra no modo perguntar não roda nada até "Rodar", e o pedido expira em 24 horas.
 - [ ] Nenhuma regra faz merge, fecha issue, apaga branch ou faz force push; a correção de CI automática para se o commit dela ficar vermelho.
 - [ ] Uma regra commitada por outra pessoa chega desligada nesta máquina.
+- [ ] Uma regra ligada aqui e depois alterada por outra pessoa (ação, evento, condições, modo ou teto) volta desligada com "Regra alterada no projeto"; só renomear não a desliga.
 - [ ] O histórico mostra cada execução com a origem, o resultado, os tokens e o link para o que ela produziu.
