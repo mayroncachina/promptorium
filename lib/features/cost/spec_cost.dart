@@ -136,6 +136,10 @@ String usageUnitsLabel(UsageSource s, int n) {
   };
 }
 
+/// The `step` of the comparison judge's entries (SPEC-124 R12; the same
+/// value as `judgeUsageStep`).
+const usageStepJudge = 'juiz';
+
 /// Order of the steps: `R1`, `R2`… then `REV1`… then anything else.
 int compareSteps(String a, String b) {
   (int, int, String) key(String s) {
@@ -229,7 +233,12 @@ SpecCost specCostOf(List<UsageEntry> entries, {DateTime? windowStart}) {
   final steps = <String, List<UsageEntry>>{};
   for (final e in sorted) {
     if (e.step == null) continue;
-    if (e.source != UsageSource.etapa && e.source != UsageSource.ci) continue;
+    // M5 do E2E da SPEC-124: the judge of the comparison (step `juiz`,
+    // origin Outros) has its own line in "Por etapa" too.
+    final judge = e.step == usageStepJudge;
+    if (e.source != UsageSource.etapa && e.source != UsageSource.ci && !judge) {
+      continue;
+    }
     steps.putIfAbsent(e.step!, () => []).add(e);
   }
   final stepKeys = steps.keys.toList()..sort(compareSteps);

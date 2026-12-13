@@ -22,6 +22,37 @@ const judgeCeilingKey = 'comparar.juiz.teto-tokens';
 /// around (R6): the ceiling covers the whole verdict, not only the input.
 const judgeReserveTokens = 18000;
 
+/// The lowest ceiling the settings take (M2 do E2E): the reserve plus a
+/// little room for the material. A lower one would cut everything.
+const judgeMinCeilingTokens = judgeReserveTokens + 2000;
+
+/// `950`, `18 mil`, `1,2 mi`.
+String _tokenWords(int n) {
+  if (n < 1000) return '$n';
+  if (n < 999500) return '${(n / 1000).round()} mil';
+  return '${(n / 1e6).toStringAsFixed(1).replaceAll('.', ',')} mi';
+}
+
+/// Why a verdict came partial (R7, M2 do E2E): the ceiling minus the fixed
+/// reserve is what was left for the material. "O material tinha ~212 mil
+/// tokens. Do teto de 150 mil, 18 mil ficam para a resposta e a leitura do
+/// código; sobraram ~132 mil para o material."
+String judgePartialBudgetText({
+  required int materialTokens,
+  required int ceilingTokens,
+}) {
+  final left = ceilingTokens - judgeReserveTokens;
+  return [
+    if (materialTokens > 0)
+      'O material tinha ~${_tokenWords(materialTokens)} tokens.',
+    if (ceilingTokens > 0)
+      'Do teto de ${_tokenWords(ceilingTokens)}, '
+          '${_tokenWords(judgeReserveTokens)} ficam para a resposta e a '
+          'leitura do código; '
+          '${left <= 0 ? 'não sobrou nada para o material.' : 'sobraram ~${_tokenWords(left)} para o material.'}',
+  ].join(' ');
+}
+
 /// Last lines of a failing gate check that go to the judge (R6).
 const judgeGateTailLines = 12;
 

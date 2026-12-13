@@ -122,6 +122,35 @@ void main() {
     });
   });
 
+  test('M5 do E2E da SPEC-124: the judge (Outros · juiz) has its line in '
+      '"Por etapa"', () {
+    UsageEntry e(int id, UsageSource s, String step) => UsageEntry(
+      id: id,
+      workspaceId: 1,
+      specId: 1,
+      source: s,
+      step: step,
+      at: DateTime(2026, 12, 13, 10, id),
+      tokensIn: 100,
+      tokensCacheWrite: 0,
+      tokensCacheRead: 0,
+      tokensOut: 0,
+      costUsd: 0,
+      estimated: false,
+      provider: 'claude',
+      tokensReasoning: 0,
+    );
+    final cost = specCostOf([
+      e(1, UsageSource.etapa, 'R1'),
+      e(2, UsageSource.outros, usageStepJudge),
+      e(3, UsageSource.outros, usageStepJudge),
+      e(4, UsageSource.outros, 'outra coisa'),
+    ]);
+    expect([for (final (k, _) in cost.bySteps) k], ['R1', 'juiz']);
+    expect(cost.bySteps.last.$2.tokens, 200);
+    expect(cost.bySource[UsageSource.outros]!.units, 3);
+  });
+
   test('specCostOf: totals, by origin, by step and this window; entries '
       'without weight keep only the tokens', () {
     var id = 0;

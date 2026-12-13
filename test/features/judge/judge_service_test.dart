@@ -116,6 +116,41 @@ void main() {
     expect(back.call, JudgeCall.b);
   });
 
+  group('M1 do E2E: critérios pelo número, não pela key', () {
+    test('o motivo cita "critérios 1 e 2", não "c1 e c2"', () async {
+      final fake = FakeJudge(
+        (r) => answerFor(
+          r,
+          letter: 'A',
+          reason: 'Os dois lados atendem a c1 e c2; o lado 1 é menor.',
+        ),
+      );
+      final c = judgeContainer(fake);
+      addTearDown(c.dispose);
+      final v = await c
+          .read(judgeServiceProvider)
+          .judge(JudgeRequest(input: boardInput(), cwd: '/ws'));
+      expect(
+        v.reason,
+        'Os dois lados atendem a critérios 1 e 2; o lado A é '
+        'menor.',
+      );
+      expect(fake.runs.single.instructions, contains('"critério 1"'));
+    });
+
+    test('translateCriteria: listas, um só e keys que não existem', () {
+      const keys = {'c1', 'c2', 'c3'};
+      expect(
+        translateCriteria('Atendem a c1, c2 e c3.', keys),
+        'Atendem a critérios 1, 2 e 3.',
+      );
+      expect(translateCriteria('Falha em [c2].', keys), 'Falha em critério 2.');
+      expect(translateCriteria('c2 ou c3', keys), 'critérios 2 ou 3');
+      // Not a criterion of this material: stays.
+      expect(translateCriteria('veja c9 e abc1', keys), 'veja c9 e abc1');
+    });
+  });
+
   group('confiança (R9)', () {
     test('alta sem critério que separe vira média', () async {
       final fake = FakeJudge(

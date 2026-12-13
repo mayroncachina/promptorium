@@ -150,5 +150,22 @@ void main() {
         '"authorization": "[redigido]"',
       );
     });
+
+    test('redact: só o valor sai; crase, aspas e pontuação ficam (B2)', () {
+      expect(
+        CodexRpc.redact(
+          'O .env tem `API_KEY=nao-e-segredo-de-verdade`. O nome',
+        ),
+        'O .env tem `API_KEY=[redigido]`. O nome',
+      );
+      expect(
+        CodexRpc.redact('use API_KEY=abc123. Depois'),
+        'use API_KEY=[redigido]. Depois',
+      );
+      expect(CodexRpc.redact("api_key='abc'; x"), "api_key='[redigido]'; x");
+      expect(CodexRpc.redact('(Bearer tok.123).'), '(Bearer [redigido]).');
+      // A base64 value keeps its padding inside the mask.
+      expect(CodexRpc.redact('api_key=YWJj=='), 'api_key=[redigido]');
+    });
   });
 }
