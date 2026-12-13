@@ -9,6 +9,8 @@ import '../../data/providers.dart';
 import '../../ui/shell/navigation.dart';
 import '../activities/activities_state.dart' show activitiesProvider;
 import '../activities/activity.dart';
+import '../automations/automations_backend.dart'
+    show automationAllRequestsProvider;
 import 'needs_me.dart';
 
 // --- the menu (R13) -------------------------------------------------------------
@@ -92,6 +94,33 @@ final activitiesForYouProvider = Provider.autoDispose<Set<String>>(
   ),
 );
 
+/// The requests of the rules (SPEC-120) in the box, not snoozed: they are
+/// not activities, but they join the tab "Para você" and its counter.
+/// Read from the requests and the snoozes (the same [NeedKey] the box
+/// uses), so the screen does not build the whole registry.
+final activitiesForYouRequestsProvider = Provider.autoDispose<Set<String>>((
+  ref,
+) {
+  if (!ref.watch(needReadsAutomationsProvider)) return const {};
+  final requests = ref.watch(automationAllRequestsProvider);
+  if (requests.isEmpty) return const {};
+  final hidden = ref.watch(needHiddenKeysProvider);
+  final now = DateTime.now();
+  return {
+    for (final (ws, r) in requests)
+      if (!r.expired(now) && !hidden.contains(NeedKey.automation(ws.id, r.id)))
+        NeedKey.automation(ws.id, r.id),
+  };
+});
+
+/// What the tab "Para você" counts: the activities of the band 1 plus the
+/// requests of the rules (SPEC-120 R16).
+final activitiesForYouCountProvider = Provider.autoDispose<int>(
+  (ref) =>
+      ref.watch(activitiesForYouProvider).length +
+      ref.watch(activitiesForYouRequestsProvider).length,
+);
+
 /// Counters of the sidebar (UX v2, SPEC-123 R13): read from the box.
 final navBadgesProvider = Provider.autoDispose<Map<AppSection, int>>((ref) {
   // No workspace open: nothing waits, and the registry is not started.
@@ -100,7 +129,7 @@ final navBadgesProvider = Provider.autoDispose<Map<AppSection, int>>((ref) {
   return navBadgesOf(
     ref.watch(needsMeProvider),
     activeWorkspaceId: ws.id,
-    forYou: ref.watch(activitiesForYouProvider).length,
+    forYou: ref.watch(activitiesForYouCountProvider),
   );
 });
 

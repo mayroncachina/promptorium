@@ -6,6 +6,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:promptorium/features/automations/automations_backend.dart'
+    show automationAllViewsProvider;
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/activities/activities_screen.dart';
 import 'package:promptorium/features/activities/activities_state.dart';
@@ -195,6 +197,8 @@ Future<ProviderContainer> pumpScreen(
           ),
         ),
         automationPausedProvider.overrideWith(_Pause.new),
+        // SPEC-120: no rule in these tests.
+        automationAllViewsProvider.overrideWith((ref) async => const []),
         quotaSamplesProvider.overrideWith(_Samples.new),
         prBabysitterProvider.overrideWith(() => sitter),
         sessionManagerProvider.overrideWith(() => manager),

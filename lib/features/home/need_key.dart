@@ -52,6 +52,10 @@ enum NeedKind {
   /// A step in `needs_input`: the gate refused it or waits for a choice.
   step('step', NeedBand.agent),
 
+  /// A request of a rule in the mode "perguntar" (SPEC-120 R5, R16): it
+  /// waits for "Rodar" or "Ignorar" and expires in 24 h.
+  automation('automation', NeedBand.agent),
+
   /// The two A/B attempts are ready to compare (best-of-N).
   duel('duel', NeedBand.agent),
 
@@ -116,6 +120,10 @@ abstract final class NeedKey {
 
   /// `step:<specId>:<stepId>`.
   static String step(int specId, String stepId) => 'step:$specId:$stepId';
+
+  /// `automation:<workspaceId>:<request id>` (SPEC-120).
+  static String automation(int workspaceId, String requestId) =>
+      'automation:$workspaceId:$requestId';
 
   /// `duel:<duelId>`.
   static String duel(int duelId) => 'duel:$duelId';

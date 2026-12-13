@@ -11,6 +11,8 @@ import '../../ui/theme/tokens.dart';
 import '../activities/activities_screen.dart'
     show activitiesSelectionProvider, activitiesTabProvider;
 import '../activities/activity.dart' show ActivityTab;
+import '../automations/automations_backend.dart'
+    show AutomationsPage, automationsRequestProvider;
 import '../board/board_screen.dart'
     show boardFocusSpecProvider, boardSelectedSpecProvider;
 import '../bugs/widgets/bug_screen_providers.dart' show bugFocusProvider;
@@ -60,6 +62,10 @@ enum AlertKind {
 
   /// A line of "Débitos e decisões" (SPEC-112).
   debt,
+
+  /// A request of a rule in the mode "perguntar" (SPEC-120 R16), in
+  /// Projeto › Automações.
+  automation,
 }
 
 /// The request behind a notification. Kept in memory while it is open.
@@ -102,7 +108,7 @@ class AlertTarget {
     AlertKind.review || AlertKind.pr => AppSection.review,
     AlertKind.conflict =>
       sessionId == null ? AppSection.tasks : AppSection.review,
-    AlertKind.bug => AppSection.project,
+    AlertKind.bug || AlertKind.automation => AppSection.project,
     AlertKind.questions => AppSection.specs,
     AlertKind.debt => AppSection.debts,
     AlertKind.interrupted => AppSection.sessions,
@@ -228,6 +234,10 @@ Future<void> openAlertTarget(
       if (target.ref case final fp? when target.kind == AlertKind.bug) {
         read(bugFocusProvider.notifier)
             .request((workspaceId: target.workspaceId, fingerprint: fp));
+      }
+      // SPEC-120 R16: a request of a rule opens Projeto › Automações.
+      if (target.kind == AlertKind.automation) {
+        read(automationsRequestProvider.notifier).open(AutomationsPage.rules);
       }
     case AppSection.specs:
       if (target.specId case final spec?) {

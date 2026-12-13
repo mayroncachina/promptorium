@@ -935,6 +935,58 @@ void main() {
     expect(ctx.markers.single.trigger, 'manual');
   });
 
+  test(
+    'SPEC-120 R9: os tokens do turno, contados uma vez por mensagem',
+    () async {
+      final db = memoryDatabase();
+      final cli = FakeCli();
+      final c = sessionContainer(
+        sessionOverrides(
+          db: db,
+          cli: cli,
+          notifier: FakeNotifier(),
+          worktreesBase: '${tmp.path}/wt',
+        ),
+      );
+      addTearDown(c.dispose);
+      await c.read(appSettingsProvider.notifier).load();
+      final ws = await c
+          .read(workspacesRepoProvider)
+          .add(path: repo, name: 'repo');
+      await c.read(workspaceActionsProvider).select(ws.id);
+      final m = c.read(sessionManagerProvider.notifier);
+      final id = await m.create(
+        NewSessionRequest(workspace: ws, title: 'Tokens', prompt: 'Oi'),
+      );
+      String answer(String msg, {String? parent}) => jsonEncode({
+        'type': 'assistant',
+        'parent_tool_use_id': ?parent,
+        'message': {
+          'id': msg,
+          'model': 'claude-haiku',
+          'content': [
+            {'type': 'text', 'text': 'ok'},
+          ],
+          'usage': {
+            'input_tokens': 100,
+            'cache_read_input_tokens': 900,
+            'output_tokens': 50,
+          },
+        },
+      });
+      final fake = cli.last;
+      fake
+        ..emit(answer('m1'))
+        // The same message, another content block: not counted again.
+        ..emit(answer('m1'))
+        // A subagent's answer counts too.
+        ..emit(answer('m2', parent: 'toolu_1'));
+      await settle();
+      expect(m.turnTokens(id), 2100);
+      expect(m.turnTokens('outra'), 0);
+    },
+  );
+
   test('sessionSlug is a valid git slug', () {
     expect(
       sessionSlug('Ação: Parser stream-json!', 'abcdef12-0000'),

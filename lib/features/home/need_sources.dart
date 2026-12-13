@@ -801,6 +801,39 @@ List<NeedItem> needsFromBugs(NeedsMeWorkspace ws) => [
       ),
 ];
 
+/// The requests of the rules in the mode "perguntar" (SPEC-120 R5, R16):
+/// a rule waits for "Rodar" or "Ignorar" now, so the band 1. The expired
+/// ones are left out ([now]); a new event of the same rule updates the
+/// request and its [NeedItem.stamp].
+List<NeedItem> needsFromAutomations(
+  NeedsMeWorkspace ws, {
+  required DateTime now,
+}) => [
+  for (final r in ws.automationRequests)
+    if (!r.expired(now))
+      NeedItem(
+        key: NeedKey.automation(ws.id, r.id),
+        kind: NeedKind.automation,
+        workspaceId: ws.id,
+        workspaceName: ws.name,
+        ref: r.target.specCode ?? 'regra',
+        title: '${r.summary} · ${_capitalize(r.action.label)}?',
+        reason: 'Regra "${r.ruleName}" · modo perguntar',
+        since: r.createdAt,
+        target: AlertTarget(
+          workspaceId: ws.id,
+          kind: AlertKind.automation,
+          requestId: r.id,
+        ),
+        badges: const [NeedBadge('por regra')],
+        stamp: '${r.events}',
+        specCode: r.target.specCode,
+      ),
+];
+
+String _capitalize(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+
 String _short(String fp) => fp.length <= 6 ? fp : fp.substring(0, 6);
 
 // --- band 4 ------------------------------------------------------------------

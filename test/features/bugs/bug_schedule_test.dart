@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
+import 'package:promptorium/features/automations/automation_engine.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/bugs/bug_schedule.dart';
 
@@ -114,6 +115,7 @@ void main() {
   late DateTime now;
   late BugScheduleConfig config;
   late Workspace ws;
+  var paused = false;
 
   Future<void> boot() async {
     container = ProviderContainer(
@@ -124,6 +126,7 @@ void main() {
         bugStoreProvider.overrideWithValue(store),
         bugScheduleClockProvider.overrideWithValue(() => now),
         bugScheduleConfigProvider.overrideWithValue((_) => config),
+        bugSchedulePausedProvider.overrideWithValue(() => paused),
       ],
     );
     ws = await container
@@ -137,6 +140,7 @@ void main() {
     store = FakeStore();
     now = DateTime(2026, 12, 6, 10);
     config = const BugScheduleConfig(schedule: BugSchedule.weekly);
+    paused = false;
     await boot();
   });
 
@@ -339,6 +343,38 @@ bugs:
         ..remote = 'x9';
       expect((await scheduler().check(ws)).action, BugScheduleAction.seeded);
       expect(api.started, isEmpty);
+    });
+  });
+
+  group('pausa e motor (SPEC-120)', () {
+    test('"Pausar automáticos" segura a agenda sem consumir nada', () async {
+      config = const BugScheduleConfig(schedule: BugSchedule.afterMerge);
+      git
+        ..local = 'm1'
+        ..remote = 'm1'
+        ..parents.addAll({'m2': 'm1'});
+      await scheduler().check(ws);
+      git.local = 'm2';
+      paused = true;
+      expect((await scheduler().check(ws)).action, BugScheduleAction.paused);
+      expect(api.started, isEmpty);
+      // Back on: the merge missed during the pause is scanned.
+      paused = false;
+      expect((await scheduler().check(ws)).action, BugScheduleAction.started);
+      expect(api.started.single.scope, const BugScope.since('m1..m2'));
+    });
+
+    test('pausada, a semanal vencida espera', () async {
+      paused = true;
+      expect((await scheduler().check(ws)).action, BugScheduleAction.paused);
+      expect(api.started, isEmpty);
+      expect(await bell(), isEmpty);
+    });
+
+    test('o motor das automações roda a agenda antiga', () async {
+      await container.read(automationEngineProvider).tick();
+      expect(api.started.single.scope, const BugScope.since('old'));
+      expect(api.started.single.scheduled, isTrue);
     });
   });
 

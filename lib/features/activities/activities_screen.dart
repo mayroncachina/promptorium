@@ -9,7 +9,9 @@ import '../../ui/shell/navigation.dart';
 import '../../ui/theme/tokens.dart';
 import '../sessions/widgets/session_style.dart' show AmberButton, SmallButton;
 import '../resume/resume_state.dart' show resumeProvider;
-import '../home/need_readers.dart' show activitiesForYouProvider;
+import '../automations/widgets/automation_activities.dart';
+import '../home/need_readers.dart'
+    show activitiesForYouProvider, activitiesForYouRequestsProvider;
 import 'activities_state.dart';
 import 'activity.dart';
 import 'activity_actions.dart';
@@ -149,7 +151,15 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
     final tab = ref.watch(activitiesTabProvider);
     final grouped = ref.watch(activitiesGroupedProvider);
     final forYou = ref.watch(activitiesForYouProvider);
-    final counts = activityTabCounts(snap.items, forYou: forYou);
+    // SPEC-120 R16: the requests of the rules are "Para você" too, read
+    // from the same box (snoozed ones out).
+    final requests = ref.watch(activitiesForYouRequestsProvider).length;
+    final counts = {...activityTabCounts(snap.items, forYou: forYou)};
+    if (requests > 0) {
+      for (final t in [ActivityTab.all, ActivityTab.forYou]) {
+        counts[t] = (counts[t] ?? 0) + requests;
+      }
+    }
     final selId = ref.watch(activitiesSelectionProvider);
     final visible = _visible(snap, tab);
     final selected =
@@ -169,8 +179,11 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
               children: [
                 _Header(),
                 const SizedBox(height: 14),
+                const _PausedBanner(),
                 _Tabs(tab: tab, counts: counts, grouped: grouped),
                 const SizedBox(height: 10),
+                if (tab == ActivityTab.all || tab == ActivityTab.forYou)
+                  const AutomationActivitiesStrip(),
                 Expanded(
                   child: Focus(
                     focusNode: _listFocus,
@@ -259,10 +272,10 @@ class _Header extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 14),
           child: Tooltip(
             message: paused
-                ? 'O Autopilot e o Corrigir CI automático estão parados. '
-                      'Retomar volta ao normal.'
-                : 'Segura o Autopilot e o Corrigir CI automático. Os turnos '
-                      'em andamento terminam.',
+                ? 'As regras, o Autopilot e o Corrigir CI automático estão '
+                      'parados. Retomar volta ao normal.'
+                : 'Segura as regras, o Autopilot e o Corrigir CI automático. '
+                      'Os turnos em andamento terminam.',
             child: paused
                 ? AmberButton(
                     key: const ValueKey('activities-pause'),
@@ -282,6 +295,67 @@ class _Header extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Automáticos pausados desde 13:20" (SPEC-076 R8, SPEC-120 R11): what is
+/// held and that the events are still noted.
+class _PausedBanner extends ConsumerWidget {
+  const _PausedBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(automationPausedProvider)) return const SizedBox.shrink();
+    final since = ref.watch(automationPausedSinceProvider);
+    final hm = since == null
+        ? null
+        : '${since.hour.toString().padLeft(2, '0')}:'
+              '${since.minute.toString().padLeft(2, '0')}';
+    return Container(
+      key: const ValueKey('activities-paused-banner'),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: AppColors.amber.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.amber.withValues(alpha: .35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.pause, size: 14, color: AppColors.amber),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: hm == null
+                        ? 'Automáticos pausados.'
+                        : 'Automáticos pausados desde $hm.',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const TextSpan(
+                    text:
+                        ' As regras, o Autopilot e o Corrigir CI estão '
+                        'parados. Os eventos continuam anotados e os cursores '
+                        'não andam.',
+                  ),
+                ],
+              ),
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.4,
+                color: AppColors.amber,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

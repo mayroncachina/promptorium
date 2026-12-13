@@ -559,6 +559,7 @@ String summaryAlertBody(ShowSummaryAlert a) {
     AlertKind.issue ||
     AlertKind.bug ||
     AlertKind.questions ||
+    AlertKind.automation ||
     AlertKind.debt => n > 1 ? '$n pendências' : 'uma pendência',
   };
   final parts = [

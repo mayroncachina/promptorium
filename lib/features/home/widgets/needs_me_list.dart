@@ -35,6 +35,7 @@ IconData needKindIcon(NeedKind k) => switch (k) {
   NeedKind.plan => Icons.checklist,
   NeedKind.secret => Icons.key_outlined,
   NeedKind.step => Icons.rule,
+  NeedKind.automation => Icons.auto_mode,
   NeedKind.duel => Icons.compare_arrows,
   NeedKind.conflict => Icons.call_split,
   NeedKind.pr => Icons.merge_type,

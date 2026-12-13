@@ -9,11 +9,15 @@ import 'package:promptorium/core/secrets/secret_scanner.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/debt_links_repo.dart';
 import 'package:promptorium/features/activities/activity.dart';
+import 'package:promptorium/features/automations/automation_occurrence.dart';
+import 'package:promptorium/features/automations/automation_rule.dart';
+import 'package:promptorium/features/automations/automation_store.dart';
 import 'package:promptorium/features/board/step_gate.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/debts/debt_board.dart';
 import 'package:promptorium/features/debts/debt_item.dart';
 import 'package:promptorium/features/home/need_actions.dart' show needOpenLabel;
+import 'package:promptorium/features/home/need_readers.dart' show navBadgesOf;
 import 'package:promptorium/features/home/needs_me.dart';
 import 'package:promptorium/features/notifications/alert_target.dart';
 import 'package:promptorium/features/prompt/conversation_manager.dart';
@@ -769,6 +773,75 @@ void main() {
     });
   });
 
+  group('SPEC-120: pedidos do modo perguntar', () {
+    AutomationRequest request({
+      String id = 'p1',
+      int events = 1,
+      int ttl = 60,
+    }) => AutomationRequest(
+      id: id,
+      workspaceId: 1,
+      ruleId: 'ci-falhou-corrigir',
+      ruleName: 'CI falhou → corrigir',
+      action: AutomationAction.fixCi,
+      groupKey: 'pr:219',
+      target: const AutomationTarget(
+        kind: AutomationTargetKind.pullRequest,
+        prNumber: 219,
+        specCode: 'SPEC-031',
+      ),
+      createdAt: ago(20),
+      expiresAt: now.add(Duration(minutes: ttl)),
+      events: events,
+      summaries: const ['CI falhou na SPEC-031'],
+    );
+
+    test('entram na faixa 1 com o selo "por regra" e abrem Automações', () {
+      final items = build([
+        const NeedsMeWorkspace(
+          id: 1,
+          name: 'calculadora',
+        ).copyWithRequests([request()]),
+      ]);
+      final i = items.single;
+      expect(i.kind, NeedKind.automation);
+      expect(i.band, NeedBand.agent);
+      expect(i.key, 'automation:1:p1');
+      expect(i.title, 'CI falhou na SPEC-031 · Corrigir CI?');
+      expect(i.ref, 'SPEC-031');
+      expect(i.badges.single.label, 'por regra');
+      expect(i.stamp, '1');
+      expect(i.target.kind, AlertKind.automation);
+      expect(i.target.section, AppSection.project);
+      expect(needOpenLabel(i), 'Abrir em Automações');
+    });
+
+    test('expirado não entra; um evento novo muda o carimbo', () {
+      final items = build([
+        const NeedsMeWorkspace(id: 1, name: 'calculadora').copyWithRequests([
+          request(id: 'velho', ttl: -1),
+          request(id: 'p2', events: 3),
+        ]),
+      ]);
+      expect(items.map((i) => i.key), ['automation:1:p2']);
+      expect(items.single.stamp, '3');
+    });
+
+    test('contam em "Para você" das Atividades e no menu', () {
+      final items = build([
+        const NeedsMeWorkspace(
+          id: 1,
+          name: 'calculadora',
+        ).copyWithRequests([request()]),
+      ]);
+      expect(NeedCounts.of(items).ofBand(NeedBand.agent), 1);
+      expect(navBadgesOf(items, activeWorkspaceId: 1, forYou: 1), {
+        AppSection.home: 1,
+        AppSection.activities: 1,
+      });
+    });
+  });
+
   group('um item por coisa (R5)', () {
     test('a aprovação vista pelo SessionManager e pela Activity é uma só', () {
       final s = spec(1, 'SPEC-121');
@@ -1049,4 +1122,9 @@ void main() {
       expect(c, NeedCounts.of(items.reversed));
     });
   });
+}
+
+extension on NeedsMeWorkspace {
+  NeedsMeWorkspace copyWithRequests(List<AutomationRequest> requests) =>
+      NeedsMeWorkspace(id: id, name: name, automationRequests: requests);
 }

@@ -495,6 +495,7 @@ class SpecHeader extends StatelessWidget {
     this.issueBadge,
     this.issueStatus,
     this.issueNotice,
+    this.automationOrigin,
   });
 
   final String title;
@@ -536,8 +537,12 @@ class SpecHeader extends StatelessWidget {
   /// SPEC-116 R6, R17: the issue being created, the failure or the shared
   /// `issue: N`, below the title line.
   final Widget? issueStatus;
+
   /// The spec and its issue do not match (SPEC-116 R21): under the title.
   final Widget? issueNotice;
+
+  /// SPEC-120 R16: "revisão por regra · …" on the path line.
+  final Widget? automationOrigin;
 
   @override
   Widget build(BuildContext context) {
@@ -577,6 +582,16 @@ class SpecHeader extends StatelessWidget {
               if (agentCreated) ...[
                 const SizedBox(width: 8),
                 const AgentCreatedChip(key: ValueKey('spec-agent-chip')),
+              ],
+              if (automationOrigin != null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: automationOrigin!,
+                  ),
+                ),
               ],
             ],
           ),

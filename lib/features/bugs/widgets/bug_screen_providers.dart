@@ -25,10 +25,11 @@ final bugFocusProvider = NotifierProvider<BugFocusRequests, BugFocusRequest?>(
   BugFocusRequests.new,
 );
 
-/// The history of a workspace (R1), newest first.
-final bugScansProvider = FutureProvider.autoDispose.family<List<BugScan>, int>(
+/// The history of a workspace (R1), newest first, live: a scan a rule or
+/// the schedule started shows up at once (SPEC-120, N2 of the re-E2E).
+final bugScansProvider = StreamProvider.autoDispose.family<List<BugScan>, int>(
   (ref, workspaceId) =>
-      ref.watch(bugStoreProvider).scans(workspaceId, limit: 20),
+      ref.watch(bugStoreProvider).watchScans(workspaceId, limit: 20),
 );
 
 /// One scan, live (header of the findings).
@@ -162,4 +163,23 @@ class MemoryBugScheduleSetting implements BugScheduleSetting {
 
 final bugScheduleSettingProvider = Provider<BugScheduleSetting>(
   (ref) => const ConfigBugScheduleSetting(),
+);
+
+/// A scan asked from outside (SPEC-120 R15: "Produziu" in the history of the
+/// rules): Projeto opens the Bugs tab and the tab opens the scan.
+class BugsOpenScan extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void open(int scanId) => state = scanId;
+
+  int? consume() {
+    final id = state;
+    if (id != null) state = null;
+    return id;
+  }
+}
+
+final bugsOpenScanProvider = NotifierProvider<BugsOpenScan, int?>(
+  BugsOpenScan.new,
 );

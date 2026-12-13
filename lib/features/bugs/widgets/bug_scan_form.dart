@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/claude/run_prefs.dart';
+import '../../../core/providers/provider_preferences.dart';
 import '../../../data/providers.dart';
 import '../../../ui/providers/provider_logos.dart';
 import '../../../ui/shell/navigation.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../../settings/settings_sections.dart';
+import '../../automations/widgets/bug_run_alone.dart';
 import '../bug_contract.dart';
 import 'bug_screen_providers.dart';
 import 'bug_style.dart';
@@ -461,9 +464,7 @@ class _BugScanFormState extends ConsumerState<BugScanForm> {
     final provider = chosen == null || chosen.isEmpty || chosen == 'follow'
         ? 'claude'
         : chosen;
-    final model = provider == 'claude'
-        ? 'opus · esforço alto'
-        : 'modelo padrão · esforço alto';
+    final model = bugAgentModelLabel(settings, provider);
     return Wrap(
       spacing: 8,
       runSpacing: 4,
@@ -537,28 +538,6 @@ class BugFormSide extends ConsumerStatefulWidget {
 }
 
 class _BugFormSideState extends ConsumerState<BugFormSide> {
-  late BugSchedule _schedule;
-
-  @override
-  void initState() {
-    super.initState();
-    _schedule = ref
-        .read(bugScheduleSettingProvider)
-        .read(widget.workspace.path);
-  }
-
-  Future<void> _setSchedule(BugSchedule s) async {
-    final before = _schedule;
-    setState(() => _schedule = s);
-    final ok = await runBugAction(context, () async {
-      await ref
-          .read(bugScheduleSettingProvider)
-          .write(widget.workspace.path, s);
-      return true;
-    }, failure: 'Não deu para gravar o agendamento');
-    if (ok == null && mounted) setState(() => _schedule = before);
-  }
-
   @override
   Widget build(BuildContext context) {
     const steps = [
@@ -649,34 +628,38 @@ class _BugFormSideState extends ConsumerState<BugFormSide> {
           ),
         ),
         const SizedBox(height: 12),
-        BugBox(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Rodar sozinho',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              BugSegmented<BugSchedule>(
-                keyPrefix: 'bug-schedule',
-                keyOf: (s) => s.key,
-                values: BugSchedule.values,
-                selected: _schedule,
-                label: (s) => s.label,
-                expand: true,
-                onChanged: _setSchedule,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Agendado roda na pasta das mudanças, em profundidade rápida, '
-                'e só avisa se achar alto ou crítico.',
-                style: _muted,
-              ),
-            ],
-          ),
-        ),
+        // SPEC-120 D15: "Rodar sozinho" is two boxes, each one turning on
+        // its rule.
+        BugRunAloneBox(workspace: widget.workspace),
       ],
     );
   }
 }
+
+/// The model and effort the scan really uses (Configurações › Modelo e
+/// consumo, "Bug finder"), not the defaults of SPEC-117 P8.
+String bugAgentModelLabel(Map<String, String> settings, String provider) {
+  final prefs = RunPrefs(settings);
+  final model = providerModelFrom(prefs, settings, provider, RunKind.bugFinder);
+  final effort = providerEffortFrom(
+    prefs,
+    settings,
+    provider,
+    RunKind.bugFinder,
+  );
+  return [
+    model == 'inherit' || model.isEmpty ? 'modelo padrão' : model,
+    'esforço ${effort.isEmpty || effort == defaultEffort ? 'padrão' : _effortWord(effort)}',
+  ].join(' · ');
+}
+
+/// `high` → `alto` (the words of the screen).
+String _effortWord(String effort) => switch (effort) {
+  'low' => 'baixo',
+  'medium' => 'médio',
+  'high' => 'alto',
+  'xhigh' => 'extra alto',
+  'max' => 'máximo',
+  'minimal' => 'mínimo',
+  final e => e,
+};

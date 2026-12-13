@@ -15,6 +15,9 @@ import '../board/board_rules.dart' show StepView;
 import '../board/board_screen.dart' show specStepsProvider;
 import '../board/spec_runner.dart' show WorktreePrep, worktreePrepProvider;
 import '../board/widgets/duel_dialog.dart' show openDuelsProvider;
+import '../automations/automation_store.dart' show AutomationRequest;
+import '../automations/automations_backend.dart'
+    show automationAllRequestsProvider;
 import '../bugs/bug_contract.dart';
 import '../bugs/widgets/bug_screen_providers.dart'
     show bugFindingsProvider, bugScansProvider;
@@ -217,6 +220,7 @@ class NeedsMeWorkspace {
     this.queue = const {},
     this.warned = const {},
     this.severeCritiques = const {},
+    this.automationRequests = const [],
   });
 
   final int id;
@@ -259,6 +263,9 @@ class NeedsMeWorkspace {
 
   /// `specId:stepId` of the gates with a severe critique (SPEC-115).
   final Set<String> severeCritiques;
+
+  /// The pending requests of the rules in the mode "perguntar" (SPEC-120).
+  final List<AutomationRequest> automationRequests;
 }
 
 /// What is live in the whole app.
@@ -300,6 +307,7 @@ List<NeedItem> buildNeedsMe(
     items.addAll([
       ...needsFromApprovals(ws, live),
       ...needsFromSecrets(ws, live),
+      ...needsFromAutomations(ws, now: now),
       ...needsFromCritique(needsFromSteps(ws), ws.severeCritiques),
       ...needsFromDuels(ws),
       ...needsFromResolutions(ws),
@@ -500,6 +508,13 @@ final needWatchesIssuesProvider = Provider<bool>(
   (ref) => !Platform.environment.containsKey('FLUTTER_TEST'),
 );
 
+/// Whether the box reads the requests of the rules (SPEC-120) by itself:
+/// off under `flutter test`, where the views of the rules read the disk and
+/// re-read every minute. Tests of the requests override it.
+final needReadsAutomationsProvider = Provider<bool>(
+  (ref) => !Platform.environment.containsKey('FLUTTER_TEST'),
+);
+
 /// The first check of the issues of a workspace and the timer of 10 min
 /// (SPEC-116 R18), started by the box: a cancelled issue enters it without
 /// opening the Quadro (criterion 2). Once per workspace while the app runs.
@@ -515,6 +530,10 @@ final needsMeInputProvider = Provider.autoDispose<List<NeedsMeWorkspace>>((
   final settings = ref.watch(appSettingsProvider);
   final activities = ref.watch(activitiesProvider);
   final warned = ref.watch(needRunWarningsProvider);
+  // SPEC-120 R16: the requests of the rules wait for the person too.
+  final requests = ref.watch(needReadsAutomationsProvider)
+      ? ref.watch(automationAllRequestsProvider)
+      : const <(Workspace, AutomationRequest)>[];
   final out = <NeedsMeWorkspace>[];
   for (final ws in workspaces) {
     final sessions = ref.watch(sessionsProvider(ws.id)).value ?? const [];
@@ -580,6 +599,10 @@ final needsMeInputProvider = Provider.autoDispose<List<NeedsMeWorkspace>>((
         warned: warned,
         severeCritiques:
             ref.watch(needSevereCritiquesProvider(ws.id)).value ?? const {},
+        automationRequests: [
+          for (final (w, r) in requests)
+            if (w.id == ws.id) r,
+        ],
       ),
     );
   }

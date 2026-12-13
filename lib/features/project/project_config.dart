@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yaml/yaml.dart';
 
 import '../../core/permissions/permission_level.dart';
+import '../automations/automation_rule.dart';
 import '../board/gate_policy.dart';
 import '../bugs/bug_contract.dart'
     show BugFocus, BugSchedule, defaultBugTokenCap;
@@ -73,6 +74,16 @@ import '../specs/spec_file.dart';
 /// review:
 ///   resolver-conflitos: automatico  # SPEC-043 R6 (padrão: manual)
 ///   corrigir-ci: automatico         # SPEC-073 R11 (padrão: manual)
+/// automacoes:                # SPEC-120: "quando X, faça Y"
+///   - id: bugs-apos-merge
+///     nome: Bugs depois do merge
+///     quando: merge-na-main
+///     se: { caminhos: ["lib/**"] }
+///     faca: bug-finder
+///     com: { profundidade: rapida }
+///     modo: automatico
+///     teto-tokens: 60000
+///     teto-dia: 200000
 /// ```
 ///
 /// Every key is optional; absent = the behaviour from before the key existed.
@@ -816,6 +827,7 @@ class ProjectConfig {
     this.secretIgnore = const [],
     this.debts = const DebtsConfig(),
     this.bugs = const BugsConfig(),
+    this.automations = const AutomationsConfig(),
   });
 
   static const defaultSpecsDir = 'specs';
@@ -892,6 +904,11 @@ class ProjectConfig {
   /// `bugs:` (SPEC-117).
   final BugsConfig bugs;
 
+  /// `automacoes:` (SPEC-120). Edited in place by [AutomationsYaml]; kept
+  /// here so that [save] writes the rules back (the invalid ones as they
+  /// were written).
+  final AutomationsConfig automations;
+
   /// The verification in effect (defaults when absent).
   VerificationConfig get gate => verification ?? const VerificationConfig();
 
@@ -937,6 +954,7 @@ class ProjectConfig {
     List<String>? secretIgnore,
     DebtsConfig? debts,
     BugsConfig? bugs,
+    AutomationsConfig? automations,
   }) => ProjectConfig(
     specsDir: specsDir ?? this.specsDir,
     testCommand: testCommand == null ? this.testCommand : testCommand(),
@@ -967,6 +985,7 @@ class ProjectConfig {
     secretIgnore: secretIgnore ?? this.secretIgnore,
     debts: debts ?? this.debts,
     bugs: bugs ?? this.bugs,
+    automations: automations ?? this.automations,
   );
 
   // The file text holds every field (only non-defaults are written).
@@ -1075,6 +1094,9 @@ class ProjectConfig {
     }
 
     return ProjectConfig(
+      automations: root is YamlMap
+          ? AutomationsConfig.fromNode(root.nodes['automacoes'], text)
+          : const AutomationsConfig(),
       bugs: BugsConfig(
         ignore: bg.containsKey('ignorar')
             ? strings(bg['ignorar'])
@@ -1407,6 +1429,9 @@ class ProjectConfig {
           ..writeln('    arquivos: ${vibe.maxFiles}')
           ..writeln('    linhas: ${vibe.maxLines}');
       }
+    }
+    for (final line in automations.toYamlLines()) {
+      b.writeln(line);
     }
     return b.toString();
   }

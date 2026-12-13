@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/bugs/widgets/bug_finding_detail.dart';
 import 'package:promptorium/features/bugs/widgets/bug_issues_dialog.dart';
+import 'package:promptorium/features/bugs/widgets/bug_scan_form.dart'
+    show bugAgentModelLabel;
 import 'package:promptorium/features/bugs/widgets/bugs_tab.dart';
 import 'package:promptorium/features/settings/settings_sections.dart';
 import 'package:promptorium/ui/shell/navigation.dart';
@@ -13,6 +15,21 @@ import 'bug_fakes.dart';
 /// SPEC-117 T3: the screens of the bug finder (R1, R9, R11–R13) with fakes
 /// of the contract.
 void main() {
+  test('o modelo e o esforço mostrados são os de Configurações (M9)', () {
+    expect(bugAgentModelLabel(const {}, 'claude'), 'opus · esforço alto');
+    expect(
+      bugAgentModelLabel(const {
+        'claude.model.bugFinder': 'haiku',
+        'claude.effort.bugFinder': 'low',
+      }, 'claude'),
+      'haiku · esforço baixo',
+    );
+    expect(
+      bugAgentModelLabel(const {}, 'codex'),
+      'modelo padrão · esforço padrão',
+    );
+  });
+
   Finder key(String k) => find.byKey(ValueKey(k));
 
   BugHarness withFindings() => BugHarness(
@@ -702,5 +719,27 @@ OK''';
         },
       );
     }
+  });
+
+  testWidgets('SPEC-120 N2: a varredura que uma regra começa com a aba aberta '
+      'entra na lista e vira a atual', (tester) async {
+    final h = BugHarness(
+      store: FakeStore(
+        scans: [mockScan(id: 2, findings: 0), mockScan(id: 1, findings: 0)],
+        findings: {2: const [], 1: const [], 3: const []},
+      ),
+    );
+    await h.pump(tester, BugsTab(workspace: testWorkspace));
+    expect(key('bug-findings-2'), findsOneWidget);
+    expect(key('bug-history-1'), findsOneWidget);
+
+    h.store.scanList.insert(0, mockScan(id: 3, findings: 0));
+    h.store.emitScans();
+    await settle(tester);
+
+    expect(key('bug-findings-3'), findsOneWidget);
+    expect(key('bug-history-2'), findsOneWidget);
+    expect(key('bug-history-1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
