@@ -205,6 +205,29 @@ automacoes:
     expect(await settings.get(automationWaitingKey(ws.id, rule.id)), isNull);
   });
 
+  test('o vigia do config.yml avisa quando o arquivo muda (M1)', () async {
+    var changes = 0;
+    final watch = AutomationsFileWatch(
+      dir.path,
+      () => changes++,
+      every: const Duration(hours: 1),
+    );
+    addTearDown(watch.dispose);
+    watch.check();
+    expect(changes, 0);
+    // Written by hand: a new file.
+    await config().create(recursive: true);
+    await config().writeAsString(teammate);
+    watch.check();
+    expect(changes, 1);
+    watch.check();
+    expect(changes, 1);
+    // A rule added (another size).
+    await config().writeAsString('$teammate\n# mais uma linha\n');
+    watch.check();
+    expect(changes, 2);
+  });
+
   test('sem config.yml: o arquivo nasce com a regra', () async {
     expect(AutomationsFile.load(dir.path).isEmpty, isTrue);
     await AutomationsFile.writeRule(

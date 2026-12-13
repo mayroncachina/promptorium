@@ -12,6 +12,7 @@
 // file that arrives with another fingerprint (a teammate changed the rule)
 // turns the rule off here, as [AutomationLocalState.changed], with what
 // changed, until the person reviews it and turns it on again.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -313,6 +314,47 @@ abstract final class AutomationsFile {
     await tmp.writeAsString(after, flush: true);
     await tmp.rename(f.path);
   }
+}
+
+/// Watches the config.yml of a workspace (M1): a rule written by hand or a
+/// teammate's commit shows up in the tab without leaving the screen. A
+/// cheap look at the modification time and the size every [every]: the
+/// file is replaced by a rename when saved (here and by many editors),
+/// which a watch on the file itself loses.
+class AutomationsFileWatch {
+  AutomationsFileWatch(
+    String workspacePath,
+    this._onChange, {
+    Duration every = const Duration(seconds: 2),
+  }) : _file = AutomationsFile._file(workspacePath) {
+    _last = _stamp();
+    _timer = Timer.periodic(every, (_) => check());
+  }
+
+  final File _file;
+  final void Function() _onChange;
+  late final Timer _timer;
+  String? _last;
+
+  String? _stamp() {
+    try {
+      final st = _file.statSync();
+      if (st.type == FileSystemEntityType.notFound) return null;
+      return '${st.modified.microsecondsSinceEpoch}:${st.size}';
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// Calls back when the file changed since the last look.
+  void check() {
+    final now = _stamp();
+    if (now == _last) return;
+    _last = now;
+    _onChange();
+  }
+
+  void dispose() => _timer.cancel();
 }
 
 /// Saving and removing a rule: the file plus the switch of this machine.

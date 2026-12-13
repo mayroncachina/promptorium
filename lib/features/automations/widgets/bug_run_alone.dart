@@ -9,6 +9,7 @@ import '../../../ui/shell/navigation.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../sessions/widgets/session_style.dart' show SmallButton;
 import '../automation_migration.dart';
+import '../automation_switches.dart' show AutomationsFileWatch;
 import '../automation_templates.dart';
 import 'automation_dialogs.dart' show automationLegacyKey;
 import '../automations_backend.dart';
@@ -35,6 +36,34 @@ class BugRunAloneBox extends ConsumerStatefulWidget {
 
 class _BugRunAloneBoxState extends ConsumerState<BugRunAloneBox> {
   var _busy = false;
+
+  /// M1: a rule written by hand shows up here too.
+  late AutomationsFileWatch _watch;
+
+  void _onFileChanged() {
+    if (mounted) ref.invalidate(automationsViewProvider(widget.workspace));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _watch = AutomationsFileWatch(widget.workspace.path, _onFileChanged);
+  }
+
+  @override
+  void didUpdateWidget(BugRunAloneBox old) {
+    super.didUpdateWidget(old);
+    if (old.workspace.path != widget.workspace.path) {
+      _watch.dispose();
+      _watch = AutomationsFileWatch(widget.workspace.path, _onFileChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _watch.dispose();
+    super.dispose();
+  }
 
   Future<void> _toggle(
     AutomationsView view,
