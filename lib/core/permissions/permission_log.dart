@@ -221,6 +221,41 @@ PermissionLogEntry? levelAnswerLogEntry(
   LevelAnswer.refused || LevelAnswer.card => null,
 };
 
+/// The entry of an action the levels hook of the Claude Code released as
+/// AUTO by itself (its `auto` log line: `ferramenta`, `comando`,
+/// `categoria`, `tool_use_id`), with the command masked; null for a line
+/// without a tool or for the agent's own tools (`TodoWrite`…), which would
+/// only flood the record.
+PermissionLogEntry? hookAutoLogEntry(Map<dynamic, dynamic> j, {DateTime? at}) {
+  final tool = '${j['ferramenta'] ?? ''}'.trim();
+  if (tool.isEmpty || permissionToolGroups['interna']!.contains(tool)) {
+    return null;
+  }
+  final command = '${j['comando'] ?? ''}';
+  final id = j['tool_use_id'];
+  return PermissionLogEntry(
+    toolUseId: id is String && id.isNotEmpty ? id : null,
+    tool: tool,
+    command: maskedLogCommand(command.trim().isEmpty ? tool : command),
+    categoryId: '${j['categoria'] ?? ''}',
+    level: PermissionLevel.auto,
+    decidedBy: DecidedBy.rule,
+    outcome: DecisionOutcome.released,
+    at: at ?? DateTime.now(),
+  );
+}
+
+/// The released AUTO actions of one run already in the record: the same
+/// tool and command go in once per run (the hook answers every call, the
+/// reads included).
+class AutoLogDedup {
+  final _seen = <String>{};
+
+  /// True the first time the run sees [e]'s tool and command.
+  bool firstTime(PermissionLogEntry e) =>
+      _seen.add('${e.tool}\u0000${e.command}');
+}
+
 /// The parts of [humanOnlyRefusalText]: the masked action, the category
 /// label and the rule.
 typedef HumanOnlyRefusal = ({String command, String category, String rule});
