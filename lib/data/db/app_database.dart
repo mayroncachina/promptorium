@@ -15,9 +15,6 @@ export 'enums.dart';
 part 'app_database.g.dart';
 
 /// Current schema (see the migrations; `drift_schemas/` has v8 onwards).
-// v45 (SPEC-126) and v46 (SPEC-124) are taken by branches that merge into
-// main first; this branch jumps from v44 to v47 (SPEC-123). On integration
-// only the dumps and the generated steps need regenerating.
 const appSchemaVersion = 47;
 
 /// JSON array of strings stored in a TEXT column (`tasks.dependsOn`,
@@ -461,6 +458,69 @@ class PermissionRules extends Table {
   ];
 }
 
+/// The record of the permission decisions (schema v45, SPEC-126 R11): who
+/// decided each action of a session or a VIBE in "Por níveis" (the rule,
+/// the conferente or the person), with the command already masked. Goes
+/// away with its session or conversation (cascade).
+@TableIndex(name: 'permission_decisions_at', columns: {#createdAt})
+@DataClassName('PermissionDecisionRow')
+class PermissionDecisions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The session of the action; null for a VIBE ([conversationId]).
+  TextColumn get sessionId => text().nullable().references(
+    Sessions,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+
+  /// The conversation of a VIBE; null for a session.
+  IntColumn get conversationId => integer().nullable().references(
+    Conversations,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+
+  /// What the screens call the run ("SPEC-031 · Pagamento com Stripe").
+  TextColumn get sessionTitle => text().withDefault(const Constant(''))();
+
+  /// The workspace's root, for "N neste projeto".
+  TextColumn get projectPath => text().nullable()();
+
+  /// The tool call it answered (the timeline's seal); null when unknown.
+  TextColumn get toolUseId => text().nullable()();
+
+  /// `Bash`, `Write`… as the provider names it.
+  TextColumn get tool => text()();
+
+  /// The action with every secret masked (SPEC-085 R8).
+  TextColumn get command => text()();
+
+  /// `ActionCategory.id` of the decisive part.
+  TextColumn get category => text()();
+
+  /// `PermissionLevel.key`.
+  TextColumn get level => text()();
+
+  /// `DecidedBy.key`: `regra`, `conferente` or `pessoa`.
+  TextColumn get decidedBy => text()();
+
+  /// `DecisionOutcome.key`: `liberou`, `aprovou`, `negou`, `recusou`.
+  TextColumn get outcome => text()();
+
+  /// The rule that decided (HUMAN ONLY), when known.
+  TextColumn get rule => text().nullable()();
+
+  /// `CheckVerdict.name` of the conferente; null when it was not asked.
+  TextColumn get verdict => text().nullable()();
+  TextColumn get reason => text().nullable()();
+  TextColumn get risk => text().nullable()();
+
+  /// Tokens the conferente spent on it (0 = none or reused).
+  IntColumn get tokens => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
 /// The snoozes and dismissals of the box "Para você" (schema v47, SPEC-123
 /// R10, R11, D1). The items themselves are derived in memory from their
 /// sources; only this state is stored, against their stable key. One row
@@ -638,6 +698,10 @@ class SpecDuels extends Table {
   /// `A` / `B` once chosen.
   TextColumn get chosen => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// The judge's verdict (schema v46, SPEC-124 R11): JSON of
+  /// `JudgeVerdict`, null until one is asked.
+  TextColumn get verdict => text().nullable()();
 }
 
 /// Notification shown by the app (schema v12): the history of the
@@ -1508,6 +1572,7 @@ class AppSettings extends Table {
     BugFindings,
     BugSuspicions,
     PermissionRules,
+    PermissionDecisions,
     NeedSnoozes,
   ],
 )
@@ -1946,20 +2011,33 @@ class AppDatabase extends _$AppDatabase {
           // v37: links of the debts and decisions (SPEC-112 R4). Nothing
           // is imported: the files are the source.
           // v39: the interview of the instructions (SPEC-113 R18).
-          // v44: the app's permission rules (SPEC-118 R11). The profile
-          // and the adjustments live in app_settings.
+          // v46: the judge's verdict of a duel (SPEC-124 R11). The rows of
+          // before keep the column null.
+          from45To46: (m, v) async {
+            if (await _hasTable('spec_duels') &&
+                !await _hasColumn('spec_duels', 'verdict')) {
+              await m.addColumn(v.specDuels, v.specDuels.verdict);
+            }
+          },
           // v47: the snoozes and dismissals of the box "Para você"
-          // (SPEC-123 R10, R11). v45 (SPEC-126) and v46 (SPEC-124) come
-          // from other branches; when they merge, the steps are
-          // regenerated and this body moves to from46To47 unchanged.
-          from44To47: (m, v) async {
+          // (SPEC-123 R10, R11).
+          from46To47: (m, v) async {
             if (!await _hasTable('need_snoozes')) {
               await m.createTable(v.needSnoozes);
             }
           },
+          // v44: the app's permission rules (SPEC-118 R11). The profile
+          // and the adjustments live in app_settings.
           from43To44: (m, v) async {
             if (!await _hasTable('permission_rules')) {
               await m.createTable(v.permissionRules);
+            }
+          },
+          // v45: the record of the permission decisions (SPEC-126 R11).
+          from44To45: (m, v) async {
+            if (!await _hasTable('permission_decisions')) {
+              await m.createTable(v.permissionDecisions);
+              await m.createIndex(v.permissionDecisionsAt);
             }
           },
           // v43: the record of the context of each run (SPEC-121 D4). The

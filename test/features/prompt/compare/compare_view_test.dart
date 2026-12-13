@@ -150,7 +150,7 @@ void main() {
     tester,
   ) async {
     final p = CompareFakeProvider();
-    await pumpCompare(tester, provider: p, size: const Size(1300, 900));
+    await pumpCompare(tester, provider: p, size: const Size(1300, 1300));
     await startByComposer(tester, 'por quê?');
     expect(key('compare-tabs'), findsOneWidget);
     expect(find.text('A · Sonnet'), findsOneWidget);

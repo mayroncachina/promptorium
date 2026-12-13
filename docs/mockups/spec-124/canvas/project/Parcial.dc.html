@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Quadro › parecer parcial</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="judge.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="board" uso="52%" semana="26%" sessoes="1/3" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><b>Quadro</b></span><button class="tab on">Specs</button><button class="tab">Autopilot</button></div>
+</main>
+<div class="scrim"></div>
+<div class="dialog" style="left:150px;top:62px;width:1066px;height:660px;gap:10px" role="dialog" aria-label="Comparar A/B, etapa R2">
+<div class="row"><b class="h">Comparar A/B · R2 · Exportar relatório em CSV</b><span class="hint end">SPEC-128 · base <span class="mono">b81e07d</span></span></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:4px">
+<section class="card" style="position:relative;gap:6px" aria-label="Tentativa A">
+<span class="jselo" style="position:absolute;left:12px;top:-14px" aria-label="Juiz recomenda a tentativa A, confiança média, parecer parcial"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg> Juiz recomenda A · média · parcial</span>
+<div class="row"><b>Tentativa A</b><span class="chip claude">Claude</span><span class="sm muted">Opus · alto</span><span class="mono sm end">7 arquivos · <span class="teal">+312</span> <span class="red">−48</span></span></div>
+<div class="row" style="gap:5px"><span class="chip teal">✓ gate verde · 4/4</span><span class="mono sm muted end">4 min 02 s · 96,3 mil → 7,8 mil</span></div>
+<button class="btn pri" style="justify-content:center">Escolher esta tentativa</button>
+</section>
+<section class="card" style="position:relative;gap:6px" aria-label="Tentativa B">
+<div class="row"><b>Tentativa B</b><span class="chip claude">Claude</span><span class="sm muted">Sonnet · médio</span><span class="mono sm end">11 arquivos · <span class="teal">+540</span> <span class="red">−61</span></span></div>
+<div class="row" style="gap:5px"><span class="chip" style="border-color:#6e3a33;color:#F27A6E;background:#2A1715">✕ gate vermelho · testes</span><span class="mono sm muted end">3 min 18 s · 74,9 mil → 6,1 mil</span></div>
+<button class="btn pri" style="justify-content:center">Escolher esta tentativa</button>
+</section>
+</div>
+<div class="err" style="padding:6px 11px">Uma tentativa não passou no gate: o parecer provavelmente não muda a escolha. O parecer foi pedido mesmo assim.</div>
+<div class="part row" style="align-items:flex-start;gap:10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M4 4h16v16H4z" stroke-dasharray="3 3"></path><path d="M9 12h6"></path></svg><span style="flex:1"><b>Parecer parcial.</b> O material tinha ~212 mil tokens e o teto é 150 mil. Ficaram primeiro os arquivos que os critérios citam, depois o código; saíram testes e gerados.<br><span class="mono" style="font-size:11px;color:#d9b77a">Fora (9): test/fixtures/relatorio_grande.csv · lib/gen/relatorio.g.dart · lib/gen/relatorio.freezed.dart · test/relatorio/csv_writer_test.dart · lib/relatorio/formato_data.dart (B) · +4</span></span><button class="btn s">Ver lista</button></div>
+<div class="tbl" role="table" aria-label="Parecer por critério">
+<div class="jt head" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="columnheader">Critério</span><span role="columnheader">A</span><span role="columnheader">B</span><span role="columnheader">Motivo</span></div>
+<div class="jt" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">1 · CSV usa ponto e vírgula e vírgula decimal</span><span><span class="vd y">✓ atende</span></span><span><span class="vd y">✓ atende</span></span><span>Os dois montam o separador em <span class="mono">CsvWriter</span>.</span></div>
+<div class="jt" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">2 · Datas no formato dd/mm/aaaa</span><span><span class="vd y">✓ atende</span></span><span><span class="vd u">? não dá p/ saber</span></span><span>O formatador de B ficou fora do material (parcial).</span></div>
+<div class="jt" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">3 · 50 mil linhas não travam a tela</span><span><span class="vd y">✓ atende</span></span><span><span class="vd n">✕ não atende</span></span><span>A gera num isolate; B monta tudo na thread da tela.</span></div>
+<div class="jt m" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr);background:#1d1910"><span role="rowheader">Gate <span class="meas">medida</span></span><span class="teal sm">✓ verde</span><span class="red sm">✕ vermelho</span><span>2 testes falharam em B (<span class="mono">csv_writer_test.dart</span>). <span class="div" style="margin-left:4px">⚠ o juiz divergiu da medida</span><br><span class="hint">O juiz disse que B passa no gate. Vale a medida do app.</span></span></div>
+<div class="jt m" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">Diff <span class="meas">medida</span></span><span class="mono sm">7 · +312 −48</span><span class="mono sm">11 · +540 −61</span><span>B reescreve o exportador de PDF, fora do pedido.</span></div>
+<div class="jt m" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">Segurança <span class="meas">medida</span></span><span class="sm">0 achados</span><span class="sm">1 achado</span><span>B grava um token de teste em <span class="mono">.env.example</span> (mascarado).</span></div>
+<div class="jt m" role="row" style="grid-template-columns:330px 104px 104px minmax(0,1fr)"><span role="rowheader">Custo <span class="meas">medida</span></span><span class="mono sm">4m02s · 96 mil</span><span class="mono sm">3m18s · 75 mil</span><span>Parecidos; o juiz não pesou o custo.</span></div>
+</div>
+<div class="row" style="margin-top:auto"><span class="ok" style="padding:5px 10px">Juiz neutro: os dois lados são Claude, o juiz é o Codex · gpt-6.2-sol · medium · 148,6 mil tokens · 1 min 40 s</span><button class="btn s end">Pedir de novo</button><button class="btn s red">Descartar as duas</button><button class="btn s">Fechar</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

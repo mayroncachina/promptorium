@@ -21,6 +21,7 @@ import '../sessions/timeline.dart';
 import '../sessions/widgets/session_style.dart';
 import '../sessions/widgets/side_panel.dart' show ApprovalCard;
 import '../sessions/widgets/timeline_view.dart';
+import '../sessions/widgets/permission_timeline.dart' show TimelinePermissions;
 import 'attachments.dart';
 import 'compare/compare_controller.dart';
 import 'compare/compare_handoff.dart';
@@ -1211,6 +1212,24 @@ class _Conversation extends ConsumerWidget {
       conversationManagerProvider.select((s) => s.approvalsOf(c.id)),
     );
     final manager = ref.read(conversationManagerProvider.notifier);
+    // SPEC-126 R10: a VIBE in "Por níveis" folds its released actions and
+    // seals the conferred ones.
+    final levels =
+        PromptMode.fromName(c.mode) == PromptMode.levels && c.specId != null;
+    final permissions = levels
+        ? TimelinePermissions.of(
+            ref.watch(conversationPermissionLogProvider(c.id)).value ??
+                const [],
+            // Joined, so a publish that changes nothing does not rebuild.
+            conferred: ref
+                .watch(
+                  conversationManagerProvider.select(
+                    (s) => s.live[c.id]?.conferred.keys.join('\n') ?? '',
+                  ),
+                )
+                .split('\n'),
+          )
+        : null;
     // SPEC-026: edits of a refine conversation on its spec.
     final progress = ref.watch(refineProgressProvider(c.id));
     final authors = conversationAuthors(snap.items);
@@ -1400,6 +1419,7 @@ class _Conversation extends ConsumerWidget {
           loading: snap.loading,
           root: workspace?.path,
           waitingTools: {for (final a in approvals) ?a.request.toolUseId},
+          permissions: permissions,
           footer: footer,
           maxWidth: 760,
           // SPEC-096 R3: the Codex speaks as the Codex.

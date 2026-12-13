@@ -271,4 +271,19 @@ void main() {
     expect(scan(d).single.masked, 'A, B');
     expect(untrackedDiff('x.bin', [1, 0, 2]), contains('Binary files'));
   });
+
+  test('maskSecretsInText masks in place, keeps the rest and never cuts '
+      '(SPEC-126 R4)', () {
+    final key = fakeStripe;
+    final long = 'echo ${'a' * 300} && curl -u x:$key https://api.x.dev';
+    final m = maskSecretsInText(long);
+    expect(m, isNot(contains(key)));
+    expect(m, contains('sk_live_••••••••('));
+    expect(m, startsWith('echo ${'a' * 300} && curl'));
+    expect(m, endsWith('https://api.x.dev'));
+    final pk = maskSecretsInText('cat <<EOF > k\n$fakeKeyHeader\nMIIEabc\nEOF');
+    expect(pk, startsWith('cat <<EOF > k\n$fakeKeyHeader ••••'));
+    expect(pk, isNot(contains('MIIEabc')));
+    expect(maskSecretsInText('flutter pub get'), 'flutter pub get');
+  });
 }

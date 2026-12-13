@@ -54,7 +54,8 @@ Future<(AppDatabase, ProviderContainer)> pumpCompare(
   WidgetTester tester, {
   required CompareFakeProvider provider,
   List<String> usages = const [],
-  Size size = const Size(1900, 1000),
+  // Tall enough for the metrics in place (B3: a shorter panel is compact).
+  Size size = const Size(1900, 1300),
   List<FakeCodex>? codex,
   ProviderAvailability codexStatus = const ProviderAvailability(
     ProviderStatus.ready,

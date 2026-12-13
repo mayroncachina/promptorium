@@ -9,6 +9,10 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/claude/claude_event.dart';
+import '../../../core/permissions/levels_mode.dart'
+    show usesPermissionLevelsProvider;
+import '../../../core/permissions/permission_log.dart'
+    show parseHumanOnlyRefusal;
 import '../../../data/providers.dart';
 import '../../../ui/theme/motion.dart';
 import '../../../ui/theme/tokens.dart';
@@ -27,6 +31,7 @@ import '../timeline.dart';
 import '../timeline_provider.dart';
 import '../tool_expanded.dart';
 import 'conversation_cards.dart';
+import 'permission_timeline.dart';
 import 'restore_points_section.dart';
 import 'session_activity.dart';
 import 'session_style.dart';
@@ -75,6 +80,23 @@ class TimelineView extends ConsumerWidget {
       sessionManagerProvider.select((s) => s.live[sessionId]?.busySince),
     );
     final diffs = sessionEditDiffs(snap, root);
+    // SPEC-126 R10: in "Por níveis" the released actions fold and the
+    // conferred ones get the seal.
+    final levels = ref.watch(usesPermissionLevelsProvider(sessionId));
+    final permissions = levels
+        ? TimelinePermissions.of(
+            ref.watch(sessionPermissionLogProvider(sessionId)).value ??
+                const [],
+            // Joined, so a publish that changes nothing does not rebuild.
+            conferred: ref
+                .watch(
+                  sessionManagerProvider.select(
+                    (s) => s.live[sessionId]?.conferred.keys.join('\n') ?? '',
+                  ),
+                )
+                .split('\n'),
+          )
+        : null;
     // SPEC-058: a click expands the card over the screen; after the close,
     // the card comes back focused.
     ref.watch(
@@ -131,6 +153,7 @@ class TimelineView extends ConsumerWidget {
               loading: snap.loading,
               root: root,
               waitingTools: waitingTools,
+              permissions: permissions,
             ),
           ),
         ),
@@ -177,6 +200,7 @@ class TimelineListView extends StatefulWidget {
     this.customItem,
     this.userMarker,
     this.jump,
+    this.permissions,
   });
 
   final List<TimelineItem> items;
@@ -216,6 +240,10 @@ class TimelineListView extends StatefulWidget {
   /// [TimelineJump.index] into view.
   final TimelineJump? jump;
 
+  /// SPEC-126 R10: the decisions of a run in "Por níveis" (fold the
+  /// released actions, seal the conferred ones); null = another mode.
+  final TimelinePermissions? permissions;
+
   @override
   State<TimelineListView> createState() => _TimelineListViewState();
 }
@@ -247,6 +275,10 @@ class _TimelineListViewState extends State<TimelineListView> {
 
   /// Contexts of the built items (SPEC-087 "Ir ao turno").
   final _contexts = <int, BuildContext>{};
+
+  /// Groups of released actions opened by the person, by their first
+  /// position (SPEC-126 R10).
+  final _openGroups = <int>{};
 
   Duration get _frame => SchedulerBinding.instance.currentSystemFrameTimeStamp;
 
@@ -408,7 +440,18 @@ class _TimelineListViewState extends State<TimelineListView> {
       );
     }
     final extra = foot == null ? 0 : 1;
-    return ListView.builder(
+    // SPEC-126 R10: the released actions of a run in "Por níveis", each
+    // run of them folded on its first position.
+    final perms = widget.permissions;
+    final groupOf = <int, (int, int)>{};
+    if (perms != null) {
+      for (final g in autoGroups(items, perms, widget.waitingTools)) {
+        for (var i = g.$1; i <= g.$2; i++) {
+          groupOf[i] = g;
+        }
+      }
+    }
+    final list = ListView.builder(
       controller: _scroll,
       reverse: true,
       padding: const EdgeInsets.all(20),
@@ -433,9 +476,19 @@ class _TimelineListViewState extends State<TimelineListView> {
         }
         final idx = items.length - 1 - (i - extra);
         final item = items[idx];
+        final group = groupOf[idx];
+        final open = group != null && _openGroups.contains(group.$1);
+        if (group != null && !open && idx != group.$1) {
+          return KeyedSubtree(
+            key: ValueKey(idx),
+            child: const SizedBox.shrink(),
+          );
+        }
         final prev = idx > 0 ? items[idx - 1] : null;
         final gap = prev == null
             ? 0.0
+            : group != null && idx != group.$1
+            ? 4.0
             : (item is ToolItem && prev is ToolItem ? 4.0 : 14.0);
         final view =
             widget.customItem?.call(item) ??
@@ -464,6 +517,37 @@ class _TimelineListViewState extends State<TimelineListView> {
                 !item.live
             ? widget.answerFooter?.call(item)
             : null;
+        Widget body = extraBelow == null
+            ? shown
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [shown, const SizedBox(height: 8), extraBelow],
+              );
+        if (group != null) {
+          final member = open ? AutoGroupMember(child: body) : null;
+          if (idx == group.$1) {
+            final tools = [
+              for (var j = group.$1; j <= group.$2; j++) items[j] as ToolItem,
+            ];
+            final header = AutoGroupLine(
+              key: ValueKey('auto-group-${group.$1}'),
+              tools: tools,
+              conferred: tools.where((t) => perms!.conferred(t.id)).length,
+              open: open,
+              onToggle: () => setState(() {
+                if (!_openGroups.remove(group.$1)) _openGroups.add(group.$1);
+              }),
+            );
+            body = member == null
+                ? header
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [header, const SizedBox(height: 4), member],
+                  );
+          } else {
+            body = member!;
+          }
+        }
         return _ItemEntrance(
           key: ValueKey(idx),
           index: idx,
@@ -474,17 +558,15 @@ class _TimelineListViewState extends State<TimelineListView> {
           child: _wrap(
             Padding(
               padding: EdgeInsets.only(top: gap),
-              child: extraBelow == null
-                  ? shown
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [shown, const SizedBox(height: 8), extraBelow],
-                    ),
+              child: body,
             ),
           ),
         );
       },
     );
+    return perms == null
+        ? list
+        : TimelinePermissionScope(permissions: perms, child: list);
   }
 }
 
@@ -594,7 +676,11 @@ class TimelineItemView extends StatelessWidget {
         final String id => SecretBlockCard(item: it, sessionId: id),
         null => _Notice(it),
       },
-      NoticeItem() => _Notice(it),
+      // SPEC-126 R10: a HUMAN ONLY refused, as a grey card with the rule.
+      NoticeItem() => switch (parseHumanOnlyRefusal(it.text)) {
+        final r? => HumanOnlyRefusalCard(refusal: r, at: it.at),
+        null => _Notice(it),
+      },
     };
   }
 }
@@ -1140,6 +1226,9 @@ class _ToolCardState extends State<ToolCard>
         : (waiting ? SessionColors.approvalBg : AppColors.panel);
 
     final List<Widget> trailing = [
+      // SPEC-126 R10: the conferente read it and said safe.
+      if (TimelinePermissionScope.of(context)?.conferred(t.id) ?? false)
+        ConferredSeal(key: ValueKey('tool-conferred-${t.id}')),
       if (info?.outside ?? false)
         Container(
           key: ValueKey('tool-outside-${t.id}'),
@@ -1165,12 +1254,12 @@ class _ToolCardState extends State<ToolCard>
         Row(
           key: ValueKey('tool-denied-${t.id}'),
           mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(Icons.block, size: 13, color: AppColors.textSecondary),
-            SizedBox(width: 5),
+          children: [
+            const Icon(Icons.block, size: 13, color: AppColors.textSecondary),
+            const SizedBox(width: 5),
             Text(
-              'Negada, não aplicada',
-              style: TextStyle(color: AppColors.textSecondary),
+              deniedToolText(TimelinePermissionScope.of(context)?.byTool[t.id]),
+              style: const TextStyle(color: AppColors.textSecondary),
             ),
           ],
         )
