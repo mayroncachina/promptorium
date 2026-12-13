@@ -562,7 +562,11 @@ void main() {
         ws1(specs: [s], openQuestions: questions, warned: {9}),
       ]);
       expect(warned.single.key, 'questions:9');
-      expect(warned.single.reason, '2 perguntas em aberto · vai rodar agora');
+      // "Executar" warned and the person cancelled: nothing runs (E2E 123b).
+      expect(
+        warned.single.reason,
+        '2 perguntas em aberto · responda antes de executar',
+      );
       // Started by the Autopilot with the questions open (E2E B2).
       final running = build([
         ws1(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../activities/activities_state.dart';
 import '../home/home_inbox.dart';
+import '../home/needs_me.dart';
 import '../home/tray_radar.dart' show radarInbox;
 import '../review/ci_fixer.dart';
 import 'activity_journal.dart';
@@ -193,6 +194,43 @@ final resumeRequestsProvider = Provider.autoDispose<List<ResumeRequests>>((
 /// `loading` until the journal is read: the card waits to decide.
 typedef ResumeView = ({ResumeSummary summary, bool loading});
 
+/// [s] without the waiting things whose item the box hides, snoozed or
+/// dismissed (SPEC-123 R10, R11; E2E 123b: the dismissed review was still
+/// in "Enquanto você esteve fora"). Only a match among [hidden] hides: a
+/// source not loaded yet keeps the item, so the card never empties itself
+/// at start.
+ResumeSummary withoutHiddenNeeds(ResumeSummary s, List<NeedItem> hidden) {
+  if (hidden.isEmpty) return s;
+  bool isHidden(ResumeItem i) => hidden.any(
+    (n) =>
+        n.workspaceId == i.workspaceId &&
+        (i.sessionId != null
+            ? n.sessionId == i.sessionId
+            : i.specId != null && n.specId == i.specId),
+  );
+  final waiting = [
+    for (final i in s.waiting)
+      if (i.activity != null || !isHidden(i)) i,
+  ];
+  if (waiting.length == s.waiting.length) return s;
+  return ResumeSummary(
+    waiting: waiting,
+    finished: s.finished,
+    running: s.running,
+    autopilot: s.autopilot,
+  );
+}
+
+/// The items of the box that are snoozed or dismissed now.
+final resumeHiddenNeedsProvider = Provider.autoDispose<List<NeedItem>>((ref) {
+  final keys = ref.watch(needHiddenKeysProvider);
+  if (keys.isEmpty) return const [];
+  return [
+    for (final i in ref.watch(needsMeAllProvider))
+      if (keys.contains(i.key)) i,
+  ];
+});
+
 final resumeSummaryForProvider = Provider.autoDispose
     .family<ResumeView, DateTime>((ref, since) {
       final events = ref.watch(journalSinceProvider(since));
@@ -202,21 +240,24 @@ final resumeSummaryForProvider = Provider.autoDispose
       final resolved = ref.watch(resumeProvider.select((s) => s.resolved));
       return (
         loading: !events.hasValue,
-        summary: buildResumeSummary(
-          activities: ref.watch(activitiesProvider),
-          requests: ref.watch(resumeRequestsProvider),
-          events: events.value ?? const [],
-          workspaces: {for (final w in workspaces) w.id: w.name},
-          now: DateTime.now(),
-          hidden: ResumeKindGroup.decode(
-            settings[AppSettingKeys.resumeHiddenKinds],
+        summary: withoutHiddenNeeds(
+          buildResumeSummary(
+            activities: ref.watch(activitiesProvider),
+            requests: ref.watch(resumeRequestsProvider),
+            events: events.value ?? const [],
+            workspaces: {for (final w in workspaces) w.id: w.name},
+            now: DateTime.now(),
+            hidden: ResumeKindGroup.decode(
+              settings[AppSettingKeys.resumeHiddenKinds],
+            ),
+            resolved: resolved,
+            ciFixing: {
+              for (final e in ci.entries)
+                if (e.value.inFlight || e.value.phase == CiFixPhase.running)
+                  e.key,
+            },
           ),
-          resolved: resolved,
-          ciFixing: {
-            for (final e in ci.entries)
-              if (e.value.inFlight || e.value.phase == CiFixPhase.running)
-                e.key,
-          },
+          ref.watch(resumeHiddenNeedsProvider),
         ),
       );
     });
