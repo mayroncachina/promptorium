@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/claude/run_prefs.dart';
+import '../../../core/providers/provider_preferences.dart';
 import '../../../data/providers.dart';
 import '../../../ui/providers/provider_logos.dart';
 import '../../../ui/shell/navigation.dart';
@@ -462,9 +464,7 @@ class _BugScanFormState extends ConsumerState<BugScanForm> {
     final provider = chosen == null || chosen.isEmpty || chosen == 'follow'
         ? 'claude'
         : chosen;
-    final model = provider == 'claude'
-        ? 'opus · esforço alto'
-        : 'modelo padrão · esforço alto';
+    final model = bugAgentModelLabel(settings, provider);
     return Wrap(
       spacing: 8,
       runSpacing: 4,
@@ -635,3 +635,31 @@ class _BugFormSideState extends ConsumerState<BugFormSide> {
     );
   }
 }
+
+/// The model and effort the scan really uses (Configurações › Modelo e
+/// consumo, "Bug finder"), not the defaults of SPEC-117 P8.
+String bugAgentModelLabel(Map<String, String> settings, String provider) {
+  final prefs = RunPrefs(settings);
+  final model = providerModelFrom(prefs, settings, provider, RunKind.bugFinder);
+  final effort = providerEffortFrom(
+    prefs,
+    settings,
+    provider,
+    RunKind.bugFinder,
+  );
+  return [
+    model == 'inherit' || model.isEmpty ? 'modelo padrão' : model,
+    'esforço ${effort.isEmpty || effort == defaultEffort ? 'padrão' : _effortWord(effort)}',
+  ].join(' · ');
+}
+
+/// `high` → `alto` (the words of the screen).
+String _effortWord(String effort) => switch (effort) {
+  'low' => 'baixo',
+  'medium' => 'médio',
+  'high' => 'alto',
+  'xhigh' => 'extra alto',
+  'max' => 'máximo',
+  'minimal' => 'mínimo',
+  final e => e,
+};

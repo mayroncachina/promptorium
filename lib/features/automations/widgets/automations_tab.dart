@@ -1017,8 +1017,26 @@ class _Side extends ConsumerWidget {
                           style: const TextStyle(fontSize: 12.5),
                         ),
                       ),
-                      if (automationTemplateInUse(t, rules))
-                        const AutomationTag('em uso', color: AppColors.teal)
+                      // M8: the rule of the file that does it says whether
+                      // it is in use (on here) or only in the file.
+                      if (automationTemplateRule(
+                            t,
+                            view.statuses,
+                            (s) => s.entry.rule,
+                          )
+                          case final s?)
+                        Tooltip(
+                          message: 'Regra ${s.entry.rule!.name}',
+                          child: s.enabledHere
+                              ? const AutomationTag(
+                                  'em uso',
+                                  color: AppColors.teal,
+                                )
+                              : const AutomationTag(
+                                  'no arquivo · desligada',
+                                  color: AppColors.textSecondary,
+                                ),
+                        )
                       else
                         SmallButton(
                           key: ValueKey('automations-use-${t.id}'),
