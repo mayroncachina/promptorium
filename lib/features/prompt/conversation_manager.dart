@@ -197,6 +197,9 @@ class _Run {
   ManagedHooks? hooks;
   int hookOffset = 0;
 
+  /// SPEC-126 R11: the AUTO the levels hook released, already recorded.
+  final autoLogged = AutoLogDedup();
+
   /// Link to the Promptorium MCP (SPEC-052), closed when the process ends.
   McpRunLink? mcp;
   AppMcpServer? mcpServer;
@@ -1236,6 +1239,11 @@ class ConversationManager extends Notifier<ConversationManagerState> {
       final (items, offset) = await hooks.readLog(key, r.hookOffset);
       r.hookOffset = offset;
       for (final a in items) {
+        if (a.released case final e?) {
+          // SPEC-126 R11: an AUTO the hook released, once per action.
+          if (r.autoLogged.firstTime(e)) unawaited(_logDecision(id, r, e));
+          continue;
+        }
         await _note(id, a.text, error: a.error);
         if (ref.mounted) ref.read(hookActivityProvider.notifier).add(a);
         // SPEC-126 R11: a HUMAN ONLY the levels hook refused.
