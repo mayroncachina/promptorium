@@ -31,20 +31,32 @@ class GlobalApprovals extends ConsumerWidget {
       sessionManagerProvider.select((s) => s.approvals),
     );
     final conversations = ref.watch(conversationManagerProvider);
-    final snoozed = ref.watch(needHiddenKeysProvider);
 
-    final items = <_Item>[
+    final pending = <_Item>[
       for (final a in sessions)
         if (!(section == AppSection.sessions && selectedSession == a.sessionId))
-          if (!snoozed.contains(approvalNeedKey(a, sessionId: a.sessionId)))
-            _Item(a, sessionId: a.sessionId),
+          _Item(a, sessionId: a.sessionId),
       for (final e in conversations.live.entries)
         if (!(section == AppSection.prompt && selectedConversation == e.key))
           for (final a in e.value.approvals)
             // "Plano pronto" is answered on the Prompt screen (U4).
             if (a.request.toolName != 'ExitPlanMode')
-              if (!snoozed.contains(approvalNeedKey(a, conversationId: e.key)))
-                _Item(a, conversationId: e.key),
+              _Item(a, conversationId: e.key),
+    ];
+    if (pending.isEmpty) return const SizedBox.shrink();
+    // The box is only read while there is a card: with none, the shell does
+    // not keep the snoozes and the registry loaded for nothing.
+    final snoozed = ref.watch(needHiddenKeysProvider);
+    final items = [
+      for (final i in pending)
+        if (!snoozed.contains(
+          approvalNeedKey(
+            i.approval,
+            sessionId: i.sessionId,
+            conversationId: i.conversationId,
+          ),
+        ))
+          i,
     ]..sort((a, b) => a.approval.receivedAt.compareTo(b.approval.receivedAt));
     if (items.isEmpty) return const SizedBox.shrink();
 
