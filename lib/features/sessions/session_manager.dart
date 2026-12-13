@@ -572,6 +572,9 @@ class _Proc {
   /// Bytes of the hooks log already shown.
   int hookOffset = 0;
 
+  /// SPEC-126 R11: the AUTO the levels hook released, already recorded.
+  final autoLogged = AutoLogDedup();
+
   /// SPEC-103: the app's hooks of a Codex process and what `hooks/list`
   /// said about them; the files the turn left (post-turn `formatar:`).
   ManagedHookPlan? hookPlan;
@@ -2647,6 +2650,11 @@ class SessionManager extends Notifier<SessionManagerState> {
       final (items, offset) = await hooks.readLog(id, p.hookOffset);
       p.hookOffset = offset;
       for (final a in items) {
+        if (a.released case final e?) {
+          // SPEC-126 R11: an AUTO the hook released, once per action.
+          if (p.autoLogged.firstTime(e)) unawaited(_logDecision(id, e));
+          continue;
+        }
         if (a.secrets != null) {
           await _secretBlocked(id, a.secrets!);
         } else {

@@ -121,6 +121,29 @@ void main() {
     PrBabysitter sitter(Env e) => e.c.read(prBabysitterProvider.notifier);
     List<String> titles(Env e) => e.notifier.shown.map((n) => n.$1).toList();
 
+    test('SPEC-123 · a conflict warns only in the box, not here; the '
+        'other warnings stay', () async {
+      final e = await auto(on: false);
+      e.cmds.prView = jsonEncode({
+        ...jsonDecode(prJson(green: true)) as Map,
+        'mergeable': 'CONFLICTING',
+      });
+      await sitter(e).toggle(e.id);
+      await settle();
+      expect(e.c.read(prBabysitterProvider)[e.id]?.status?.conflicting, isTrue);
+      expect(titles(e), isNot(contains('PR com conflito')));
+      final bell = await e.c.read(notificationsRepoProvider).recent();
+      expect(bell.map((n) => n.title), isNot(contains('PR com conflito')));
+      // Merged: the babysitter still warns.
+      e.cmds.prView = jsonEncode({
+        ...jsonDecode(prJson(green: true)) as Map,
+        'state': 'MERGED',
+      });
+      await sitter(e).check(e.id);
+      await settle();
+      expect(titles(e), contains('PR mergeado'));
+    });
+
     test('off: nothing goes to the agent', () async {
       final e = await auto(on: false);
       await sitter(e).toggle(e.id);
