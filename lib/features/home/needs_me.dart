@@ -508,6 +508,13 @@ final needWatchesIssuesProvider = Provider<bool>(
   (ref) => !Platform.environment.containsKey('FLUTTER_TEST'),
 );
 
+/// Whether the box reads the requests of the rules (SPEC-120) by itself:
+/// off under `flutter test`, where the views of the rules read the disk and
+/// re-read every minute. Tests of the requests override it.
+final needReadsAutomationsProvider = Provider<bool>(
+  (ref) => !Platform.environment.containsKey('FLUTTER_TEST'),
+);
+
 /// The first check of the issues of a workspace and the timer of 10 min
 /// (SPEC-116 R18), started by the box: a cancelled issue enters it without
 /// opening the Quadro (criterion 2). Once per workspace while the app runs.
@@ -524,7 +531,9 @@ final needsMeInputProvider = Provider.autoDispose<List<NeedsMeWorkspace>>((
   final activities = ref.watch(activitiesProvider);
   final warned = ref.watch(needRunWarningsProvider);
   // SPEC-120 R16: the requests of the rules wait for the person too.
-  final requests = ref.watch(automationAllRequestsProvider);
+  final requests = ref.watch(needReadsAutomationsProvider)
+      ? ref.watch(automationAllRequestsProvider)
+      : const <(Workspace, AutomationRequest)>[];
   final out = <NeedsMeWorkspace>[];
   for (final ws in workspaces) {
     final sessions = ref.watch(sessionsProvider(ws.id)).value ?? const [];

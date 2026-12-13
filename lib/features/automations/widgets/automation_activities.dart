@@ -26,7 +26,9 @@ class AutomationActivitiesStrip extends ConsumerWidget {
         const <(Workspace, AutomationsView)>[];
     final paused = ref.watch(automationsPausedViewProvider);
     // SPEC-123 R10: a request snoozed in "Para você" leaves the list too.
-    final hidden = ref.watch(needHiddenKeysProvider);
+    final hidden = views.any((v) => v.$2.requests.isNotEmpty)
+        ? ref.watch(needHiddenKeysProvider)
+        : const <String>{};
     final children = <Widget>[];
     for (final (ws, view) in views) {
       final caps = {for (final r in view.rules) r.id: r.tokenCap};

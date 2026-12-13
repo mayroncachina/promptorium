@@ -9,6 +9,8 @@ import '../../data/providers.dart';
 import '../../ui/shell/navigation.dart';
 import '../activities/activities_state.dart' show activitiesProvider;
 import '../activities/activity.dart';
+import '../automations/automations_backend.dart'
+    show automationAllRequestsProvider;
 import 'needs_me.dart';
 
 // --- the menu (R13) -------------------------------------------------------------
@@ -94,12 +96,22 @@ final activitiesForYouProvider = Provider.autoDispose<Set<String>>(
 
 /// The requests of the rules (SPEC-120) in the box, not snoozed: they are
 /// not activities, but they join the tab "Para você" and its counter.
-final activitiesForYouRequestsProvider = Provider.autoDispose<Set<String>>(
-  (ref) => {
-    for (final i in ref.watch(needsMeProvider))
-      if (i.kind == NeedKind.automation) i.key,
-  },
-);
+/// Read from the requests and the snoozes (the same [NeedKey] the box
+/// uses), so the screen does not build the whole registry.
+final activitiesForYouRequestsProvider = Provider.autoDispose<Set<String>>((
+  ref,
+) {
+  if (!ref.watch(needReadsAutomationsProvider)) return const {};
+  final requests = ref.watch(automationAllRequestsProvider);
+  if (requests.isEmpty) return const {};
+  final hidden = ref.watch(needHiddenKeysProvider);
+  final now = DateTime.now();
+  return {
+    for (final (ws, r) in requests)
+      if (!r.expired(now) && !hidden.contains(NeedKey.automation(ws.id, r.id)))
+        NeedKey.automation(ws.id, r.id),
+  };
+});
 
 /// What the tab "Para você" counts: the activities of the band 1 plus the
 /// requests of the rules (SPEC-120 R16).

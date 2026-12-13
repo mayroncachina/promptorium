@@ -4,6 +4,8 @@ import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/activities/activities_state.dart'
     show activitiesProvider;
 import 'package:promptorium/features/activities/activity.dart';
+import 'package:promptorium/features/automations/automation_store.dart';
+import 'package:promptorium/features/automations/automations_backend.dart';
 import 'package:promptorium/features/home/need_readers.dart';
 import 'package:promptorium/features/home/needs_me.dart';
 import 'package:promptorium/features/home/tray_radar.dart';
@@ -13,6 +15,7 @@ import 'package:promptorium/ui/shell/navigation.dart';
 
 import '../../helpers/test_db.dart';
 import '../activities/activities_screen_test.dart' show act;
+import '../automations/automation_fixture.dart';
 
 /// SPEC-123 T4 · The reading points of the box (R13–R16): the menu, the
 /// tray, the Atividades and the notifications count from the registry.
@@ -102,6 +105,68 @@ int _tooltipCount(TrayRadar radar) {
 }
 
 void main() {
+  group('SPEC-120 · pedidos das regras em "Para você"', () {
+    // Valid for 24 h from now (the fixture's date is fixed).
+    final req = AutomationRequest(
+      id: fixtureRequest.id,
+      workspaceId: fixtureWs.id,
+      ruleId: fixtureRequest.ruleId,
+      ruleName: fixtureRequest.ruleName,
+      action: fixtureRequest.action,
+      groupKey: fixtureRequest.groupKey,
+      target: fixtureRequest.target,
+      createdAt: DateTime.now(),
+      expiresAt: DateTime.now().add(const Duration(hours: 24)),
+    );
+    ProviderContainer container(Set<String> hidden) {
+      final view = fixtureView(requests: false);
+      final c = ProviderContainer(
+        overrides: [
+          databaseOverride(memoryDatabase()),
+          needReadsAutomationsProvider.overrideWithValue(true),
+          automationAllViewsProvider.overrideWith(
+            (ref) async => [
+              (
+                fixtureWs,
+                AutomationsView(
+                  statuses: view.statuses,
+                  lastRuns: view.lastRuns,
+                  spentToday: view.spentToday,
+                  requests: [req],
+                  waiting: const [],
+                  legacy: const [],
+                  quotaUsed: view.quotaUsed,
+                  origins: view.origins,
+                ),
+              ),
+            ],
+          ),
+          needHiddenKeysProvider.overrideWithValue(hidden),
+          activitiesForYouProvider.overrideWithValue({'session:a'}),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('o pedido soma no contador da aba e do menu', () async {
+      final c = container(const {});
+      c.listen(activitiesForYouCountProvider, (_, _) {});
+      await c.read(automationAllViewsProvider.future);
+      expect(c.read(activitiesForYouRequestsProvider), {
+        'automation:${fixtureWs.id}:${req.id}',
+      });
+      expect(c.read(activitiesForYouCountProvider), 2);
+    });
+
+    test('pedido adiado na caixa sai da contagem', () async {
+      final c = container({'automation:${fixtureWs.id}:${req.id}'});
+      c.listen(activitiesForYouCountProvider, (_, _) {});
+      await c.read(automationAllViewsProvider.future);
+      expect(c.read(activitiesForYouCountProvider), 1);
+    });
+  });
+
   group('R13–R15: o mesmo número em todo lugar', () {
     test('caixa, menu, bandeja e Atividades contam igual; adiar tira de '
         'todos', () {
