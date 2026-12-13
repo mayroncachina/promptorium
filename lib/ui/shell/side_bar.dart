@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/home/home_inbox.dart' show navBadgesProvider;
+import '../../features/home/need_readers.dart' show navBadgesProvider;
 import '../../features/prompt/prompt_activity.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';

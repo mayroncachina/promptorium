@@ -130,6 +130,7 @@ class _BugsTabState extends ConsumerState<BugsTab> {
     final running = _runningId ?? api.runningScan(_ws);
     final scans = ref.watch(bugScansProvider(_ws.id));
     final history = scans.value ?? const <BugScan>[];
+    _takeFocus(history);
 
     final Widget body;
     if (_detailIds case final ids? when _scanId != null) {
@@ -194,6 +195,40 @@ class _BugsTabState extends ConsumerState<BugsTab> {
       );
     }
     return KeyedSubtree(key: const ValueKey('bugs-tab'), child: body);
+  }
+
+  /// SPEC-123: the box asked for a finding. Opens its detail in the newest
+  /// finished scan that has it.
+  void _takeFocus(List<BugScan> history) {
+    final focus = ref.watch(bugFocusProvider);
+    if (focus == null || focus.workspaceId != _ws.id) return;
+    for (final scan in history) {
+      final id = scan.id;
+      if (id == null || !scan.state.finished) continue;
+      final findings = ref.watch(bugFindingsProvider(id)).value;
+      if (findings == null) return;
+      final i = findings.indexWhere(
+        (f) => f.fingerprint == focus.fingerprint && f.id != null,
+      );
+      if (i < 0) continue;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(bugFocusProvider.notifier).clear();
+        setState(() {
+          _form = false;
+          _scanId = id;
+          _detailIds = [for (final f in findings) ?f.id];
+          _detailIndex = _detailIds!.indexOf(findings[i].id!);
+        });
+      });
+      return;
+    }
+    // Every scan read and none has it (gone meanwhile): forget it.
+    if (history.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(bugFocusProvider.notifier).clear();
+      });
+    }
   }
 
   Widget _split({required List<Widget> main, required Widget side}) =>

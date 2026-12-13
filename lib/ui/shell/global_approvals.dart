@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/home/need_actions.dart' show approveRequest, denyRequest;
 import '../../features/prompt/conversation_manager.dart';
 import '../../features/sessions/session_manager.dart';
 import '../../features/sessions/widgets/side_panel.dart' show ApprovalCard;
@@ -93,20 +94,21 @@ class GlobalApprovals extends ConsumerWidget {
         },
       );
     }
-    final manager = ref.read(conversationManagerProvider.notifier);
     return ApprovalCard(
       approval: a,
       onOpen: () {
         ref.read(selectedConversationProvider.notifier).select(conv);
         ref.read(navigationProvider.notifier).go(AppSection.prompt);
       },
-      onApprove: ({required bool always, input}) => manager.approve(
-        conv,
-        a.requestId,
+      // The same answer as the box "Para você" (SPEC-123 D2).
+      onApprove: ({required bool always, input}) => approveRequest(
+        ref.read,
+        a,
+        conversationId: conv,
         always: always,
-        updatedInput: input,
+        input: input,
       ),
-      onDeny: () => manager.deny(conv, a.requestId),
+      onDeny: () => denyRequest(ref.read, a, conversationId: conv),
     );
   }
 }

@@ -742,7 +742,17 @@ void main() {
         await tester.pump(Duration.zero);
       });
       await settle(tester);
-      await tester.tap(byKey('home-action-needsAnswer-SPEC-003 · R3'));
+      // SPEC-123: the stopped step is an item of the box on the Início;
+      // select it and open it with Enter.
+      final row = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('need-item-step:'),
+      );
+      expect(row, findsOneWidget);
+      await tester.tap(row);
+      await settle(tester);
+      await press(tester, LogicalKeyboardKey.enter);
       await settle(tester);
       expect(dialog, findsOneWidget);
       expect(tester.takeException(), isNull);

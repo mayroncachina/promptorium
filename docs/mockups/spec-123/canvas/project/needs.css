@@ -1,0 +1,44 @@
+.ic{position:relative}
+button.ic{background:transparent;font:inherit;padding:0}
+.bdg{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;border-radius:9px;background:#F2A541;color:#1A1206;font:700 10px/17px 'JetBrains Mono',monospace;text-align:center;padding:0 4px;border:2px solid #14171D}
+.bdg.big{transform:scale(1.25)}
+.lv{display:inline-flex;align-items:center;border-radius:6px;padding:1px 7px;font-size:10.5px;font-weight:600;white-space:nowrap;font-family:'JetBrains Mono',monospace;border:1px solid}
+.lv.ask{border-color:#5C4520;color:#F2A541;background:#241E12}
+.lv.red{border-color:#6e3a33;color:#F27A6E;background:#2A1715}
+.lv.teal{border-color:#2F6B5E;color:#4FD1B5;background:#11201D}
+.lv.lilac{border-color:#4a3a5c;color:#C79BF2;background:#1f1a28}
+.lv.grey{border-color:#3A4250;color:#A0A8B6;background:#1A1E26}
+.seg{display:inline-flex;border:1px solid #3A4250;border-radius:8px;overflow:hidden}
+.seg button{border:0;border-right:1px solid #3A4250;background:#14171D;color:#A0A8B6;font:inherit;font-size:12px;padding:4px 10px;white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#241E12;color:#F2A541;font-weight:600}
+.bandh{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.07em;font-weight:600;text-transform:uppercase;color:#A0A8B6;padding:2px 2px 0}
+.bandh i{display:inline-block;width:7px;height:7px;border-radius:50%}
+.bandh .n{font-family:'JetBrains Mono',monospace;letter-spacing:0;font-weight:500}
+.bandh .why{text-transform:none;letter-spacing:0;font-weight:400;color:#7d8696;margin-left:2px}
+.nrow{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;padding:3px 10px;border:1px solid #232933;border-radius:9px;background:rgba(25,29,36,.6);min-height:42px;width:100%;color:inherit;font:inherit;text-align:left}
+.nrow.on{border-color:#F2A541;background:#1d1910}
+.nrow.fade{opacity:.38}
+.nt{display:flex;gap:6px;align-items:center;white-space:nowrap;min-width:0}
+.nt .t{overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.ref{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#A0A8B6;border:1px solid #3A4250;border-radius:5px;padding:0 5px;white-space:nowrap;flex:none}
+.nm{font-size:11.5px;color:#A0A8B6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.nm b{color:#F2A541;margin-right:4px}
+.na{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.wsn{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#7d8696}
+.age{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#8C94A3;width:62px;text-align:right}
+.ico{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;border:1px solid #2E3542;background:#14171D;color:#A0A8B6}
+.k{font-family:'JetBrains Mono',monospace;font-size:10.5px;border:1px solid #3A4250;border-radius:4px;padding:0 5px;color:#A0A8B6;background:#14171D;white-space:nowrap}
+.keys{display:flex;gap:10px;align-items:center;font-size:11px;color:#8C94A3;flex-wrap:wrap}
+.menu{position:absolute;border:1px solid #3A4250;border-radius:11px;background:#14171D;box-shadow:0 16px 40px rgba(0,0,0,.6);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:5}
+.menu .mi{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:7px;border:0;background:none;color:#E7E9EE;font:inherit;font-size:12.5px;text-align:left;width:100%}
+.menu .mi.on{background:#241E12;color:#F2A541}
+.menu .mh{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:#7d8696;font-weight:600;padding:6px 10px 2px}
+.pulse{box-shadow:0 0 0 2px rgba(242,165,65,.55),0 0 18px 4px rgba(242,165,65,.28)}
+.kv{display:flex;justify-content:space-between;font-size:12px;color:#A0A8B6}
+.kv b{color:#E7E9EE;font-weight:500}
+.stat{flex:1;border:1px solid #252B35;border-radius:9px;padding:7px 9px;display:flex;flex-direction:column;gap:1px}
+.stat b{font-size:13px;white-space:nowrap}
+.stat span{font-size:10.5px;color:#8C94A3}
+.toast{position:absolute;display:flex;align-items:center;gap:12px;border:1px solid #2F6B5E;background:#0f1d1a;border-radius:10px;padding:9px 12px;font-size:12.5px;color:#B8FFF2;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:6;white-space:nowrap}
+.ann{position:absolute;font-size:11.5px;line-height:1.4;color:#C79BF2;border:1px dashed #4a3a5c;background:rgba(31,26,40,.92);border-radius:8px;padding:6px 9px;z-index:6}

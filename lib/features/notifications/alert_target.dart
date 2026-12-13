@@ -11,17 +11,62 @@ import '../../ui/theme/tokens.dart';
 import '../activities/activities_screen.dart'
     show activitiesSelectionProvider, activitiesTabProvider;
 import '../activities/activity.dart' show ActivityTab;
+import '../automations/automations_backend.dart'
+    show AutomationsPage, automationsRequestProvider;
 import '../board/board_screen.dart'
     show boardFocusSpecProvider, boardSelectedSpecProvider;
+import '../bugs/widgets/bug_screen_providers.dart' show bugFocusProvider;
+import '../debts/debt_table.dart' show DebtKind;
+import '../debts/widgets/debts_screen.dart'
+    show debtsTabProvider, debtsWorkspaceProvider, selectedDecisionProvider;
 import '../prompt/conversation_manager.dart';
+import '../review/review_service.dart' show selectedReviewProvider;
 import '../sessions/session_manager.dart';
+import '../specs/spec_service.dart'
+    show pendingQuestionsProvider, selectedSpecProvider;
 
 /// Where the click on a notification leads (SPEC-086 R7): the workspace,
 /// the screen, the session or conversation and the card of the request,
 /// with the keyboard focus on its main button.
 
-/// What the agent waits for (R1).
-enum AlertKind { approval, question, plan, needsInput, secret }
+/// What the agent waits for (R1). The kinds after [secret] are the new
+/// destinations of the box "Para você" (SPEC-123 R1): they never come out
+/// of [agentRequests], only out of the registry `needsMe`.
+enum AlertKind {
+  approval,
+  question,
+  plan,
+  needsInput,
+  secret,
+
+  /// A spec / session in "Aguardando review".
+  review,
+
+  /// A watched PR with a problem.
+  pr,
+
+  /// A session interrupted or failed.
+  interrupted,
+
+  /// A merge / rebase conflict of a step or of a session.
+  conflict,
+
+  /// The warning of the issue of a spec (SPEC-116 R21).
+  issue,
+
+  /// A finding of the bug finder (SPEC-117), in the tab Bugs.
+  bug,
+
+  /// The open questions of a spec, in its panel (SPEC-028).
+  questions,
+
+  /// A line of "Débitos e decisões" (SPEC-112).
+  debt,
+
+  /// A request of a rule in the mode "perguntar" (SPEC-120 R16), in
+  /// Projeto › Automações.
+  automation,
+}
 
 /// The request behind a notification. Kept in memory while it is open.
 @immutable
@@ -33,6 +78,8 @@ class AlertTarget {
     this.conversationId,
     this.specId,
     this.requestId,
+    this.ref,
+    this.offBoard = false,
   });
 
   final int workspaceId;
@@ -45,12 +92,28 @@ class AlertTarget {
   /// stopped step.
   final String? requestId;
 
+  /// What the screen of a new destination selects (SPEC-123): the
+  /// fingerprint of a finding, the `DT-09` / `DP-04` / link id of a debt
+  /// line, the number of an issue.
+  final String? ref;
+
+  /// The spec of an [AlertKind.issue] is not on the Quadro (a draft in the
+  /// Bandeja, SPEC-068 R7): it opens in Specs, with the strip of the issue.
+  final bool offBoard;
+
   /// The screen of the request.
-  AppSection get section => kind == AlertKind.needsInput
-      ? AppSection.tasks
-      : conversationId != null
-      ? AppSection.prompt
-      : AppSection.sessions;
+  AppSection get section => switch (kind) {
+    AlertKind.issue when offBoard => AppSection.specs,
+    AlertKind.needsInput || AlertKind.issue => AppSection.tasks,
+    AlertKind.review || AlertKind.pr => AppSection.review,
+    AlertKind.conflict =>
+      sessionId == null ? AppSection.tasks : AppSection.review,
+    AlertKind.bug || AlertKind.automation => AppSection.project,
+    AlertKind.questions => AppSection.specs,
+    AlertKind.debt => AppSection.debts,
+    AlertKind.interrupted => AppSection.sessions,
+    _ => conversationId != null ? AppSection.prompt : AppSection.sessions,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -60,7 +123,9 @@ class AlertTarget {
       other.sessionId == sessionId &&
       other.conversationId == conversationId &&
       other.specId == specId &&
-      other.requestId == requestId;
+      other.requestId == requestId &&
+      other.ref == ref &&
+      other.offBoard == offBoard;
 
   @override
   int get hashCode => Object.hash(
@@ -70,6 +135,8 @@ class AlertTarget {
     conversationId,
     specId,
     requestId,
+    ref,
+    offBoard,
   );
 }
 
@@ -161,6 +228,34 @@ Future<void> openAlertTarget(
         read(boardSelectedSpecProvider.notifier).select(spec);
         read(boardFocusSpecProvider.notifier).select(spec);
       }
+    // The new destinations of SPEC-123: the finding in Projeto › Bugs, the
+    // questions of the spec, the line of "Débitos e decisões".
+    case AppSection.project:
+      if (target.ref case final fp? when target.kind == AlertKind.bug) {
+        read(bugFocusProvider.notifier)
+            .request((workspaceId: target.workspaceId, fingerprint: fp));
+      }
+      // SPEC-120 R16: a request of a rule opens Projeto › Automações.
+      if (target.kind == AlertKind.automation) {
+        read(automationsRequestProvider.notifier).open(AutomationsPage.rules);
+      }
+    case AppSection.specs:
+      if (target.specId case final spec?) {
+        read(selectedSpecProvider.notifier).select(spec);
+        if (target.kind == AlertKind.questions) {
+          read(pendingQuestionsProvider.notifier).select(spec);
+        }
+      }
+    case AppSection.debts:
+      read(debtsWorkspaceProvider.notifier).select(target.workspaceId);
+      final code = target.ref ?? '';
+      final decision = code.startsWith('${DebtKind.decision.prefix}-');
+      read(debtsTabProvider.notifier)
+          .select(decision ? DebtKind.decision : DebtKind.debt);
+      if (decision) read(selectedDecisionProvider.notifier).select(code);
+    // A PR or a review opens its item in Review (as the tray radar did).
+    case AppSection.review:
+      read(selectedReviewProvider.notifier).select(target.sessionId);
     default:
       read(selectedSessionProvider.notifier).select(target.sessionId);
   }
@@ -174,10 +269,10 @@ Future<void> openAlertTarget(
   }
 }
 
-/// The click on the summary (R10): the Atividades, tab "Precisa de você".
+/// The click on the summary (R10): the Atividades, tab "Para você".
 void openNeedsYou(Reader read) {
   read(activitiesSelectionProvider.notifier).select(null);
-  read(activitiesTabProvider.notifier).select(ActivityTab.needsYou);
+  read(activitiesTabProvider.notifier).select(ActivityTab.forYou);
   read(navigationProvider.notifier).go(AppSection.activities);
 }
 

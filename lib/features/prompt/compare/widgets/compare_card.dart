@@ -14,7 +14,10 @@ import '../../../sessions/timeline.dart';
 import '../../../sessions/widgets/timeline_view.dart';
 import '../compare_run.dart';
 import '../compare_weight.dart';
+import '../../../judge/judge_models.dart';
 import 'compare_bar.dart';
+import 'compare_view.dart' show showCompareJudgePanel;
+import 'judge_badge.dart';
 
 String _quote(String s) => "'${s.replaceAll("'", r"'\''")}'";
 
@@ -265,6 +268,11 @@ class _CompareCardState extends ConsumerState<CompareCard> {
                     for (final s in run.sides) row(s),
                   ],
                 ),
+                // SPEC-124 R11: the verdict comes back as it was.
+                if (run.verdict case final v?) ...[
+                  const SizedBox(height: 6),
+                  _VerdictLine(run: run, verdict: v),
+                ],
                 if (_open) ...[
                   const SizedBox(height: 8),
                   Container(
@@ -311,6 +319,65 @@ class _CompareCardState extends ConsumerState<CompareCard> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Juiz recomenda A · média  Parecer de 11/12, 23:50 · você escolheu A
+/// (seguiu o parecer)  Ver parecer" (SPEC-124 R11).
+class _VerdictLine extends StatelessWidget {
+  const _VerdictLine({required this.run, required this.verdict});
+
+  final CompareRun run;
+  final JudgeVerdict verdict;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = verdict;
+    final at = (v.createdAt ?? run.at).toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final followed = switch (v.followed) {
+      true => 'seguiu o parecer',
+      false when v.call == JudgeCall.tie => 'o parecer foi empate',
+      false => 'não seguiu o parecer',
+      null => null,
+    };
+    return Row(
+      key: const ValueKey('compare-card-verdict'),
+      children: [
+        JudgeBadge(verdict: v),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text:
+                      'Parecer de ${two(at.day)}/${two(at.month)}, '
+                      '${two(at.hour)}:${two(at.minute)}'
+                      '${run.chosen == null ? '' : ' · você escolheu ${run.chosen}'}',
+                ),
+                if (followed != null)
+                  TextSpan(
+                    text: ' ($followed)',
+                    style: TextStyle(
+                      color: v.followed == true
+                          ? AppColors.teal
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+              ],
+            ),
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppColors.text),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('compare-card-verdict-open'),
+          onPressed: () => showCompareJudgePanel(context, run: run, verdict: v),
+          child: const Text('Ver parecer', style: TextStyle(fontSize: 12)),
+        ),
+      ],
     );
   }
 }

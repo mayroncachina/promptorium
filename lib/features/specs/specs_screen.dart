@@ -724,6 +724,11 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
       ref.read(pendingDesignProvider.notifier).select(null);
       await _design(ws, spec);
     }
+    // SPEC-123: "Responder na Specs" of the box opens the questions.
+    if (ref.read(pendingQuestionsProvider) == spec.id) {
+      ref.read(pendingQuestionsProvider.notifier).select(null);
+      _openQuestions();
+    }
   }
 
   String? _lastText;

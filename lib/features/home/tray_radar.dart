@@ -5,12 +5,14 @@ import '../../core/tray_service.dart';
 import '../../data/providers.dart';
 import '../../ui/shell/navigation.dart';
 import '../board/board_screen.dart' show openSessionIn;
+import '../notifications/alert_target.dart';
 import '../prompt/conversation_manager.dart';
 import '../repository/releases/release_dispatcher.dart';
 import '../repository/repository_screen.dart' show repositoryTabProvider;
 import '../review/review_service.dart' show selectedReviewProvider;
 import '../sessions/session_manager.dart';
 import 'home_inbox.dart';
+import 'needs_me.dart';
 
 /// The radar on the tray icon (SPEC-041): what the workspaces are doing and
 /// what waits for the user, while the window is hidden. It only informs and
@@ -19,7 +21,7 @@ import 'home_inbox.dart';
 /// Longest menu label; longer ones end in "…" (R5).
 const radarLabelLimit = 48;
 
-/// Items of "Precisa de você" and of "Rodando" before the "Mais N" line.
+/// Items of "Para você" and of "Rodando" before the "Mais N" line.
 const radarInboxLimit = 6;
 const radarRunningLimit = 3;
 
@@ -76,14 +78,12 @@ class RadarWorkspace {
   const RadarWorkspace({
     required this.id,
     required this.name,
-    this.inbox = const [],
     this.running = const [],
     this.releases = const [],
   });
 
   final int id;
   final String name;
-  final List<InboxGroup> inbox;
   final List<RadarSession> running;
 
   /// The release followed in this workspace (SPEC-044).
@@ -121,17 +121,24 @@ class RadarTarget {
 /// The tray's status and the destination of each of its items.
 @immutable
 class TrayRadar {
-  const TrayRadar({this.status = const TrayStatus(), this.targets = const {}});
+  const TrayRadar({
+    this.status = const TrayStatus(),
+    this.targets = const {},
+    this.alerts = const {},
+  });
 
   final TrayStatus status;
   final Map<String, RadarTarget> targets;
+
+  /// The items of the box (SPEC-123 R14) open where the box opens them.
+  final Map<String, AlertTarget> alerts;
 }
 
-/// `2 rodando · 3 precisam de você`; empty with nothing to count (R4).
+/// `2 rodando · 6 em Para você`; empty with nothing to count (R4). The
+/// number is the total of the box (SPEC-123 R14).
 String radarSummary({required int running, required int waiting}) => [
   if (running > 0) '$running rodando',
-  if (waiting == 1) '1 precisa de você',
-  if (waiting > 1) '$waiting precisam de você',
+  if (waiting > 0) '$waiting em Para você',
 ].join(' · ');
 
 /// `ref · title`, without repeating a ref equal to the title, with the
@@ -147,53 +154,21 @@ String radarLabel(String ref, String title, {String? workspace}) {
   return '${String.fromCharCodes(runes.take(radarLabelLimit - 1))}…';
 }
 
-RadarTarget _targetOf(int workspaceId, InboxItem item) => switch (item.kind) {
-  InboxKind.approval when item.conversationId != null => RadarTarget(
-    workspaceId: workspaceId,
-    section: AppSection.prompt,
-    conversationId: item.conversationId,
-  ),
-  // Decidir needs a BuildContext: it is on Início, one click away.
-  InboxKind.needsAnswer => RadarTarget(
-    workspaceId: workspaceId,
-    section: AppSection.home,
-  ),
-  InboxKind.review || InboxKind.prProblem => RadarTarget(
-    workspaceId: workspaceId,
-    section: AppSection.review,
-    sessionId: item.sessionId,
-  ),
-  InboxKind.approval ||
-  InboxKind.interrupted ||
-  InboxKind.secret => RadarTarget(
-    workspaceId: workspaceId,
-    section: AppSection.sessions,
-    sessionId: item.sessionId,
-  ),
-};
+/// The id of an item of the box in the menu.
+String radarNeedId(NeedItem item) => 'need:${item.key}';
 
-String _itemId(InboxItem item) =>
-    '${item.kind.name}:${item.sessionId ?? item.conversationId ?? item.ref}'
-    ':${item.approval?.requestId ?? item.step?.id ?? ''}';
-
-/// The radar of [workspaces] (R1, R3, R4, R5). Pure: the provider below feeds
-/// it and the tests call it directly.
-TrayRadar buildTrayRadar(List<RadarWorkspace> workspaces) {
-  final seen = <String>{};
-  final inbox = <({RadarWorkspace ws, String id, InboxItem item})>[];
-  for (final ws in workspaces) {
-    for (final group in ws.inbox) {
-      for (final item in group.items) {
-        final id = _itemId(item);
-        if (seen.add(id)) inbox.add((ws: ws, id: id, item: item));
-      }
-    }
-  }
-  // The order of buildInbox: by kind, then the newest first.
-  inbox.sort((a, b) {
-    final kind = a.item.kind.index.compareTo(b.item.kind.index);
-    return kind != 0 ? kind : b.item.at.compareTo(a.item.at);
-  });
+/// The radar of [workspaces] and of the box [needs] (R1, R3, R4, R5;
+/// SPEC-123 R14): the box in its order, snoozed and dismissed already out.
+/// Pure: the provider below feeds it and the tests call it directly.
+TrayRadar buildTrayRadar(
+  List<RadarWorkspace> workspaces, {
+  List<NeedItem> needs = const [],
+}) {
+  // The menu lists the bands 1 and 2; the tooltip counts the whole box.
+  final inbox = [
+    for (final i in needs)
+      if (i.band == NeedBand.agent || i.band == NeedBand.delivery) i,
+  ];
   final running = [
     for (final ws in workspaces)
       for (final session in ws.running) (ws: ws, session: session),
@@ -203,20 +178,16 @@ TrayRadar buildTrayRadar(List<RadarWorkspace> workspaces) {
     for (final ws in workspaces)
       for (final r in ws.releases) (ws: ws, release: r),
   ];
-  final kinds = {for (final e in inbox) e.item.kind};
-  final state =
-      kinds.contains(InboxKind.approval) ||
-          kinds.contains(InboxKind.secret) ||
-          kinds.contains(InboxKind.needsAnswer)
+  final state = needs.any((i) => i.band == NeedBand.agent)
       ? TrayState.attention
-      : kinds.contains(InboxKind.prProblem) ||
+      : needs.any((i) => i.band == NeedBand.delivery) ||
             releases.any((e) => e.release.status == ReleaseRunStatus.failure)
       ? TrayState.problem
       : running.isNotEmpty || releases.any((e) => !e.release.status.done)
       ? TrayState.working
       : TrayState.idle;
 
-  final summary = radarSummary(running: running.length, waiting: inbox.length);
+  final summary = radarSummary(running: running.length, waiting: needs.length);
   final tooltip = summary.isEmpty
       ? TrayService.tooltip
       : '${TrayService.tooltip} · $summary';
@@ -224,12 +195,13 @@ TrayRadar buildTrayRadar(List<RadarWorkspace> workspaces) {
   final shown = inbox.take(radarInboxLimit).toList();
   final shownRunning = running.take(radarRunningLimit).toList();
   final workspaceIds = {
-    for (final e in shown) e.ws.id,
+    for (final e in shown) e.workspaceId,
     for (final e in shownRunning) e.ws.id,
   };
-  String? prefix(RadarWorkspace ws) => workspaceIds.length > 1 ? ws.name : null;
+  String? prefix(int id, String name) => workspaceIds.length > 1 ? name : null;
 
   final targets = <String, RadarTarget>{};
+  final alerts = <String, AlertTarget>{};
   final rows = <TrayRow>[];
   if (summary.isNotEmpty) {
     rows.add(TrayRow(summary));
@@ -237,20 +209,25 @@ TrayRadar buildTrayRadar(List<RadarWorkspace> workspaces) {
   if (inbox.isNotEmpty) {
     rows
       ..add(const TrayRow.separator())
-      ..add(const TrayRow('Precisa de você'));
+      ..add(const TrayRow('Para você'));
     for (final e in shown) {
-      targets[e.id] = _targetOf(e.ws.id, e.item);
+      final id = radarNeedId(e);
+      alerts[id] = e.target;
       rows.add(
         TrayRow(
-          radarLabel(e.item.ref, e.item.title, workspace: prefix(e.ws)),
-          id: e.id,
+          radarLabel(
+            e.ref,
+            e.title,
+            workspace: prefix(e.workspaceId, e.workspaceName),
+          ),
+          id: id,
         ),
       );
     }
     if (inbox.length > shown.length) {
       const id = 'more:inbox';
       targets[id] = RadarTarget(
-        workspaceId: inbox[shown.length].ws.id,
+        workspaceId: inbox[shown.length].workspaceId,
         section: AppSection.home,
       );
       rows.add(
@@ -271,7 +248,11 @@ TrayRadar buildTrayRadar(List<RadarWorkspace> workspaces) {
       );
       rows.add(
         TrayRow(
-          radarLabel(e.session.ref, e.session.title, workspace: prefix(e.ws)),
+          radarLabel(
+            e.session.ref,
+            e.session.title,
+            workspace: prefix(e.ws.id, e.ws.name),
+          ),
           id: id,
         ),
       );
@@ -315,6 +296,7 @@ TrayRadar buildTrayRadar(List<RadarWorkspace> workspaces) {
   return TrayRadar(
     status: TrayStatus(state: state, tooltip: tooltip, rows: rows),
     targets: targets,
+    alerts: alerts,
   );
 }
 
@@ -333,16 +315,16 @@ List<InboxGroup> radarInbox(List<InboxGroup> groups, Set<String> ownSessions) =>
     ];
 
 /// In the middle of a turn. A session waiting for an approval is busy too,
-/// but it is already in "Precisa de você"; an idle one only keeps its process.
+/// but it is already in "Para você"; an idle one only keeps its process.
 bool isRadarRunning(LiveSession? session) =>
     session != null && session.busy && session.approvals.isEmpty;
 
-/// The radar of every workspace (R3).
+/// The radar of every workspace (R3), with the box (SPEC-123 R14).
 final trayRadarProvider = Provider.autoDispose<TrayRadar>((ref) {
   final manager = ref.watch(sessionManagerProvider);
   final workspaces = ref.watch(workspacesProvider).value ?? const [];
   final releaseRuns = ref.watch(releaseDispatcherProvider);
-  return buildTrayRadar([
+  return buildTrayRadar(needs: ref.watch(needsMeProvider), [
     for (final ws in workspaces)
       () {
         final sessions = ref.watch(sessionsProvider(ws.id)).value ?? const [];
@@ -350,11 +332,9 @@ final trayRadarProvider = Provider.autoDispose<TrayRadar>((ref) {
           for (final s in ref.watch(specsProvider(ws.id)).value ?? const [])
             s.id: s,
         };
-        final own = {for (final s in sessions) s.id};
         return RadarWorkspace(
           id: ws.id,
           name: ws.name,
-          inbox: radarInbox(ref.watch(workspaceInboxProvider(ws.id)), own),
           releases: [
             if (releaseRuns[ws.id] case final r?)
               RadarRelease(
@@ -382,7 +362,13 @@ final trayRadarProvider = Provider.autoDispose<TrayRadar>((ref) {
 /// Opens the radar item [id]: its workspace, then its destination (R6). What
 /// has left the radar since the menu was built opens Início. Only navigates.
 Future<void> openRadarItem(ProviderContainer container, String id) async {
-  final target = container.read(trayRadarProvider).targets[id];
+  final radar = container.read(trayRadarProvider);
+  // An item of the box opens where the box and the notification open it.
+  if (radar.alerts[id] case final alert?) {
+    await openAlertTarget(container.read, alert, pending: true);
+    return;
+  }
+  final target = radar.targets[id];
   final navigation = container.read(navigationProvider.notifier);
   if (target == null) {
     navigation.go(AppSection.home);

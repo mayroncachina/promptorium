@@ -9,6 +9,7 @@ import '../board_rules.dart' show StepView;
 import '../board_screen.dart';
 import '../spec_runner.dart' show worktreePrepProvider;
 import 'canvas_detail_card.dart';
+import '../duel_judge.dart' show duelVerdictOf, judgeBadgeText;
 import 'duel_dialog.dart' show openDuelsProvider;
 import 'gate_fix_badge.dart';
 import 'gate_waived_badge.dart';
@@ -26,15 +27,19 @@ String specAttentionReason(WidgetRef ref, SpecCardData d) {
   final changed = ref.watch(
     workspaceWatcherProvider.select((s) => s.contains(d.spec.id)),
   );
-  final duelReady =
+  final ready =
       (ref.watch(openDuelsProvider(d.spec.workspaceId)).value ?? <SpecDuel>[])
-          .any((duel) => duel.specId == d.spec.id && duel.state == 'pronto');
+          .where((duel) => duel.specId == d.spec.id && duel.state == 'pronto')
+          .firstOrNull;
+  final duelReady = ready != null;
+  final verdict = ready == null ? null : duelVerdictOf(ready);
   return boardAttentionReason(
     d,
     waitingApproval: waitingApproval,
     prepFailed: prep?.error != null,
     changedOnDisk: changed,
     duelReady: duelReady,
+    judge: verdict == null ? null : judgeBadgeText(verdict),
   );
 }
 

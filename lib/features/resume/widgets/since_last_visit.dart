@@ -1,12 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/providers.dart';
 import '../../../ui/theme/tokens.dart';
+import '../../home/needs_me.dart';
 import '../../sessions/widgets/session_style.dart' show SmallButton;
 import '../resume_actions.dart';
 import '../resume_state.dart';
 import '../resume_summary.dart';
 import 'resume_card.dart';
+
+/// What the band shows of [waiting] and [finished] (SPEC-123 E2E): only the
+/// workspace of the scope of the box ([workspaceId], null = all), and a
+/// thing that waits only while its item is in the box [box] (not snoozed,
+/// not dismissed, D6).
+List<ResumeItem> sinceLastVisitItems({
+  required List<ResumeItem> waiting,
+  required List<ResumeItem> finished,
+  required List<NeedItem> box,
+  int? workspaceId,
+}) {
+  bool inScope(ResumeItem i) =>
+      workspaceId == null || i.workspaceId == workspaceId;
+  bool inBox(ResumeItem i) => box.any(
+    (n) =>
+        n.workspaceId == i.workspaceId &&
+        (i.sessionId != null
+            ? n.sessionId == i.sessionId
+            : i.specId != null && n.specId == i.specId),
+  );
+  return [
+    for (final i in waiting)
+      if (i.activity == null && inScope(i) && inBox(i)) i,
+    for (final i in finished)
+      if (inScope(i)) i,
+  ];
+}
 
 /// "Desde a sua última visita" on the Início (SPEC-080 R12): what the card
 /// left unresolved when it was closed without "Tudo visto", until the next
@@ -28,11 +57,13 @@ class _SinceLastVisitState extends ConsumerState<SinceLastVisit> {
     if (since == null) return const SizedBox.shrink();
     final view = ref.watch(resumeSummaryForProvider(since));
     final s = view.summary;
-    final items = [
-      for (final i in s.waiting)
-        if (i.activity == null) i,
-      ...s.finished,
-    ];
+    final scoped = ref.watch(needScopeProvider) == NeedScope.active;
+    final items = sinceLastVisitItems(
+      waiting: s.waiting,
+      finished: s.finished,
+      box: ref.watch(needsMeScopedProvider),
+      workspaceId: scoped ? ref.watch(activeWorkspaceProvider)?.id ?? -1 : null,
+    );
     if (items.isEmpty) return const SizedBox.shrink();
     final now = DateTime.now();
     return Padding(

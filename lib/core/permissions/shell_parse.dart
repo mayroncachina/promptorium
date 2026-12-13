@@ -404,3 +404,27 @@ String shellCommandOf(Map<String, dynamic> input) {
   }
   return c == null ? '' : '$c';
 }
+
+/// `/usr/bin/zsh -lc 'rm -rf ~'` → `rm -rf ~`; anything else unchanged.
+String unwrapShellCommand(String cmd) {
+  final m = RegExp(r'^\S*\b(?:ba|z)?sh\s+-l?c\s+([\s\S]+)$')
+      .firstMatch(cmd.trim());
+  if (m == null) return cmd;
+  final rest = m.group(1)!.trim();
+  if (rest.length >= 2 && rest.startsWith("'") && rest.endsWith("'")) {
+    return rest.substring(1, rest.length - 1).replaceAll("'\\''", "'");
+  }
+  if (rest.length >= 2 && rest.startsWith('"') && rest.endsWith('"')) {
+    return rest
+        .substring(1, rest.length - 1)
+        .replaceAll(r'\"', '"')
+        .replaceAll(r'\\', r'\');
+  }
+  return rest;
+}
+
+/// The command a person reads (SPEC-126 E2E, M5): the line of
+/// [shellCommandOf] without the login shell the Codex wraps it in
+/// (`/usr/bin/zsh -lc '…'`).
+String shownShellCommandOf(Map<String, dynamic> input) =>
+    unwrapShellCommand(shellCommandOf(input));

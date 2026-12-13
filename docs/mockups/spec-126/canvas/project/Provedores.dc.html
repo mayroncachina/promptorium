@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Configurações › Provedores com o conferente</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="cfg" uso="22%" reinicia="3h40" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="body" style="grid-template-columns:200px 1fr 330px">
+<nav class="col br nav" aria-label="Seções" style="gap:1px;padding:10px 8px">
+<span class="g">App</span>
+<button>Modelo e consumo</button><button>Orquestrador</button><button>Execução de specs</button><button>Sessões</button>
+<button>Permissões</button>
+<button>Vigia de segredos</button><button>Notificações</button><button>Automações (hooks)</button><button class="on">Provedores</button><button>Aparência</button>
+<span class="g">Workspace e2e118</span>
+<button>Configuração do projeto</button>
+</nav>
+<section class="col br" style="gap:10px;padding:12px 16px">
+<div class="row"><h1 class="h" style="margin:0;font-size:17px">Provedores</h1><span class="muted sm" style="margin-left:6px">Claude Code e Codex</span></div>
+<div class="row"><span class="sect">Provedor por tipo</span><span class="hint end">Ordem: execução em andamento › escolha no diálogo › tipo › rodapé</span></div>
+<div class="tbl">
+<div class="hrow head" style="grid-template-columns:1fr 170px 130px 110px"><span>Tipo</span><span>Provedor</span><span>Modelo</span><span>Esforço</span></div>
+<div class="hrow" style="grid-template-columns:1fr 170px 130px 110px"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:500">Planner e assistentes</b><span class="hint">Projeto, Nova spec, Dividir, Perguntas, Design, Verificar, Nova skill, Decidir na etapa</span></span><button class="field row" style="width:170px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Seguir o rodapé</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:130px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">sonnet</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:110px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">médio</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="hrow" style="grid-template-columns:1fr 170px 130px 110px"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:500">Sessões e Prompt</b><span class="hint">Nova sessão, conversas, VIBE</span></span><button class="field row" style="width:170px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Seguir o rodapé</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:130px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">na sessão</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:110px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="hrow" style="grid-template-columns:1fr 170px 130px 110px"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:500">Executar spec</b><span class="hint">Etapas, gate, Autopilot</span></span><button class="field row" style="width:170px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Claude Code</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:130px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">sonnet</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:110px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">médio</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="hrow" style="grid-template-columns:1fr 170px 130px 110px"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:500">Revisor automático</b><span class="hint">Revisão da spec terminada</span></span><button class="field row" style="width:170px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Seguir o rodapé</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:130px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">sonnet</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:110px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">médio</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="hrow" style="grid-template-columns:1fr 170px 130px 110px"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:500">Crítica de abordagem</b><span class="hint">Selos e análise das opções nos gates de decisão</span></span><button class="field row" style="width:170px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Claude Code</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:130px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">sonnet</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:110px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">baixo</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="hrow" style="background:#1a1622;box-shadow:inset 2px 0 0 #C79BF2;grid-template-columns:1fr 170px 130px 110px"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:500">Conferente de comandos <span class="chip lilac" style="margin-left:6px">novo</span></b><span class="hint">Lê as ações CHECKED antes de rodar (Permissões)</span></span><button class="field row" style="width:170px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Claude Code</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:130px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">haiku</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="field row" style="width:110px;padding:5px 9px;font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">baixo</span><svg class="end" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+</div>
+<span class="hint">FICAM NO CLAUDE CODE · Protótipo de telas · Classificador do Orquestrador</span>
+</section>
+<aside class="col" style="gap:10px;background:rgba(14,16,20,.4)">
+<div class="row"><span class="sect">Conferente de comandos</span><span class="chip lilac end">Permissões</span></div>
+<span class="sm muted">Uma execução curta, sem ferramentas, que responde <span class="verdict good">seguro</span> ou <span class="verdict bad">perigoso</span> para cada ação CHECKED.</span>
+<div class="card" style="gap:6px">
+<div class="row sm"><span class="muted">Recebe</span><span class="end">ação, pasta, categoria, motivo, etapa</span></div>
+<div class="row sm"><span class="muted">Nunca recebe</span><span class="end">mensagens da sessão, segredos</span></div>
+<div class="row sm"><span class="muted">Tempo limite</span><span class="mono end">20 s</span></div>
+<div class="row sm"><span class="muted">Falhou ou demorou</span><span class="end"><span class="lv ask">ASK</span> com aviso no cartão</span></div>
+<div class="row sm"><span class="muted">Mesma ação na sessão</span><span class="end">reaproveita o parecer</span></div>
+</div>
+<span class="sect">Últimos 7 dias</span>
+<div class="card" style="gap:6px">
+<div class="row"><b style="font-size:20px">126</b><span class="sm muted">conferências</span><span class="end mono sm">~190 mil tokens</span></div>
+<div class="row sm"><span class="verdict good">seguro · 118</span><span class="verdict bad">perigoso · 6</span><span class="chip">indisponível · 2</span></div>
+<span class="hint">Média de 1,4 s por conferência. Cada sessão mostra as suas em Detalhes.</span>
+</div>
+<div class="row" style="gap:6px"><button class="btn s">Ver registro</button><button class="btn s">Abrir Permissões</button></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
+
