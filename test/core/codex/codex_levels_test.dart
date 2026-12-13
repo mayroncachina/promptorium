@@ -118,6 +118,30 @@ permissoes:
     );
   });
 
+  test('SPEC-126 R11: each AUTO the run accepted emits one event for the '
+      'record (tool, command without the login shell, category, item id); '
+      'the HUMAN ONLY does not', () async {
+    final r = await replay(classifier());
+    final autos = [
+      for (final e in r.events.whereType<SystemOther>())
+        if (e.subtype == codexLevelAutoSubtype) e,
+    ];
+    // ls, git status, touch, … (4 commands) and the patch edit.
+    expect(autos, hasLength(5));
+    expect(autos.first.json['ferramenta'], 'Bash');
+    expect(autos.first.json['comando'], 'ls');
+    expect(autos.first.json['tool_use_id'], startsWith('exec-'));
+    expect(autos[1].json['comando'], 'git status');
+    expect(autos.last.json['ferramenta'], 'Edit');
+    expect(autos.last.json['categoria'], ActionCategory.editarNaPasta.id);
+    for (final e in autos) {
+      expect('${e.json['comando']}', isNot(contains('zsh -lc')));
+      expect('${e.json['comando']}', isNot(contains('RECUSAR')));
+      // Only for the record: not stored with the session's events.
+      expect(isStoredEvent(e), isFalse);
+    }
+  });
+
   test('ASK reaches the app as a request marked as decided', () async {
     final r = await replay(
       classifier(

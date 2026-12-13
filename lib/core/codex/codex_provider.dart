@@ -9,6 +9,7 @@ import '../claude/claude_process.dart' show ProcessStarter;
 import '../permissions/action_classifier.dart' show PermissionDecision;
 import '../permissions/permission_level.dart';
 import '../permissions/permission_gate.dart' show providerAskKey;
+import '../permissions/shell_parse.dart' show shownShellCommandOf;
 import '../providers/agent_provider.dart';
 import '../providers/capabilities.dart';
 import '../providers/context_events.dart';
@@ -1205,10 +1206,23 @@ class CodexRun implements ManagedAgentRun, RefusalReasonRun {
       } catch (_) {
         d = null;
       }
-      if (d?.level == PermissionLevel.auto) {
+      if (d != null && d.level == PermissionLevel.auto) {
         await rpc.write({
           'id': id,
           'result': {'decision': 'accept'},
+        });
+        // SPEC-126 R11: the AUTO the levels released goes to the record
+        // (the app masks the command and drops the repeats), not the
+        // timeline.
+        _emit({
+          'type': 'system',
+          'subtype': codexLevelAutoSubtype,
+          'ferramenta': command ? 'Bash' : 'Edit',
+          'comando': command
+              ? shownShellCommandOf({'command': '${p['command'] ?? ''}'})
+              : d.decisive.text,
+          'categoria': d.decisive.category.id,
+          'tool_use_id': p['itemId'],
         });
         return;
       }
