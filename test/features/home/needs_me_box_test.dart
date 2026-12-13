@@ -405,8 +405,20 @@ void main() {
         tester.widget<Text>(find.byKey(_k('need-tab-count-dismissed'))).data,
         '1',
       );
+      // Move away, then U: the item comes back selected (E2E M5).
+      c.read(needSelectionProvider.notifier).set((
+        key: items.first.key,
+        index: 0,
+      ));
       await _press(tester, LogicalKeyboardKey.keyU);
       expect(find.byKey(_k('need-item-${q.key}')), findsOneWidget);
+      expect(c.read(needSelectionProvider).key, q.key);
+      // A band filter pins the selection by key: the item shown stays the
+      // one `A` / `R` act on.
+      await _press(tester, LogicalKeyboardKey.digit1);
+      final shown = c.read(needsMeShownProvider);
+      expect(c.read(needSelectionProvider).key, shown.first.key);
+      await _press(tester, LogicalKeyboardKey.digit0);
     });
   });
 

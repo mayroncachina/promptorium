@@ -283,6 +283,7 @@ Future<void> snoozeNeed(
   NeedItem item,
   NeedSnoozeOption option,
 ) async {
+  read(needPendingHiddenProvider.notifier).add(item.key, item.stamp);
   final undo = await read(needSnoozeActionsProvider).snooze(item, option);
   read(needLastActionProvider.notifier).set(NeedLastAction(undo));
 }
@@ -304,6 +305,9 @@ String needDismissReason(NeedItem item) => switch (item.kind) {
 /// ([NeedNotDismissible] otherwise). A debt suggestion is refused through
 /// SPEC-112, the same as "Descartar" of the suggestions strip.
 Future<void> dismissNeed(Reader read, NeedItem item) async {
+  if (item.dismissible) {
+    read(needPendingHiddenProvider.notifier).add(item.key, item.stamp);
+  }
   final undo = await read(needSnoozeActionsProvider)
       .dismiss(item, reason: needDismissReason(item));
   final link = item.kind == NeedKind.debtSuggestion ? item.debtLink?.id : null;
@@ -317,6 +321,7 @@ Future<bool> undoLastNeed(Reader read) async {
   final last = read(needLastActionProvider);
   if (last == null) return false;
   read(needLastActionProvider.notifier).set(null);
+  read(needPendingHiddenProvider.notifier).remove(last.undo.key);
   await read(needSnoozeActionsProvider).undo(last.undo);
   if (last.refusedLink case final link?) {
     await read(debtServiceProvider).restoreSuggestion(link);
@@ -327,6 +332,7 @@ Future<bool> undoLastNeed(Reader read) async {
 /// "Desfazer" of the tab "Dispensados" (R11): the item is back, and a
 /// refused suggestion is pending again.
 Future<void> undoDismissedNeed(Reader read, NeedSnoozed s) async {
+  read(needPendingHiddenProvider.notifier).remove(s.key);
   await read(needSnoozeActionsProvider).undoDismiss(s.key);
   if (needDebtLinkOf(s.key) case final link?) {
     await read(debtServiceProvider).restoreSuggestion(link);
@@ -337,6 +343,7 @@ Future<void> undoDismissedNeed(Reader read, NeedSnoozed s) async {
 
 /// "Trazer de volta" of the tab "Adiados" (R10).
 Future<void> bringBackNeed(Reader read, NeedSnoozed s) async {
+  read(needPendingHiddenProvider.notifier).remove(s.key);
   await read(needSnoozeActionsProvider).bringBack(s.key);
   final last = read(needLastActionProvider);
   if (last?.undo.key == s.key) read(needLastActionProvider.notifier).set(null);

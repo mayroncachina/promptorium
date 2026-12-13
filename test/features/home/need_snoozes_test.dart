@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/need_snoozes_repo.dart';
+import 'package:promptorium/features/home/need_actions.dart'
+    show snoozeNeed, undoLastNeed;
 import 'package:promptorium/features/home/needs_me.dart';
 import 'package:promptorium/features/notifications/alert_target.dart';
 
@@ -383,6 +385,48 @@ void main() {
       c.invalidate(needsMeAllProvider);
       expect(sub.read().map((i) => i.key), ['questions:9', 'pr:1:41']);
       expect(c.read(needSnoozedProvider), isEmpty);
+    });
+
+    test('E2E M6: adiar e dispensar pela tela escondem na hora, antes de a '
+        'tabela responder; U traz de volta', () async {
+      final items = [
+        item('decision:1:DP-01', kind: NeedKind.decision, stamp: 'linha 1'),
+        item('pr:1:41', kind: NeedKind.pr),
+      ];
+      final db = AppDatabase(NativeDatabase.memory());
+      final c = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          needClockProvider.overrideWithValue(() => start),
+          needsMeAllProvider.overrideWith((ref) => items),
+        ],
+      );
+      addTearDown(() async {
+        c.dispose();
+        await db.close();
+      });
+      final sub = c.listen(needsMeProvider, (_, _) {});
+      // An older snooze of the same key, of another stamp (it came back by
+      // a change of the file).
+      await c
+          .read(needSnoozeActionsProvider)
+          .snooze(
+            item('decision:1:DP-01', kind: NeedKind.decision, stamp: 'linha 0'),
+            NeedSnoozeOption.change,
+          );
+      await pumpEventQueue();
+      expect(sub.read().map((i) => i.key), ['decision:1:DP-01', 'pr:1:41']);
+      // Not awaited: the item leaves in the same frame.
+      final done = snoozeNeed(c.read, items[0], NeedSnoozeOption.change);
+      expect(sub.read().map((i) => i.key), ['pr:1:41']);
+      await done;
+      await pumpEventQueue();
+      expect(sub.read().map((i) => i.key), ['pr:1:41']);
+      // The table holds it now: the screen's mark is gone.
+      expect(c.read(needPendingHiddenProvider), isEmpty);
+      expect(await undoLastNeed(c.read), isTrue);
+      await pumpEventQueue();
+      expect(sub.read().map((i) => i.key), ['decision:1:DP-01', 'pr:1:41']);
     });
 
     test('the timer brings a snoozed item back on time', () {

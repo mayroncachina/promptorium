@@ -423,7 +423,15 @@ class NeedBoxActions {
   }
 
   Future<void> undo() async {
-    if (!await undoLastNeed(ref.read) || !context.mounted) return;
+    final key = ref.read(needLastActionProvider)?.undo.key;
+    if (!await undoLastNeed(ref.read)) return;
+    // The item comes back selected: `A` / `R` / `D` act on it, not on
+    // whatever the index pointed at while it was out (E2E M5).
+    if (key != null) {
+      final s = ref.read(needSelectionProvider);
+      ref.read(needSelectionProvider.notifier).set((key: key, index: s.index));
+    }
+    if (!context.mounted) return;
     showNeedToast(context, 'Desfeito', ' · o item voltou para a caixa');
   }
 
@@ -485,6 +493,19 @@ class _NeedsMeKeysState extends ConsumerState<NeedsMeKeys> {
             ctx.findAncestorWidgetOfExactType<EditableText>() != null);
   }
 
+  /// After a filter: the item the detail shows is selected by its key, so
+  /// an item coming back (an undo landing late) does not move the
+  /// selection under the next key (E2E M5).
+  void _pinSelection() {
+    final items = ref.read(needsMeShownProvider);
+    final current = selectedNeedOf(items, ref.read(needSelectionProvider));
+    if (current == null) return;
+    ref.read(needSelectionProvider.notifier).set((
+      key: current.key,
+      index: items.indexOf(current),
+    ));
+  }
+
   void _move(List<NeedItem> items, int by) {
     if (items.isEmpty) return;
     final s = ref.read(needSelectionProvider);
@@ -523,10 +544,12 @@ class _NeedsMeKeysState extends ConsumerState<NeedsMeKeys> {
     };
     if (bands[k] case final i?) {
       ref.read(needBandFilterProvider.notifier).set(NeedBand.values[i]);
+      _pinSelection();
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.digit0) {
       ref.read(needBandFilterProvider.notifier).set(null);
+      _pinSelection();
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.keyU) {

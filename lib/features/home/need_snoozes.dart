@@ -420,16 +420,69 @@ class NeedSnoozeJanitor extends Notifier<int> {
 final needSnoozeJanitorProvider =
     NotifierProvider.autoDispose<NeedSnoozeJanitor, int>(NeedSnoozeJanitor.new);
 
+/// How long a snooze or dismissal made on the screen hides its item before
+/// the table shows it (E2E M6): the write normally lands in milliseconds.
+const needPendingHideFor = Duration(seconds: 10);
+
+/// The snoozes and dismissals just made on the screen, by key, with the
+/// stamp written: the item leaves the box at once, without waiting for the
+/// table to emit (E2E M6: "até a próxima mudança" once took more than 3 s
+/// to hide). A key leaves this set when the table holds its row with that
+/// stamp, when it is undone, or after [needPendingHideFor].
+class NeedPendingHidden extends Notifier<Map<String, String>> {
+  final _timers = <String, Timer>{};
+
+  @override
+  Map<String, String> build() {
+    ref.listen(needSnoozeRowsProvider, (_, rows) {
+      if (state.isEmpty) return;
+      final stored = {
+        for (final r in rows.value ?? const <NeedSnoozeRow>[])
+          r.needKey: r.stamp,
+      };
+      for (final e in state.entries.toList()) {
+        if (stored[e.key] == e.value) remove(e.key);
+      }
+    });
+    ref.onDispose(() {
+      for (final t in _timers.values) {
+        t.cancel();
+      }
+    });
+    return const {};
+  }
+
+  void add(String key, String stamp) {
+    _timers.remove(key)?.cancel();
+    _timers[key] = Timer(needPendingHideFor, () => remove(key));
+    state = {...state, key: stamp};
+  }
+
+  void remove(String key) {
+    _timers.remove(key)?.cancel();
+    if (state.containsKey(key)) state = {...state}..remove(key);
+  }
+}
+
+final needPendingHiddenProvider =
+    NotifierProvider<NeedPendingHidden, Map<String, String>>(
+      NeedPendingHidden.new,
+    );
+
 /// The keys the box hides now (snoozed or dismissed).
 final needHiddenKeysProvider = Provider.autoDispose<Set<String>>((ref) {
   ref.watch(needSnoozeJanitorProvider);
+  final pending = ref.watch(needPendingHiddenProvider).keys;
   final rows = ref.watch(needSnoozeRowsProvider).value ?? const [];
-  if (rows.isEmpty) return const {};
-  return needHiddenKeys(
-    now: ref.watch(needNowProvider),
-    snoozes: rows,
-    stamps: needStampsOf(ref.watch(needsMeAllProvider)),
-  );
+  if (rows.isEmpty) return pending.isEmpty ? const {} : pending.toSet();
+  return {
+    ...pending,
+    ...needHiddenKeys(
+      now: ref.watch(needNowProvider),
+      snoozes: rows,
+      stamps: needStampsOf(ref.watch(needsMeAllProvider)),
+    ),
+  };
 });
 
 /// The tab "Adiados" (R10), every workspace.

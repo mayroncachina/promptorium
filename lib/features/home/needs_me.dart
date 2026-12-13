@@ -504,8 +504,7 @@ final needWatchesIssuesProvider = Provider<bool>(
 /// (SPEC-116 R18), started by the box: a cancelled issue enters it without
 /// opening the Quadro (criterion 2). Once per workspace while the app runs.
 final needIssueWatchProvider = FutureProvider.family<int, int>(
-  (ref, workspaceId) =>
-      ref.read(issueStateWatcherProvider).watch(workspaceId),
+  (ref, workspaceId) => ref.read(issueStateWatcherProvider).watch(workspaceId),
 );
 
 /// The inputs of every open workspace.
