@@ -470,7 +470,15 @@ void main() {
         (g) => g.title == 'Caixa · Para você',
       );
       final keys = [for (final e in box.entries) e.keys];
-      for (final k in ['Ctrl+J', 'J · K · ↓↑', 'Enter', 'A · R', 'S', 'D', 'U']) {
+      for (final k in [
+        'Ctrl+J',
+        'J · K · ↓↑',
+        'Enter',
+        'A · R',
+        'S',
+        'D',
+        'U',
+      ]) {
         expect(keys, contains(k));
       }
       expect(filterShortcuts('adiar').single.title, 'Caixa · Para você');

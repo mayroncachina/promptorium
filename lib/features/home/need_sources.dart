@@ -658,7 +658,10 @@ List<NeedItem> needsFromOpenQuestions(NeedsMeWorkspace ws) {
         title: spec.title,
         reason: [
           n == 1 ? '1 pergunta em aberto' : '$n perguntas em aberto',
-          queued ?? 'vai rodar agora',
+          queued ??
+              (spec.stage == SpecStage.running
+                  ? 'rodando sem as respostas'
+                  : 'vai rodar agora'),
         ].join(' · '),
         since: questions.since,
         target: AlertTarget(

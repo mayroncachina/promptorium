@@ -562,6 +562,19 @@ void main() {
         ws1(specs: [s], openQuestions: questions, warned: {9}),
       ]);
       expect(warned.single.key, 'questions:9');
+      expect(warned.single.reason, '2 perguntas em aberto · vai rodar agora');
+      // Started by the Autopilot with the questions open (E2E B2).
+      final running = build([
+        ws1(
+          specs: [spec(9, 'SPEC-009')],
+          openQuestions: questions,
+          warned: {9},
+        ),
+      ]).single;
+      expect(
+        running.reason,
+        '2 perguntas em aberto · rodando sem as respostas',
+      );
     });
 
     test('issue cancelada com spec em andamento: faixa 3 (SPEC-116)', () {

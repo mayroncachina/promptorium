@@ -38,6 +38,7 @@ import '../../critique/widgets/critique_badge.dart';
 import '../../specs/spec_design.dart' show planCritiqueRequest;
 import '../../specs/spec_editor_handle.dart';
 import '../../specs/spec_service.dart';
+import '../../home/needs_me.dart' show needRunWarningsProvider;
 import '../../specs/widgets/plan_critique_section.dart';
 import '../../../ui/shell/navigation.dart';
 import '../board_rules.dart';
@@ -141,6 +142,28 @@ Future<void> runSpec(
   // The card (and its `ref`) may be gone when the user taps the snackbar
   // action: it moves to another column as soon as the session starts.
   final container = ProviderScope.containerOf(context, listen: false);
+  // SPEC-123 R4: open questions warn before the run; the warned spec goes
+  // to the box "Para você" until answered or run anyway.
+  final questions = await container
+      .read(specRunnerProvider)
+      .noteOpenQuestions(data.spec.id);
+  if (!context.mounted) return;
+  if (questions > 0) {
+    final choice = await showAppDialog<String>(
+      context: context,
+      barrierColor: AppColors.scrim,
+      builder: (_) => _OpenQuestionsDialog(spec: data.spec, count: questions),
+    );
+    if (choice == null || !context.mounted) return;
+    if (choice == 'answer') {
+      container.read(selectedSpecProvider.notifier).select(data.spec.id);
+      container.read(pendingQuestionsProvider.notifier).select(data.spec.id);
+      container.read(navigationProvider.notifier).go(AppSection.specs);
+      return;
+    }
+    // Run anyway: the person saw the warning.
+    container.read(needRunWarningsProvider.notifier).clear(data.spec.id);
+  }
   final max = ref.read(runPrefsProvider).singleSessionMaxSteps;
   // Only a spec with more steps than one session takes can need the
   // warning (the stored requirements say it without reading the file).
@@ -1597,6 +1620,52 @@ class _RunModeSwitch extends StatelessWidget {
 }
 
 /// "SPEC-NNN não tem Plano" (SPEC-017 R3): returns `design`, `run` or null.
+/// "Executar" with open questions (SPEC-123 R4): answer first, or run
+/// anyway. Cancelar and "Responder perguntas" leave the spec in the box.
+class _OpenQuestionsDialog extends StatelessWidget {
+  const _OpenQuestionsDialog({required this.spec, required this.count});
+
+  final Spec spec;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    key: const ValueKey('run-open-questions-dialog'),
+    backgroundColor: AppColors.panel,
+    title: Text(
+      count == 1
+          ? '${spec.code} tem 1 pergunta em aberto'
+          : '${spec.code} tem $count perguntas em aberto',
+      style: const TextStyle(fontSize: 16),
+    ),
+    content: const SizedBox(
+      width: 460,
+      child: Text(
+        'Sem as respostas, o agente decide sozinho o que a spec deixou em '
+        'aberto. A spec fica em Para você até as perguntas serem '
+        'respondidas.',
+        style: TextStyle(fontSize: 13),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancelar'),
+      ),
+      TextButton(
+        key: const ValueKey('run-open-questions-run'),
+        onPressed: () => Navigator.of(context).pop('run'),
+        child: const Text('Executar mesmo assim'),
+      ),
+      TextButton(
+        key: const ValueKey('run-open-questions-answer'),
+        onPressed: () => Navigator.of(context).pop('answer'),
+        child: const Text('Responder perguntas'),
+      ),
+    ],
+  );
+}
+
 class _NoDesignDialog extends StatelessWidget {
   const _NoDesignDialog({required this.spec, required this.steps});
 
