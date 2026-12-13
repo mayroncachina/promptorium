@@ -16,6 +16,7 @@ import 'package:promptorium/features/sessions/widgets/levels_mode_panel.dart'
 import 'package:promptorium/features/vibe/vibe_service.dart';
 
 import '../../core/git/git_test_utils.dart';
+import '../../core/secrets/fake_secrets.dart';
 import '../../helpers/test_db.dart';
 import '../prompt/prompt_test_utils.dart';
 import '../sessions/session_test_utils.dart' show settle;
@@ -285,6 +286,34 @@ void main() {
     expect(
       (await events(r.conversationId)).where((j) => j.contains(title)),
       hasLength(1),
+    );
+
+    // SPEC-126 R11: the AUTO the hook allowed goes to the record of the
+    // VIBE (once per action, masked), never to its timeline.
+    final auto = jsonEncode({
+      'evento': 'auto',
+      'ferramenta': 'Bash',
+      'comando': 'GITHUB_TOKEN=$fakeGithub git status',
+      'categoria': 'leitura',
+      'tool_use_id': 'toolu_auto',
+    });
+    File(hooks.logOf(key))
+        .writeAsStringSync('$auto\n$auto\n', mode: FileMode.append);
+    run.emit(resultLine());
+    await settle();
+    final log = [
+      for (final e in await c.read(permissionDecisionsRepoProvider).recent())
+        if (e.level == PermissionLevel.auto) e,
+    ];
+    expect(log, hasLength(1));
+    expect(log.single.toolUseId, 'toolu_auto');
+    expect(log.single.conversationId, r.conversationId);
+    expect(log.single.decidedBy, DecidedBy.rule);
+    expect(log.single.outcome, DecisionOutcome.released);
+    expect(log.single.command, isNot(contains(fakeGithub)));
+    expect(
+      (await events(r.conversationId)).where((j) => j.contains('git status')),
+      isEmpty,
     );
   });
 
