@@ -757,6 +757,12 @@ final pendingDesignProvider = NotifierProvider<SelectedSpec, int?>(
   SelectedSpec.new,
 );
 
+/// Spec whose "Responder perguntas" the Specs screen opens as soon as it
+/// opens it (the box "Para você", SPEC-123 R2: open questions).
+final pendingQuestionsProvider = NotifierProvider<SelectedSpec, int?>(
+  SelectedSpec.new,
+);
+
 class SpecSyncIssues extends Notifier<Map<int, List<String>>> {
   @override
   Map<int, List<String>> build() => {};

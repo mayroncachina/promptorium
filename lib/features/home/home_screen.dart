@@ -1,39 +1,38 @@
-import '../secrets/secret_blocks.dart';
-import '../secrets/secret_flow.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
-import '../../ui/shell/navigation.dart';
 import '../../ui/shell/notification_center.dart'
     show recentNotificationsProvider;
 import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/app_toast.dart';
 import '../board/autopilot.dart';
-import '../board/board_screen.dart' show openSession, openSessionIn;
-import '../board/widgets/duel_dialog.dart' show openDuelsProvider;
-import '../board/widgets/step_decision_dialog.dart'
-    show StepFocusAnchor, openStep, stepOrigin;
+import '../board/board_screen.dart' show openSession;
 import '../board/widgets/card_extras.dart' show LiveToolLine;
 import '../project/project_config.dart';
-import '../prompt/conversation_manager.dart';
-import '../repository/hygiene/hygiene_tab.dart' show HygieneHomeCard;
-import '../review/review_service.dart' show selectedReviewProvider;
 import '../sessions/session_manager.dart';
-import '../resume/widgets/since_last_visit.dart';
 import '../sessions/widgets/session_style.dart';
-import '../sessions/widgets/side_panel.dart' show ApprovalCard;
-import 'home_inbox.dart';
+import 'need_actions.dart';
+import 'needs_me.dart';
+import 'widgets/need_detail.dart';
+import 'widgets/needs_me_list.dart';
 
-/// Início · "Para você" (UX v2, U1; docs/mockups/v2/Main.dc.html): one list
-/// with everything that waits for the user, plus "Agora" (running sessions,
-/// Autopilot, the day's numbers and the last notifications).
-class HomeScreen extends ConsumerWidget {
+/// Início · the box "Para você" (SPEC-123 R6, D5, D10; canvas 1–8): the
+/// list of every workspace (or only this one), the detail of the selected
+/// item and "Agora" (running sessions, Autopilot, the day's numbers and the
+/// last notices), which follows the same scope.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  /// The selected row: the snooze menu opens next to it.
+  final _rowKey = GlobalKey(debugLabel: 'need-selected-row');
+
+  @override
+  Widget build(BuildContext context) {
     final ws = ref.watch(activeWorkspaceProvider);
     if (ws == null) {
       return const Center(
@@ -43,12 +42,37 @@ class HomeScreen extends ConsumerWidget {
         ),
       );
     }
+    final tab = ref.watch(needTabProvider);
+    final selected = selectedNeedOf(
+      ref.watch(needsMeShownProvider),
+      ref.watch(needSelectionProvider),
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: _Inbox(workspace: ws)),
+        Expanded(
+          child: NeedsMeKeys(
+            rowKey: _rowKey,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: NeedsMeColumn(rowKey: _rowKey, workspacePath: ws.path),
+                ),
+                if (tab == NeedTab.open && selected != null)
+                  Container(
+                    width: 352,
+                    decoration: const BoxDecoration(
+                      border: Border(left: BorderSide(color: AppColors.border)),
+                    ),
+                    child: NeedDetail(item: selected, rowKey: _rowKey),
+                  ),
+              ],
+            ),
+          ),
+        ),
         Container(
-          width: 340,
+          width: 264,
           decoration: const BoxDecoration(
             color: AppColors.panel,
             border: Border(left: BorderSide(color: AppColors.border)),
@@ -57,331 +81,6 @@ class HomeScreen extends ConsumerWidget {
         ),
       ],
     );
-  }
-}
-
-class _Inbox extends ConsumerWidget {
-  const _Inbox({required this.workspace});
-
-  final Workspace workspace;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final groups = ref.watch(inboxProvider);
-    final total = groups.fold(0, (a, g) => a + g.items.length);
-    return ListView(
-      key: const ValueKey('home-inbox'),
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-      children: [
-        const Text(
-          'Para você',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          total == 0
-              ? 'Nada espera uma decisão sua. O resto está andando sozinho.'
-              : '$total ${total == 1 ? 'item espera' : 'itens esperam'} uma '
-                    'decisão sua. O resto está andando sozinho.',
-          key: const ValueKey('home-summary'),
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: 18),
-        // SPEC-080 R12: what the "Retomar" card left unresolved.
-        const SinceLastVisit(),
-        HygieneHomeCard(workspacePath: workspace.path),
-        for (final g in groups) ...[
-          _GroupTitle(group: g),
-          const SizedBox(height: 6),
-          for (final it in g.items) ...[
-            _InboxRow(item: it, color: _colorOf(g.kind)),
-            const SizedBox(height: 6),
-          ],
-          const SizedBox(height: 12),
-        ],
-      ],
-    );
-  }
-}
-
-Color _colorOf(InboxKind k) => switch (k) {
-  InboxKind.approval => AppColors.amber,
-  InboxKind.secret => AppColors.amber,
-  InboxKind.needsAnswer => AppColors.red,
-  InboxKind.review => AppColors.blue,
-  InboxKind.prProblem => AppColors.lilac,
-  InboxKind.interrupted => AppColors.textMuted,
-};
-
-class _GroupTitle extends StatelessWidget {
-  const _GroupTitle({required this.group});
-
-  final InboxGroup group;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Dot(_colorOf(group.kind)),
-      const SizedBox(width: 8),
-      Text(
-        group.title.toUpperCase(),
-        key: ValueKey('home-group-${group.kind.name}'),
-        style: sectionTitleStyle,
-      ),
-      const SizedBox(width: 6),
-      Text(
-        '· ${group.items.length}',
-        style: const TextStyle(
-          fontFamily: AppFonts.mono,
-          fontSize: 11,
-          color: AppColors.textSecondary,
-        ),
-      ),
-    ],
-  );
-}
-
-/// One item: ref · title / detail · when · actions. An approval shows the
-/// [ApprovalCard] itself (Aprovar / Negar / Sempre permitir).
-class _InboxRow extends ConsumerWidget {
-  const _InboxRow({required this.item, required this.color});
-
-  final InboxItem item;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final a = item.approval;
-    if (a != null) {
-      final conv = item.conversationId;
-      final manager = ref.read(conversationManagerProvider.notifier);
-      return ApprovalCard(
-        key: ValueKey('home-approval-${a.requestId}'),
-        approval: a,
-        onOpen: () {
-          if (conv != null) {
-            ref.read(selectedConversationProvider.notifier).select(conv);
-            ref.read(navigationProvider.notifier).go(AppSection.prompt);
-          } else {
-            openSession(ref, a.sessionId);
-          }
-        },
-        onApprove: conv == null
-            ? null
-            : ({required bool always, input}) => manager.approve(
-                conv,
-                a.requestId,
-                always: always,
-                updatedInput: input,
-              ),
-        onDeny: conv == null ? null : () => manager.deny(conv, a.requestId),
-      );
-    }
-    final (primary, secondary) = _actions(context, ref);
-    return Container(
-      key: ValueKey(
-        'home-item-${item.kind.name}-${item.sessionId ?? item.ref}',
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 96,
-            child: Text(
-              item.ref,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: AppFonts.mono,
-                fontSize: 11,
-                color: color,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w500),
-                ),
-                Text(
-                  item.detail,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: AppFonts.mono,
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            formatAge(DateTime.now().difference(item.at)),
-            style: const TextStyle(
-              fontFamily: AppFonts.mono,
-              fontSize: 11,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(width: 12),
-          if (secondary != null) ...[secondary, const SizedBox(width: 6)],
-          primary,
-        ],
-      ),
-    );
-  }
-
-  (Widget, Widget?) _actions(BuildContext context, WidgetRef ref) {
-    final id = item.sessionId;
-    void goReview() {
-      if (id != null) ref.read(selectedReviewProvider.notifier).select(id);
-      ref.read(navigationProvider.notifier).go(AppSection.review);
-    }
-
-    Widget open(String label) => SmallButton(
-      key: ValueKey('home-open-${item.kind.name}-${id ?? item.ref}'),
-      label: label,
-      height: 28,
-      background: AppColors.background,
-      onTap: () => id == null
-          ? ref.read(navigationProvider.notifier).go(AppSection.sessions)
-          : openSession(ref, id),
-    );
-    final key = ValueKey('home-action-${item.kind.name}-${id ?? item.ref}');
-    // openStep reads the duels of the spec: keep them loaded.
-    if (item.spec case final spec?) {
-      ref.watch(openDuelsProvider(spec.workspaceId));
-    }
-    return switch (item.kind) {
-      // Only a "plano pronto" of a conversation gets here (no approval).
-      InboxKind.approval => (
-        SmallButton(
-          key: key,
-          label: 'Ver plano',
-          height: 28,
-          background: SessionColors.selectedBg,
-          border: SessionColors.selectedBorder,
-          onTap: () {
-            final conv = item.conversationId;
-            if (conv != null) {
-              ref.read(selectedConversationProvider.notifier).select(conv);
-            }
-            ref.read(navigationProvider.notifier).go(AppSection.prompt);
-          },
-        ),
-        null,
-      ),
-      InboxKind.secret => (
-        item.sessionId == null
-            ? AmberButton(
-                key: key,
-                label: 'Ver achados',
-                height: 28,
-                onTap: () {
-                  final p = ref
-                      .read(secretBlocksProvider)
-                      .values
-                      .where(
-                        (p) =>
-                            p.sessionId == null &&
-                            p.title == item.title &&
-                            p.at == item.at,
-                      )
-                      .firstOrNull;
-                  if (p != null) openPendingSecret(context, ref, p);
-                },
-              )
-            : AmberButton(
-                key: key,
-                label: 'Ver achados',
-                height: 28,
-                onTap: () => openSessionIn(
-                  ProviderScope.containerOf(context),
-                  item.sessionId!,
-                ),
-              ),
-        null,
-      ),
-      InboxKind.needsAnswer => (
-        StepFocusAnchor(
-          builder: (context, focus) {
-            final spec = item.spec, step = item.step;
-            return AmberButton(
-              key: key,
-              label: 'Decidir',
-              height: 28,
-              focusNode: focus,
-              onTap: spec == null || step == null
-                  ? null
-                  : () => openStep(
-                      context,
-                      spec,
-                      step,
-                      stepOrigin(context),
-                      returnFocus: focus,
-                    ),
-            );
-          },
-        ),
-        SmallButton(
-          label: 'Quadro',
-          height: 28,
-          background: AppColors.background,
-          onTap: () =>
-              ref.read(navigationProvider.notifier).go(AppSection.tasks),
-        ),
-      ),
-      InboxKind.review || InboxKind.prProblem => (
-        SmallButton(
-          key: key,
-          label: 'Abrir review',
-          height: 28,
-          background: SessionColors.selectedBg,
-          border: SessionColors.selectedBorder,
-          onTap: goReview,
-        ),
-        open('Ver sessão'),
-      ),
-      InboxKind.interrupted => (
-        SmallButton(
-          key: key,
-          label: 'Retomar',
-          height: 28,
-          color: AppColors.teal,
-          background: SessionColors.selectedBg,
-          border: SessionColors.selectedBorder,
-          onTap: () async {
-            if (id == null) return;
-            final messenger = ScaffoldMessenger.maybeOf(context);
-            // The row leaves the inbox once the session is alive again, so
-            // [ref] may be gone after the await.
-            final container = ProviderScope.containerOf(context);
-            try {
-              await container
-                  .read(sessionManagerProvider.notifier)
-                  .continueSession(id);
-              openSessionIn(container, id);
-            } catch (e) {
-              messenger?.showAppToast(SnackBar(content: Text('$e')));
-            }
-          },
-        ),
-        open('Abrir'),
-      ),
-    };
   }
 }
 
@@ -395,14 +94,39 @@ class _NowPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ws = workspace;
     final manager = ref.watch(sessionManagerProvider);
-    final sessions = ref.watch(sessionsProvider(ws.id)).value ?? const [];
+    // D10: "Agora" follows the scope of the box.
+    final only = ref.watch(needScopeProvider) == NeedScope.active;
+    final workspaces = only
+        ? [ws]
+        : ref.watch(workspacesProvider).value ?? [ws];
+    final names = {for (final w in workspaces) w.id: w.name};
+    bool live(Session s) =>
+        manager.isAlive(s.id) &&
+        (s.status == SessionStatus.running ||
+            s.status == SessionStatus.waitingApproval);
+    final sessions = [
+      for (final w in workspaces) ...?ref.watch(sessionsProvider(w.id)).value,
+    ];
     final running = [
       for (final s in sessions)
-        if (manager.isAlive(s.id) &&
-            (s.status == SessionStatus.running ||
-                s.status == SessionStatus.waitingApproval))
-          s,
+        if (live(s)) s,
     ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    final here = only
+        ? running
+        : [
+            for (final s in running)
+              if (s.workspaceId == ws.id) s,
+          ];
+    // Running in the other workspaces ("Fora deste workspace").
+    var elsewhere = 0;
+    if (only) {
+      for (final w in ref.watch(workspacesProvider).value ?? const []) {
+        if (w.id == ws.id) continue;
+        for (final s in ref.watch(sessionsProvider(w.id)).value ?? const []) {
+          if (live(s)) elsewhere++;
+        }
+      }
+    }
     final now = DateTime.now();
     final day = DateTime(now.year, now.month, now.day);
     final today = sessions.where((s) => !s.startedAt.isBefore(day)).toList();
@@ -419,20 +143,49 @@ class _NowPanel extends ConsumerWidget {
     final parallel = config?.autopilot.parallel;
     final budget = config?.autopilot.dailyBudgetUsd;
     // SPEC-101 R14 (SPEC-097 R9): the Codex runs never add as \$0.00.
-    final spent = formatRunsCost(today.where((s) => s.specId != null));
+    // The budget of the Autopilot is this workspace's.
+    final spent = formatRunsCost(
+      today.where((s) => s.specId != null && s.workspaceId == ws.id),
+    );
     final schedule = AutopilotSchedule.decode(
       ref.watch(
         appSettingsProvider.select((m) => m[AutopilotSchedule.key(ws.id)]),
       ),
     );
-    final notices =
-        ref.watch(recentNotificationsProvider).value ??
-        const <AppNotification>[];
+    final ids = {for (final s in sessions) s.id};
+    final notices = [
+      for (final n
+          in ref.watch(recentNotificationsProvider).value ??
+              const <AppNotification>[])
+        // A notice of a session of another workspace stays out of "só
+        // este".
+        if (!only || n.sessionId == null || ids.contains(n.sessionId)) n,
+    ];
 
     return ListView(
       key: const ValueKey('home-now'),
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
       children: [
+        Row(
+          children: [
+            const Expanded(child: Text('AGORA', style: sectionTitleStyle)),
+            if (only)
+              Container(
+                key: const ValueKey('home-now-scope'),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                decoration: BoxDecoration(
+                  color: SessionColors.approvalBg,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: SessionColors.approvalBorder),
+                ),
+                child: Text(
+                  'só ${ws.name}',
+                  style: const TextStyle(fontSize: 11, color: AppColors.amber),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
         _title('Em execução', '· ${running.length}'),
         if (running.isEmpty)
           const Text(
@@ -484,6 +237,19 @@ class _NowPanel extends ConsumerWidget {
                       ),
                     ],
                   ),
+                  if (!only && names.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16, top: 2),
+                      child: Text(
+                        names[s.workspaceId] ?? '',
+                        key: ValueKey('home-running-ws-${s.id}'),
+                        style: const TextStyle(
+                          fontFamily: AppFonts.mono,
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.only(left: 16, top: 2),
                     child: LiveToolLine(session: s, specCode: 'home-${s.id}'),
@@ -537,12 +303,15 @@ class _NowPanel extends ConsumerWidget {
               _kv(
                 'Em paralelo',
                 parallel == null
-                    ? '${running.length}'
-                    : '${running.length} de $parallel',
+                    ? '${here.length}'
+                    : '${here.length} de $parallel',
               ),
+              if (only) _kv('Fora deste workspace', '$elsewhere'),
               _kv(
-                'Orçamento do dia',
-                budget == null ? spent : '$spent / ${formatCost(budget)}',
+                only ? 'Gasto aqui hoje' : 'Orçamento do dia',
+                budget == null || only
+                    ? spent
+                    : '$spent / ${formatCost(budget)}',
               ),
               _kv('Agendado', schedule?.label ?? '—'),
             ],

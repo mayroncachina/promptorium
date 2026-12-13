@@ -7,6 +7,7 @@ import 'package:promptorium/data/repos/instruction_interviews_repo.dart';
 import 'package:promptorium/data/repos/review_comments_repo.dart';
 import 'package:promptorium/core/permissions/permission_level.dart';
 import 'package:promptorium/core/permissions/permission_rules_store.dart';
+import 'package:promptorium/data/repos/need_snoozes_repo.dart';
 import 'package:promptorium/data/repos/permission_rules_repo.dart';
 import 'package:promptorium/core/permissions/permission_log.dart';
 import 'package:promptorium/data/repos/permission_decisions_repo.dart';
@@ -937,6 +938,46 @@ void main() {
     expect(before.steps, 'R3');
     await repo.setVerdict(1, '{"call":"A"}');
     expect((await repo.getById(1))!.verdict, '{"call":"A"}');
+    await db.close();
+  });
+
+  test('v46 → v47 (SPEC-123 R10, R11): need_snoozes is created empty and '
+      'keeps a snooze and a dismissal', () async {
+    final schema = await verifier.schemaAt(46);
+    schema.rawDatabase.execute(
+      "INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')",
+    );
+    final db = AppDatabase(schema.newConnection());
+    final repo = NeedSnoozesRepo(db);
+    expect(await repo.all(), isEmpty);
+    final at = DateTime(2026, 12, 12, 16, 10);
+    await repo.put(
+      NeedSnoozeRow(
+        needKey: 'questions:9',
+        until: DateTime(2026, 12, 13, 9),
+        mode: 'tomorrow',
+        stamp: 'q1,q2',
+        ref: 'SPEC-009',
+        title: 'Atalhos de teclado',
+        workspaceId: 1,
+        createdAt: at,
+      ),
+    );
+    await repo.put(
+      NeedSnoozeRow(
+        needKey: 'debt:7',
+        dismissedAt: at,
+        reason: 'a sugestão foi recusada em Débitos e decisões',
+        stamp: '',
+        ref: 'DT sugerido',
+        title: 'Parser sem testes de precedência',
+        createdAt: at,
+      ),
+    );
+    expect((await repo.byKey('questions:9'))!.until, DateTime(2026, 12, 13, 9));
+    expect((await repo.byKey('debt:7'))!.dismissedAt, at);
+    await repo.remove('debt:7');
+    expect((await repo.all()).map((r) => r.needKey), ['questions:9']);
     await db.close();
   });
 }

@@ -28086,6 +28086,631 @@ class PermissionDecisionsCompanion
   }
 }
 
+class $NeedSnoozesTable extends NeedSnoozes
+    with TableInfo<$NeedSnoozesTable, NeedSnoozeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NeedSnoozesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _needKeyMeta = const VerificationMeta(
+    'needKey',
+  );
+  @override
+  late final GeneratedColumn<String> needKey = GeneratedColumn<String>(
+    'need_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _untilMeta = const VerificationMeta('until');
+  @override
+  late final GeneratedColumn<DateTime> until = GeneratedColumn<DateTime>(
+    'until',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modeMeta = const VerificationMeta('mode');
+  @override
+  late final GeneratedColumn<String> mode = GeneratedColumn<String>(
+    'mode',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dismissedAtMeta = const VerificationMeta(
+    'dismissedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dismissedAt = GeneratedColumn<DateTime>(
+    'dismissed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stampMeta = const VerificationMeta('stamp');
+  @override
+  late final GeneratedColumn<String> stamp = GeneratedColumn<String>(
+    'stamp',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _refMeta = const VerificationMeta('ref');
+  @override
+  late final GeneratedColumn<String> ref = GeneratedColumn<String>(
+    'ref',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    needKey,
+    until,
+    mode,
+    dismissedAt,
+    reason,
+    stamp,
+    ref,
+    title,
+    workspaceId,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'need_snoozes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NeedSnoozeRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('need_key')) {
+      context.handle(
+        _needKeyMeta,
+        needKey.isAcceptableOrUnknown(data['need_key']!, _needKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_needKeyMeta);
+    }
+    if (data.containsKey('until')) {
+      context.handle(
+        _untilMeta,
+        until.isAcceptableOrUnknown(data['until']!, _untilMeta),
+      );
+    }
+    if (data.containsKey('mode')) {
+      context.handle(
+        _modeMeta,
+        mode.isAcceptableOrUnknown(data['mode']!, _modeMeta),
+      );
+    }
+    if (data.containsKey('dismissed_at')) {
+      context.handle(
+        _dismissedAtMeta,
+        dismissedAt.isAcceptableOrUnknown(
+          data['dismissed_at']!,
+          _dismissedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    }
+    if (data.containsKey('stamp')) {
+      context.handle(
+        _stampMeta,
+        stamp.isAcceptableOrUnknown(data['stamp']!, _stampMeta),
+      );
+    }
+    if (data.containsKey('ref')) {
+      context.handle(
+        _refMeta,
+        ref.isAcceptableOrUnknown(data['ref']!, _refMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {needKey};
+  @override
+  NeedSnoozeRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NeedSnoozeRow(
+      needKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}need_key'],
+      )!,
+      until: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}until'],
+      ),
+      mode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mode'],
+      ),
+      dismissedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}dismissed_at'],
+      ),
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      ),
+      stamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stamp'],
+      )!,
+      ref: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ref'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $NeedSnoozesTable createAlias(String alias) {
+    return $NeedSnoozesTable(attachedDatabase, alias);
+  }
+}
+
+class NeedSnoozeRow extends DataClass implements Insertable<NeedSnoozeRow> {
+  /// `NeedItem.key` (the kind plus the id of the source).
+  final String needKey;
+
+  /// When a snooze ends; null = until the next change of the source (or a
+  /// dismissal).
+  final DateTime? until;
+
+  /// `NeedSnoozeOption.key` of a snooze (`hour`, `tomorrow`, `change`);
+  /// null for a dismissal.
+  final String? mode;
+
+  /// Set = dismissed (R11); null = snoozed.
+  final DateTime? dismissedAt;
+
+  /// Why, in one line ("a sugestão foi recusada em Débitos e decisões").
+  final String? reason;
+
+  /// `NeedItem.stamp` when it was snoozed or dismissed: a different stamp
+  /// brings the item back.
+  final String stamp;
+
+  /// What the tabs "Adiados" and "Dispensados" show when the source is gone
+  /// (a refused suggestion): the reference, the title and the workspace.
+  final String ref;
+  final String title;
+  final int? workspaceId;
+  final DateTime createdAt;
+  const NeedSnoozeRow({
+    required this.needKey,
+    this.until,
+    this.mode,
+    this.dismissedAt,
+    this.reason,
+    required this.stamp,
+    required this.ref,
+    required this.title,
+    this.workspaceId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['need_key'] = Variable<String>(needKey);
+    if (!nullToAbsent || until != null) {
+      map['until'] = Variable<DateTime>(until);
+    }
+    if (!nullToAbsent || mode != null) {
+      map['mode'] = Variable<String>(mode);
+    }
+    if (!nullToAbsent || dismissedAt != null) {
+      map['dismissed_at'] = Variable<DateTime>(dismissedAt);
+    }
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>(reason);
+    }
+    map['stamp'] = Variable<String>(stamp);
+    map['ref'] = Variable<String>(ref);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || workspaceId != null) {
+      map['workspace_id'] = Variable<int>(workspaceId);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  NeedSnoozesCompanion toCompanion(bool nullToAbsent) {
+    return NeedSnoozesCompanion(
+      needKey: Value(needKey),
+      until: until == null && nullToAbsent
+          ? const Value.absent()
+          : Value(until),
+      mode: mode == null && nullToAbsent ? const Value.absent() : Value(mode),
+      dismissedAt: dismissedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dismissedAt),
+      reason: reason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reason),
+      stamp: Value(stamp),
+      ref: Value(ref),
+      title: Value(title),
+      workspaceId: workspaceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workspaceId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory NeedSnoozeRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NeedSnoozeRow(
+      needKey: serializer.fromJson<String>(json['needKey']),
+      until: serializer.fromJson<DateTime?>(json['until']),
+      mode: serializer.fromJson<String?>(json['mode']),
+      dismissedAt: serializer.fromJson<DateTime?>(json['dismissedAt']),
+      reason: serializer.fromJson<String?>(json['reason']),
+      stamp: serializer.fromJson<String>(json['stamp']),
+      ref: serializer.fromJson<String>(json['ref']),
+      title: serializer.fromJson<String>(json['title']),
+      workspaceId: serializer.fromJson<int?>(json['workspaceId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'needKey': serializer.toJson<String>(needKey),
+      'until': serializer.toJson<DateTime?>(until),
+      'mode': serializer.toJson<String?>(mode),
+      'dismissedAt': serializer.toJson<DateTime?>(dismissedAt),
+      'reason': serializer.toJson<String?>(reason),
+      'stamp': serializer.toJson<String>(stamp),
+      'ref': serializer.toJson<String>(ref),
+      'title': serializer.toJson<String>(title),
+      'workspaceId': serializer.toJson<int?>(workspaceId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  NeedSnoozeRow copyWith({
+    String? needKey,
+    Value<DateTime?> until = const Value.absent(),
+    Value<String?> mode = const Value.absent(),
+    Value<DateTime?> dismissedAt = const Value.absent(),
+    Value<String?> reason = const Value.absent(),
+    String? stamp,
+    String? ref,
+    String? title,
+    Value<int?> workspaceId = const Value.absent(),
+    DateTime? createdAt,
+  }) => NeedSnoozeRow(
+    needKey: needKey ?? this.needKey,
+    until: until.present ? until.value : this.until,
+    mode: mode.present ? mode.value : this.mode,
+    dismissedAt: dismissedAt.present ? dismissedAt.value : this.dismissedAt,
+    reason: reason.present ? reason.value : this.reason,
+    stamp: stamp ?? this.stamp,
+    ref: ref ?? this.ref,
+    title: title ?? this.title,
+    workspaceId: workspaceId.present ? workspaceId.value : this.workspaceId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  NeedSnoozeRow copyWithCompanion(NeedSnoozesCompanion data) {
+    return NeedSnoozeRow(
+      needKey: data.needKey.present ? data.needKey.value : this.needKey,
+      until: data.until.present ? data.until.value : this.until,
+      mode: data.mode.present ? data.mode.value : this.mode,
+      dismissedAt: data.dismissedAt.present
+          ? data.dismissedAt.value
+          : this.dismissedAt,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      stamp: data.stamp.present ? data.stamp.value : this.stamp,
+      ref: data.ref.present ? data.ref.value : this.ref,
+      title: data.title.present ? data.title.value : this.title,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NeedSnoozeRow(')
+          ..write('needKey: $needKey, ')
+          ..write('until: $until, ')
+          ..write('mode: $mode, ')
+          ..write('dismissedAt: $dismissedAt, ')
+          ..write('reason: $reason, ')
+          ..write('stamp: $stamp, ')
+          ..write('ref: $ref, ')
+          ..write('title: $title, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    needKey,
+    until,
+    mode,
+    dismissedAt,
+    reason,
+    stamp,
+    ref,
+    title,
+    workspaceId,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NeedSnoozeRow &&
+          other.needKey == this.needKey &&
+          other.until == this.until &&
+          other.mode == this.mode &&
+          other.dismissedAt == this.dismissedAt &&
+          other.reason == this.reason &&
+          other.stamp == this.stamp &&
+          other.ref == this.ref &&
+          other.title == this.title &&
+          other.workspaceId == this.workspaceId &&
+          other.createdAt == this.createdAt);
+}
+
+class NeedSnoozesCompanion extends UpdateCompanion<NeedSnoozeRow> {
+  final Value<String> needKey;
+  final Value<DateTime?> until;
+  final Value<String?> mode;
+  final Value<DateTime?> dismissedAt;
+  final Value<String?> reason;
+  final Value<String> stamp;
+  final Value<String> ref;
+  final Value<String> title;
+  final Value<int?> workspaceId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const NeedSnoozesCompanion({
+    this.needKey = const Value.absent(),
+    this.until = const Value.absent(),
+    this.mode = const Value.absent(),
+    this.dismissedAt = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.stamp = const Value.absent(),
+    this.ref = const Value.absent(),
+    this.title = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NeedSnoozesCompanion.insert({
+    required String needKey,
+    this.until = const Value.absent(),
+    this.mode = const Value.absent(),
+    this.dismissedAt = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.stamp = const Value.absent(),
+    this.ref = const Value.absent(),
+    this.title = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : needKey = Value(needKey),
+       createdAt = Value(createdAt);
+  static Insertable<NeedSnoozeRow> custom({
+    Expression<String>? needKey,
+    Expression<DateTime>? until,
+    Expression<String>? mode,
+    Expression<DateTime>? dismissedAt,
+    Expression<String>? reason,
+    Expression<String>? stamp,
+    Expression<String>? ref,
+    Expression<String>? title,
+    Expression<int>? workspaceId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (needKey != null) 'need_key': needKey,
+      if (until != null) 'until': until,
+      if (mode != null) 'mode': mode,
+      if (dismissedAt != null) 'dismissed_at': dismissedAt,
+      if (reason != null) 'reason': reason,
+      if (stamp != null) 'stamp': stamp,
+      if (ref != null) 'ref': ref,
+      if (title != null) 'title': title,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NeedSnoozesCompanion copyWith({
+    Value<String>? needKey,
+    Value<DateTime?>? until,
+    Value<String?>? mode,
+    Value<DateTime?>? dismissedAt,
+    Value<String?>? reason,
+    Value<String>? stamp,
+    Value<String>? ref,
+    Value<String>? title,
+    Value<int?>? workspaceId,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return NeedSnoozesCompanion(
+      needKey: needKey ?? this.needKey,
+      until: until ?? this.until,
+      mode: mode ?? this.mode,
+      dismissedAt: dismissedAt ?? this.dismissedAt,
+      reason: reason ?? this.reason,
+      stamp: stamp ?? this.stamp,
+      ref: ref ?? this.ref,
+      title: title ?? this.title,
+      workspaceId: workspaceId ?? this.workspaceId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (needKey.present) {
+      map['need_key'] = Variable<String>(needKey.value);
+    }
+    if (until.present) {
+      map['until'] = Variable<DateTime>(until.value);
+    }
+    if (mode.present) {
+      map['mode'] = Variable<String>(mode.value);
+    }
+    if (dismissedAt.present) {
+      map['dismissed_at'] = Variable<DateTime>(dismissedAt.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (stamp.present) {
+      map['stamp'] = Variable<String>(stamp.value);
+    }
+    if (ref.present) {
+      map['ref'] = Variable<String>(ref.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NeedSnoozesCompanion(')
+          ..write('needKey: $needKey, ')
+          ..write('until: $until, ')
+          ..write('mode: $mode, ')
+          ..write('dismissedAt: $dismissedAt, ')
+          ..write('reason: $reason, ')
+          ..write('stamp: $stamp, ')
+          ..write('ref: $ref, ')
+          ..write('title: $title, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -28138,6 +28763,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $PermissionDecisionsTable permissionDecisions =
       $PermissionDecisionsTable(this);
+  late final $NeedSnoozesTable needSnoozes = $NeedSnoozesTable(this);
   late final Index runContextsSession = Index(
     'run_contexts_session',
     'CREATE INDEX run_contexts_session ON run_contexts (session_id, created_at)',
@@ -28238,6 +28864,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bugSuspicions,
     permissionRules,
     permissionDecisions,
+    needSnoozes,
     runContextsSession,
     snippetsBodyHash,
     activityEventsAt,
@@ -51715,6 +52342,314 @@ typedef $$PermissionDecisionsTableProcessedTableManager =
       PermissionDecisionRow,
       PrefetchHooks Function({bool sessionId, bool conversationId})
     >;
+typedef $$NeedSnoozesTableCreateCompanionBuilder =
+    NeedSnoozesCompanion Function({
+      required String needKey,
+      Value<DateTime?> until,
+      Value<String?> mode,
+      Value<DateTime?> dismissedAt,
+      Value<String?> reason,
+      Value<String> stamp,
+      Value<String> ref,
+      Value<String> title,
+      Value<int?> workspaceId,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$NeedSnoozesTableUpdateCompanionBuilder =
+    NeedSnoozesCompanion Function({
+      Value<String> needKey,
+      Value<DateTime?> until,
+      Value<String?> mode,
+      Value<DateTime?> dismissedAt,
+      Value<String?> reason,
+      Value<String> stamp,
+      Value<String> ref,
+      Value<String> title,
+      Value<int?> workspaceId,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$NeedSnoozesTableFilterComposer
+    extends Composer<_$AppDatabase, $NeedSnoozesTable> {
+  $$NeedSnoozesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get needKey => $composableBuilder(
+    column: $table.needKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get until => $composableBuilder(
+    column: $table.until,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mode => $composableBuilder(
+    column: $table.mode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dismissedAt => $composableBuilder(
+    column: $table.dismissedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get stamp => $composableBuilder(
+    column: $table.stamp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ref => $composableBuilder(
+    column: $table.ref,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NeedSnoozesTableOrderingComposer
+    extends Composer<_$AppDatabase, $NeedSnoozesTable> {
+  $$NeedSnoozesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get needKey => $composableBuilder(
+    column: $table.needKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get until => $composableBuilder(
+    column: $table.until,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mode => $composableBuilder(
+    column: $table.mode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dismissedAt => $composableBuilder(
+    column: $table.dismissedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get stamp => $composableBuilder(
+    column: $table.stamp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ref => $composableBuilder(
+    column: $table.ref,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NeedSnoozesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NeedSnoozesTable> {
+  $$NeedSnoozesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get needKey =>
+      $composableBuilder(column: $table.needKey, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get until =>
+      $composableBuilder(column: $table.until, builder: (column) => column);
+
+  GeneratedColumn<String> get mode =>
+      $composableBuilder(column: $table.mode, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dismissedAt => $composableBuilder(
+    column: $table.dismissedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<String> get stamp =>
+      $composableBuilder(column: $table.stamp, builder: (column) => column);
+
+  GeneratedColumn<String> get ref =>
+      $composableBuilder(column: $table.ref, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$NeedSnoozesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NeedSnoozesTable,
+          NeedSnoozeRow,
+          $$NeedSnoozesTableFilterComposer,
+          $$NeedSnoozesTableOrderingComposer,
+          $$NeedSnoozesTableAnnotationComposer,
+          $$NeedSnoozesTableCreateCompanionBuilder,
+          $$NeedSnoozesTableUpdateCompanionBuilder,
+          (
+            NeedSnoozeRow,
+            BaseReferences<_$AppDatabase, $NeedSnoozesTable, NeedSnoozeRow>,
+          ),
+          NeedSnoozeRow,
+          PrefetchHooks Function()
+        > {
+  $$NeedSnoozesTableTableManager(_$AppDatabase db, $NeedSnoozesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NeedSnoozesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NeedSnoozesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NeedSnoozesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> needKey = const Value.absent(),
+                Value<DateTime?> until = const Value.absent(),
+                Value<String?> mode = const Value.absent(),
+                Value<DateTime?> dismissedAt = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+                Value<String> stamp = const Value.absent(),
+                Value<String> ref = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int?> workspaceId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NeedSnoozesCompanion(
+                needKey: needKey,
+                until: until,
+                mode: mode,
+                dismissedAt: dismissedAt,
+                reason: reason,
+                stamp: stamp,
+                ref: ref,
+                title: title,
+                workspaceId: workspaceId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String needKey,
+                Value<DateTime?> until = const Value.absent(),
+                Value<String?> mode = const Value.absent(),
+                Value<DateTime?> dismissedAt = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+                Value<String> stamp = const Value.absent(),
+                Value<String> ref = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int?> workspaceId = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => NeedSnoozesCompanion.insert(
+                needKey: needKey,
+                until: until,
+                mode: mode,
+                dismissedAt: dismissedAt,
+                reason: reason,
+                stamp: stamp,
+                ref: ref,
+                title: title,
+                workspaceId: workspaceId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NeedSnoozesTable, NeedSnoozeRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $NeedSnoozesTable,
+                    NeedSnoozeRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NeedSnoozesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NeedSnoozesTable,
+      NeedSnoozeRow,
+      $$NeedSnoozesTableFilterComposer,
+      $$NeedSnoozesTableOrderingComposer,
+      $$NeedSnoozesTableAnnotationComposer,
+      $$NeedSnoozesTableCreateCompanionBuilder,
+      $$NeedSnoozesTableUpdateCompanionBuilder,
+      (
+        NeedSnoozeRow,
+        BaseReferences<_$AppDatabase, $NeedSnoozesTable, NeedSnoozeRow>,
+      ),
+      NeedSnoozeRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -51797,4 +52732,6 @@ class $AppDatabaseManager {
       $$PermissionRulesTableTableManager(_db, _db.permissionRules);
   $$PermissionDecisionsTableTableManager get permissionDecisions =>
       $$PermissionDecisionsTableTableManager(_db, _db.permissionDecisions);
+  $$NeedSnoozesTableTableManager get needSnoozes =>
+      $$NeedSnoozesTableTableManager(_db, _db.needSnoozes);
 }

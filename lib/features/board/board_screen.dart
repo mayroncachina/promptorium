@@ -29,6 +29,7 @@ import '../specs/widgets/spec_action_banner.dart' show ActionSpinner;
 import '../activities/activities_screen.dart' show openActivities;
 import '../activities/activities_state.dart' show activitiesProvider;
 import '../activities/widgets/board_robots.dart';
+import '../home/need_readers.dart' show needCardProvider;
 import 'autopilot.dart';
 import 'orchestrator/quota_diverter.dart' show specQuotaWaitProvider;
 import 'board_rules.dart';
@@ -1843,13 +1844,14 @@ class SpecCard extends ConsumerWidget {
       meta = done == 0 ? 'pronta' : 'próxima: ${current?.id ?? '—'}';
     }
 
-    if (needsAttention(
+    final attention = needsAttention(
       data,
       waitingApproval: liveStatus == SessionStatus.waitingApproval,
       prepFailed: prep?.error != null,
       changedOnDisk: changedOnDisk,
       duelReady: duel?.state == 'pronto',
-    )) {
+    );
+    if (attention) {
       meta = boardAttentionReason(
         data,
         waitingApproval: liveStatus == SessionStatus.waitingApproval,
@@ -1861,6 +1863,18 @@ class SpecCard extends ConsumerWidget {
           null => null,
         },
       );
+    }
+    // SPEC-123 R17: the item of the box for this spec. A card that already
+    // needs attention keeps the reason of SPEC-030 R4, read from the same
+    // steps; one that does not (open questions, a cancelled issue, a pending
+    // decision) takes "Para você · <reason>" from the box. Snoozed, the card
+    // shows "adiado", but its border and pulse follow the source (D7).
+    final need = spec.stage == SpecStage.done
+        ? null
+        : ref.watch(needCardProvider(spec.id));
+    if (need != null && !attention && !busy && need.ownReason) {
+      meta = need.reason;
+      if (!need.snoozed) metaColor = AppColors.amber;
     }
 
     final gate = ref.watch(
@@ -1983,6 +1997,17 @@ class SpecCard extends ConsumerWidget {
                                   if (spec.phase != null) ...[
                                     const SizedBox(width: 6),
                                     _Chip(spec.phase!),
+                                  ],
+                                  // SPEC-123 R17: snoozed in the box.
+                                  if (need?.snoozed ?? false) ...[
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: _NeedSnoozedBadge(
+                                        key: ValueKey(
+                                          'board-need-snoozed-${spec.code}',
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                   const SizedBox(width: 6),
                                   Listener(
@@ -2446,6 +2471,26 @@ class _Chip extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+    ),
+  );
+}
+
+/// "adiado" on a card whose items the box snoozed (SPEC-123 R17).
+class _NeedSnoozedBadge extends StatelessWidget {
+  const _NeedSnoozedBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    decoration: BoxDecoration(
+      color: AppColors.border,
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: const Text(
+      'adiado',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
     ),
   );
 }

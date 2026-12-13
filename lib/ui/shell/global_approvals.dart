@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/home/need_actions.dart' show approveRequest, denyRequest;
+import '../../features/home/need_snoozes.dart' show needHiddenKeysProvider;
+import '../../features/home/need_sources.dart' show approvalNeedKey;
 import '../../features/prompt/conversation_manager.dart';
 import '../../features/sessions/session_manager.dart';
 import '../../features/sessions/widgets/side_panel.dart' show ApprovalCard;
@@ -10,7 +13,9 @@ import 'navigation.dart';
 /// Pending permission requests of sessions and Prompt conversations, shown
 /// on whatever screen the user is, so they do not have to go to the session
 /// to answer. A request is hidden here while the screen already shows it
-/// (the selected session in Sessões, the selected conversation in Prompt).
+/// (the selected session in Sessões, the selected conversation in Prompt),
+/// and while it is snoozed in the box "Para você" (SPEC-123): it comes back
+/// when the snooze ends, if the request is still pending.
 class GlobalApprovals extends ConsumerWidget {
   const GlobalApprovals({super.key, this.maxShown = 3});
 
@@ -27,7 +32,7 @@ class GlobalApprovals extends ConsumerWidget {
     );
     final conversations = ref.watch(conversationManagerProvider);
 
-    final items = <_Item>[
+    final pending = <_Item>[
       for (final a in sessions)
         if (!(section == AppSection.sessions && selectedSession == a.sessionId))
           _Item(a, sessionId: a.sessionId),
@@ -37,6 +42,21 @@ class GlobalApprovals extends ConsumerWidget {
             // "Plano pronto" is answered on the Prompt screen (U4).
             if (a.request.toolName != 'ExitPlanMode')
               _Item(a, conversationId: e.key),
+    ];
+    if (pending.isEmpty) return const SizedBox.shrink();
+    // The box is only read while there is a card: with none, the shell does
+    // not keep the snoozes and the registry loaded for nothing.
+    final snoozed = ref.watch(needHiddenKeysProvider);
+    final items = [
+      for (final i in pending)
+        if (!snoozed.contains(
+          approvalNeedKey(
+            i.approval,
+            sessionId: i.sessionId,
+            conversationId: i.conversationId,
+          ),
+        ))
+          i,
     ]..sort((a, b) => a.approval.receivedAt.compareTo(b.approval.receivedAt));
     if (items.isEmpty) return const SizedBox.shrink();
 
@@ -93,20 +113,21 @@ class GlobalApprovals extends ConsumerWidget {
         },
       );
     }
-    final manager = ref.read(conversationManagerProvider.notifier);
     return ApprovalCard(
       approval: a,
       onOpen: () {
         ref.read(selectedConversationProvider.notifier).select(conv);
         ref.read(navigationProvider.notifier).go(AppSection.prompt);
       },
-      onApprove: ({required bool always, input}) => manager.approve(
-        conv,
-        a.requestId,
+      // The same answer as the box "Para você" (SPEC-123 D2).
+      onApprove: ({required bool always, input}) => approveRequest(
+        ref.read,
+        a,
+        conversationId: conv,
         always: always,
-        updatedInput: input,
+        input: input,
       ),
-      onDeny: () => manager.deny(conv, a.requestId),
+      onDeny: () => denyRequest(ref.read, a, conversationId: conv),
     );
   }
 }

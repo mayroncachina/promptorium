@@ -9,6 +9,7 @@ import '../../ui/shell/navigation.dart';
 import '../../ui/theme/tokens.dart';
 import '../sessions/widgets/session_style.dart' show AmberButton, SmallButton;
 import '../resume/resume_state.dart' show resumeProvider;
+import '../home/need_readers.dart' show activitiesForYouProvider;
 import 'activities_state.dart';
 import 'activity.dart';
 import 'activity_actions.dart';
@@ -109,10 +110,15 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
             tab,
             order: snap.order,
             labels: snap.labels,
+            forYou: ref.read(activitiesForYouProvider),
           ))
             ...g.items,
         ]
-      : flatActivities(snap.items, tab);
+      : flatActivities(
+          snap.items,
+          tab,
+          forYou: ref.read(activitiesForYouProvider),
+        );
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
@@ -142,7 +148,8 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
     final snap = ref.watch(activitiesSnapshotProvider);
     final tab = ref.watch(activitiesTabProvider);
     final grouped = ref.watch(activitiesGroupedProvider);
-    final counts = activityTabCounts(snap.items);
+    final forYou = ref.watch(activitiesForYouProvider);
+    final counts = activityTabCounts(snap.items, forYou: forYou);
     final selId = ref.watch(activitiesSelectionProvider);
     final visible = _visible(snap, tab);
     final selected =
@@ -179,6 +186,7 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
                           : _List(
                               snap: snap,
                               tab: tab,
+                              forYou: forYou,
                               grouped: grouped,
                               selectedId: selected?.id,
                               now: now,
@@ -415,6 +423,7 @@ class _List extends StatelessWidget {
   const _List({
     required this.snap,
     required this.tab,
+    required this.forYou,
     required this.grouped,
     required this.selectedId,
     required this.now,
@@ -423,6 +432,7 @@ class _List extends StatelessWidget {
 
   final ActivitiesSnapshot snap;
   final ActivityTab tab;
+  final Set<String> forYou;
   final bool grouped;
   final String? selectedId;
   final DateTime now;
@@ -445,13 +455,14 @@ class _List extends StatelessWidget {
         tab,
         order: snap.order,
         labels: snap.labels,
+        forYou: forYou,
       )) {
         children
           ..add(_GroupHeader(group: g))
           ..addAll(g.items.map(row));
       }
     } else {
-      children.addAll(flatActivities(snap.items, tab).map(row));
+      children.addAll(flatActivities(snap.items, tab, forYou: forYou).map(row));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

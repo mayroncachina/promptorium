@@ -304,7 +304,16 @@ class AppSettingsController extends Notifier<Map<String, String>> {
 
   AppSettingsRepo get _repo => ref.read(appSettingsRepoProvider);
 
-  Future<void> load() async => state = await _repo.getAll();
+  bool _loaded = false;
+
+  /// Whether [load] ran: before it the map is empty, not "nothing stored",
+  /// so a reader that merges and writes back waits for it.
+  bool get loaded => _loaded;
+
+  Future<void> load() async {
+    state = await _repo.getAll();
+    _loaded = true;
+  }
 
   String? get(String key) => state[key];
 

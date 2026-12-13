@@ -15,7 +15,7 @@ export 'enums.dart';
 part 'app_database.g.dart';
 
 /// Current schema (see the migrations; `drift_schemas/` has v8 onwards).
-const appSchemaVersion = 46;
+const appSchemaVersion = 47;
 
 /// JSON array of strings stored in a TEXT column (`tasks.dependsOn`,
 /// `agent_settings.mcpServers`).
@@ -519,6 +519,44 @@ class PermissionDecisions extends Table {
   /// Tokens the conferente spent on it (0 = none or reused).
   IntColumn get tokens => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
+}
+
+/// The snoozes and dismissals of the box "Para você" (schema v47, SPEC-123
+/// R10, R11, D1). The items themselves are derived in memory from their
+/// sources; only this state is stored, against their stable key. One row
+/// per key.
+@DataClassName('NeedSnoozeRow')
+class NeedSnoozes extends Table {
+  /// `NeedItem.key` (the kind plus the id of the source).
+  TextColumn get needKey => text()();
+
+  /// When a snooze ends; null = until the next change of the source (or a
+  /// dismissal).
+  DateTimeColumn get until => dateTime().nullable()();
+
+  /// `NeedSnoozeOption.key` of a snooze (`hour`, `tomorrow`, `change`);
+  /// null for a dismissal.
+  TextColumn get mode => text().nullable()();
+
+  /// Set = dismissed (R11); null = snoozed.
+  DateTimeColumn get dismissedAt => dateTime().nullable()();
+
+  /// Why, in one line ("a sugestão foi recusada em Débitos e decisões").
+  TextColumn get reason => text().nullable()();
+
+  /// `NeedItem.stamp` when it was snoozed or dismissed: a different stamp
+  /// brings the item back.
+  TextColumn get stamp => text().withDefault(const Constant(''))();
+
+  /// What the tabs "Adiados" and "Dispensados" show when the source is gone
+  /// (a refused suggestion): the reference, the title and the workspace.
+  TextColumn get ref => text().withDefault(const Constant(''))();
+  TextColumn get title => text().withDefault(const Constant(''))();
+  IntColumn get workspaceId => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {needKey};
 }
 
 /// Autopilot of the Quadro switched on for a workspace (schema v9): turned
@@ -1535,6 +1573,7 @@ class AppSettings extends Table {
     BugSuspicions,
     PermissionRules,
     PermissionDecisions,
+    NeedSnoozes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -1978,6 +2017,13 @@ class AppDatabase extends _$AppDatabase {
             if (await _hasTable('spec_duels') &&
                 !await _hasColumn('spec_duels', 'verdict')) {
               await m.addColumn(v.specDuels, v.specDuels.verdict);
+            }
+          },
+          // v47: the snoozes and dismissals of the box "Para você"
+          // (SPEC-123 R10, R11).
+          from46To47: (m, v) async {
+            if (!await _hasTable('need_snoozes')) {
+              await m.createTable(v.needSnoozes);
             }
           },
           // v44: the app's permission rules (SPEC-118 R11). The profile

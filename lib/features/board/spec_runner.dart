@@ -40,6 +40,7 @@ import '../debts/debt_table.dart';
 import '../debts/piggyback.dart';
 import '../review/ci_fixer.dart' show ciFixerProvider;
 import '../specs/spec_service.dart';
+import '../home/needs_me.dart' show needRunWarningsProvider;
 import '../specs/workspace_watcher.dart';
 import '../settings/orchestrator_history.dart' show historyTokens;
 import 'autopilot.dart';
@@ -1424,6 +1425,37 @@ class SpecRunner {
     }
   }
 
+  /// SPEC-123 R4: reads the file of [specId] and puts it in the box when it
+  /// has open questions (clears it when it has none). Returns how many.
+  /// Never fails the run: a file it cannot read counts as none.
+  Future<int> noteOpenQuestions(int specId) async {
+    try {
+      final spec = await _ref.read(specsRepoProvider).getById(specId);
+      if (spec == null) return 0;
+      final ws = await _ref
+          .read(workspacesRepoProvider)
+          .getById(spec.workspaceId);
+      if (ws == null) return 0;
+      return noteOpenQuestionsOf(ws, spec);
+    } catch (e) {
+      debugPrint('perguntas em aberto de $specId: $e');
+      return 0;
+    }
+  }
+
+  /// [noteOpenQuestions] with the rows at hand: the file is read
+  /// synchronously (a spec is small), so "Executar" opens its dialog in the
+  /// same beat as before.
+  int noteOpenQuestionsOf(Workspace ws, Spec spec) {
+    try {
+      final text = _ref.read(specServiceProvider).readSync(ws, spec);
+      return _ref.read(needRunWarningsProvider.notifier).check(spec.id, text);
+    } catch (e) {
+      debugPrint('perguntas em aberto de ${spec.code}: $e');
+      return 0;
+    }
+  }
+
   /// "Executar tudo" and the autopilot (SPEC-035 R19): with "Abrir Executar
   /// em Automático" on, the steps are classified and the plan is stored
   /// before the run; when the classification fails the spec runs with the
@@ -1435,6 +1467,9 @@ class SpecRunner {
       );
 
   Future<String> _runAuto(int specId, {bool reviewUnblocks = false}) async {
+    // SPEC-123 R4: the Autopilot, "Executar tudo" and the palette start
+    // without a dialog: a spec with open questions goes to the box.
+    await noteOpenQuestions(specId);
     final orchestrator = _ref.read(orchestratorPrefsProvider);
     final spec = orchestrator.autoByDefault
         ? await _ref.read(specsRepoProvider).getById(specId)

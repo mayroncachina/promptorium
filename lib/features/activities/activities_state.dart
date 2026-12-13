@@ -239,11 +239,6 @@ final activitiesSnapshotProvider = Provider.autoDispose<ActivitiesSnapshot>((
   );
 });
 
-/// What needs you, in every workspace: the badge of the sidebar (R15).
-final activitiesNeedingYouProvider = Provider.autoDispose<int>(
-  (ref) => ref.watch(activitiesProvider).where((a) => a.needsYou).length,
-);
-
 /// Reads the list again (the dev servers and the times).
 void refreshActivities(WidgetRef ref) =>
     ref.invalidate(activitiesSnapshotProvider);
