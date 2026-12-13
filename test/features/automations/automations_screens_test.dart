@@ -11,6 +11,7 @@ import 'package:promptorium/features/automations/automation_migration.dart';
 import 'package:promptorium/features/automations/automation_preview.dart';
 import 'package:promptorium/features/automations/automation_rule.dart';
 import 'package:promptorium/features/automations/automation_switches.dart';
+import 'package:promptorium/features/automations/automation_store.dart';
 import 'package:promptorium/features/automations/automations_backend.dart';
 import 'package:promptorium/features/automations/widgets/automation_activities.dart';
 import 'package:promptorium/features/automations/widgets/automation_history.dart';
@@ -123,6 +124,26 @@ void main() {
     expect(backend.saved.single.id, 'avisar-nova-tag');
     expect(backend.saved.single.action, AutomationAction.notify);
     expect(find.byKey(const ValueKey('automation-editor')), findsNothing);
+  });
+
+  test('histórico: a contagem de eventos não se repete (M4)', () {
+    AutomationRunRecord run(int events, String summary) => fixtureRun(
+      'x',
+      'bugs-apos-merge',
+      'Bugs depois do merge',
+      AutomationEvent.merge,
+      AutomationAction.bugFinder,
+      fixtureNow,
+      events: events,
+      summary: summary,
+    );
+    // The engine's summary of a recovered group already has the count.
+    expect(
+      automationRunEventsLine(run(2, '2 eventos · 241b14c · Merge x')),
+      '2 eventos · 241b14c · Merge x',
+    );
+    expect(automationRunEventsLine(run(2, 'tag v2')), '2 eventos · tag v2');
+    expect(automationRunEventsLine(run(1, 'tag v2')), 'tag v2');
   });
 
   testWidgets('modelo em Nova regra guarda o id do modelo (M2)', (

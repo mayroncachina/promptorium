@@ -123,6 +123,32 @@ merge:
       expect(c.mergeMethod, 'squash');
     });
 
+    test('comentário acima da seção seguinte fica (M5)', () {
+      const text = '''
+testes: flutter test
+bugs:
+  agendar: apos-merge
+
+# revisor antigo
+review:
+  corrigir-ci: automatico
+  # nota do revisor
+# integração
+merge:
+  metodo: squash
+''';
+      final out = LegacyAutomations.remove(text, LegacyAutomationKind.values);
+      expect(out, contains('# revisor antigo'));
+      expect(out, contains('# nota do revisor'));
+      expect(out, contains('# integração'));
+      expect(out, isNot(contains('agendar')));
+      expect(out, isNot(contains('corrigir-ci')));
+      final c = ProjectConfig.parse(out);
+      expect(c.bugs.schedule, BugSchedule.off);
+      expect(c.autoFixCi, isFalse);
+      expect(c.mergeMethod, 'squash');
+    });
+
     test('mapa em linha: o arquivo é escrito de novo', () {
       final out = LegacyAutomations.remove('bugs: {agendar: semanal}\n', [
         LegacyAutomationKind.bugSchedule,
