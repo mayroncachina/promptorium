@@ -1435,10 +1435,22 @@ class SpecRunner {
           .read(workspacesRepoProvider)
           .getById(spec.workspaceId);
       if (ws == null) return 0;
-      final text = await _ref.read(specServiceProvider).read(ws, spec);
-      return _ref.read(needRunWarningsProvider.notifier).check(specId, text);
+      return noteOpenQuestionsOf(ws, spec);
     } catch (e) {
       debugPrint('perguntas em aberto de $specId: $e');
+      return 0;
+    }
+  }
+
+  /// [noteOpenQuestions] with the rows at hand: the file is read
+  /// synchronously (a spec is small), so "Executar" opens its dialog in the
+  /// same beat as before.
+  int noteOpenQuestionsOf(Workspace ws, Spec spec) {
+    try {
+      final text = _ref.read(specServiceProvider).readSync(ws, spec);
+      return _ref.read(needRunWarningsProvider.notifier).check(spec.id, text);
+    } catch (e) {
+      debugPrint('perguntas em aberto de ${spec.code}: $e');
       return 0;
     }
   }

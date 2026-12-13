@@ -144,10 +144,21 @@ Future<void> runSpec(
   final container = ProviderScope.containerOf(context, listen: false);
   // SPEC-123 R4: open questions warn before the run; the warned spec goes
   // to the box "Para você" until answered or run anyway.
-  final questions = await container
-      .read(specRunnerProvider)
-      .noteOpenQuestions(data.spec.id);
+  // The workspace at hand (no IO before the dialog); the table only when
+  // the list is not loaded.
+  final ws =
+      container
+          .read(workspacesProvider)
+          .value
+          ?.where((w) => w.id == data.spec.workspaceId)
+          .firstOrNull ??
+      await container
+          .read(workspacesRepoProvider)
+          .getById(data.spec.workspaceId);
   if (!context.mounted) return;
+  final questions = ws == null
+      ? 0
+      : container.read(specRunnerProvider).noteOpenQuestionsOf(ws, data.spec);
   if (questions > 0) {
     final choice = await showAppDialog<String>(
       context: context,
