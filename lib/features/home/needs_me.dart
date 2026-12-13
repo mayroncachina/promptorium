@@ -20,6 +20,7 @@ import '../bugs/widgets/bug_screen_providers.dart'
     show bugFindingsProvider, bugScansProvider;
 import '../debts/debt_board.dart'
     show DebtRowView, DecisionRowView, debtBoardProvider, debtKeyOf;
+import '../issues/issue_state_watcher.dart' show issueStateWatcherProvider;
 import '../issues/issue_status_cache.dart';
 import '../notifications/alert_target.dart';
 import '../prompt/conversation_manager.dart';
@@ -493,6 +494,20 @@ final needOpenQuestionsProvider = FutureProvider.autoDispose
       }
     });
 
+/// Whether the box starts the check of the issues by itself (off under
+/// `flutter test`, where it would call the host).
+final needWatchesIssuesProvider = Provider<bool>(
+  (ref) => !Platform.environment.containsKey('FLUTTER_TEST'),
+);
+
+/// The first check of the issues of a workspace and the timer of 10 min
+/// (SPEC-116 R18), started by the box: a cancelled issue enters it without
+/// opening the Quadro (criterion 2). Once per workspace while the app runs.
+final needIssueWatchProvider = FutureProvider.family<int, int>(
+  (ref, workspaceId) =>
+      ref.read(issueStateWatcherProvider).watch(workspaceId),
+);
+
 /// The inputs of every open workspace.
 final needsMeInputProvider = Provider.autoDispose<List<NeedsMeWorkspace>>((
   ref,
@@ -525,6 +540,10 @@ final needsMeInputProvider = Provider.autoDispose<List<NeedsMeWorkspace>>((
           )
           .value;
       if (q != null) questions[s.id] = q;
+    }
+    if (ref.watch(needWatchesIssuesProvider) &&
+        specs.any((s) => s.issueNumber != null)) {
+      ref.listen(needIssueWatchProvider(ws.id), (_, _) {});
     }
     final issues = <int, CachedIssueStatus>{};
     final kept = <int, String>{};
