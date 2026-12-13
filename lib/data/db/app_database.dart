@@ -458,6 +458,69 @@ class PermissionRules extends Table {
   ];
 }
 
+/// The record of the permission decisions (schema v45, SPEC-126 R11): who
+/// decided each action of a session or a VIBE in "Por níveis" (the rule,
+/// the conferente or the person), with the command already masked. Goes
+/// away with its session or conversation (cascade).
+@TableIndex(name: 'permission_decisions_at', columns: {#createdAt})
+@DataClassName('PermissionDecisionRow')
+class PermissionDecisions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The session of the action; null for a VIBE ([conversationId]).
+  TextColumn get sessionId => text().nullable().references(
+    Sessions,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+
+  /// The conversation of a VIBE; null for a session.
+  IntColumn get conversationId => integer().nullable().references(
+    Conversations,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+
+  /// What the screens call the run ("SPEC-031 · Pagamento com Stripe").
+  TextColumn get sessionTitle => text().withDefault(const Constant(''))();
+
+  /// The workspace's root, for "N neste projeto".
+  TextColumn get projectPath => text().nullable()();
+
+  /// The tool call it answered (the timeline's seal); null when unknown.
+  TextColumn get toolUseId => text().nullable()();
+
+  /// `Bash`, `Write`… as the provider names it.
+  TextColumn get tool => text()();
+
+  /// The action with every secret masked (SPEC-085 R8).
+  TextColumn get command => text()();
+
+  /// `ActionCategory.id` of the decisive part.
+  TextColumn get category => text()();
+
+  /// `PermissionLevel.key`.
+  TextColumn get level => text()();
+
+  /// `DecidedBy.key`: `regra`, `conferente` or `pessoa`.
+  TextColumn get decidedBy => text()();
+
+  /// `DecisionOutcome.key`: `liberou`, `aprovou`, `negou`, `recusou`.
+  TextColumn get outcome => text()();
+
+  /// The rule that decided (HUMAN ONLY), when known.
+  TextColumn get rule => text().nullable()();
+
+  /// `CheckVerdict.name` of the conferente; null when it was not asked.
+  TextColumn get verdict => text().nullable()();
+  TextColumn get reason => text().nullable()();
+  TextColumn get risk => text().nullable()();
+
+  /// Tokens the conferente spent on it (0 = none or reused).
+  IntColumn get tokens => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
 /// Autopilot of the Quadro switched on for a workspace (schema v9): turned
 /// back on when the app opens.
 class AutopilotStates extends Table {
@@ -1471,6 +1534,7 @@ class AppSettings extends Table {
     BugFindings,
     BugSuspicions,
     PermissionRules,
+    PermissionDecisions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -1908,11 +1972,9 @@ class AppDatabase extends _$AppDatabase {
           // v37: links of the debts and decisions (SPEC-112 R4). Nothing
           // is imported: the files are the source.
           // v39: the interview of the instructions (SPEC-113 R18).
-          // v46: the judge's verdict of a duel (SPEC-124 R11). v45 is
-          // SPEC-126's, in another branch: this step is generated from v44
-          // and the dumps are regenerated at the integration, once v45 is
-          // there. The rows of before keep the column null.
-          from44To46: (m, v) async {
+          // v46: the judge's verdict of a duel (SPEC-124 R11). The rows of
+          // before keep the column null.
+          from45To46: (m, v) async {
             if (await _hasTable('spec_duels') &&
                 !await _hasColumn('spec_duels', 'verdict')) {
               await m.addColumn(v.specDuels, v.specDuels.verdict);
@@ -1923,6 +1985,13 @@ class AppDatabase extends _$AppDatabase {
           from43To44: (m, v) async {
             if (!await _hasTable('permission_rules')) {
               await m.createTable(v.permissionRules);
+            }
+          },
+          // v45: the record of the permission decisions (SPEC-126 R11).
+          from44To45: (m, v) async {
+            if (!await _hasTable('permission_decisions')) {
+              await m.createTable(v.permissionDecisions);
+              await m.createIndex(v.permissionDecisionsAt);
             }
           },
           // v43: the record of the context of each run (SPEC-121 D4). The

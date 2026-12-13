@@ -6272,6 +6272,241 @@
     {
       "id": 38,
       "references": [
+        5,
+        7
+      ],
+      "type": "table",
+      "data": {
+        "name": "permission_decisions",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "session_id",
+            "getter_name": "sessionId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES sessions (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES sessions (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "sessions",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "conversation_id",
+            "getter_name": "conversationId",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES conversations (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES conversations (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "conversations",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "session_title",
+            "getter_name": "sessionTitle",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('\\'\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "project_path",
+            "getter_name": "projectPath",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "tool_use_id",
+            "getter_name": "toolUseId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "tool",
+            "getter_name": "tool",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "command",
+            "getter_name": "command",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "category",
+            "getter_name": "category",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "level",
+            "getter_name": "level",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "decided_by",
+            "getter_name": "decidedBy",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "outcome",
+            "getter_name": "outcome",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "rule",
+            "getter_name": "rule",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "verdict",
+            "getter_name": "verdict",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "reason",
+            "getter_name": "reason",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "risk",
+            "getter_name": "risk",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "tokens",
+            "getter_name": "tokens",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "created_at",
+            "getter_name": "createdAt",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    },
+    {
+      "id": 39,
+      "references": [
         23
       ],
       "type": "index",
@@ -6293,7 +6528,7 @@
       }
     },
     {
-      "id": 39,
+      "id": 40,
       "references": [
         26
       ],
@@ -6316,7 +6551,7 @@
       }
     },
     {
-      "id": 40,
+      "id": 41,
       "references": [
         27
       ],
@@ -6339,7 +6574,7 @@
       }
     },
     {
-      "id": 41,
+      "id": 42,
       "references": [
         28
       ],
@@ -6362,7 +6597,7 @@
       }
     },
     {
-      "id": 42,
+      "id": 43,
       "references": [
         28
       ],
@@ -6385,7 +6620,7 @@
       }
     },
     {
-      "id": 43,
+      "id": 44,
       "references": [
         29
       ],
@@ -6408,7 +6643,7 @@
       }
     },
     {
-      "id": 44,
+      "id": 45,
       "references": [
         30
       ],
@@ -6427,7 +6662,7 @@
       }
     },
     {
-      "id": 45,
+      "id": 46,
       "references": [
         31
       ],
@@ -6450,7 +6685,7 @@
       }
     },
     {
-      "id": 46,
+      "id": 47,
       "references": [
         33
       ],
@@ -6477,7 +6712,7 @@
       }
     },
     {
-      "id": 47,
+      "id": 48,
       "references": [
         34
       ],
@@ -6500,7 +6735,7 @@
       }
     },
     {
-      "id": 48,
+      "id": 49,
       "references": [
         35
       ],
@@ -6519,7 +6754,7 @@
       }
     },
     {
-      "id": 49,
+      "id": 50,
       "references": [
         35
       ],
@@ -6542,7 +6777,7 @@
       }
     },
     {
-      "id": 50,
+      "id": 51,
       "references": [
         36
       ],
@@ -6555,6 +6790,25 @@
         "columns": [
           {
             "column": "scan_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 52,
+      "references": [
+        38
+      ],
+      "type": "index",
+      "data": {
+        "on": 38,
+        "name": "permission_decisions_at",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "created_at",
             "order_by": null
           }
         ]
@@ -6905,6 +7159,15 @@
       ]
     },
     {
+      "name": "permission_decisions",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"permission_decisions\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"session_id\" TEXT NULL REFERENCES sessions (id) ON DELETE CASCADE, \"conversation_id\" INTEGER NULL REFERENCES conversations (id) ON DELETE CASCADE, \"session_title\" TEXT NOT NULL DEFAULT '', \"project_path\" TEXT NULL, \"tool_use_id\" TEXT NULL, \"tool\" TEXT NOT NULL, \"command\" TEXT NOT NULL, \"category\" TEXT NOT NULL, \"level\" TEXT NOT NULL, \"decided_by\" TEXT NOT NULL, \"outcome\" TEXT NOT NULL, \"rule\" TEXT NULL, \"verdict\" TEXT NULL, \"reason\" TEXT NULL, \"risk\" TEXT NULL, \"tokens\" INTEGER NOT NULL DEFAULT 0, \"created_at\" INTEGER NOT NULL);"
+        }
+      ]
+    },
+    {
       "name": "run_contexts_session",
       "sql": [
         {
@@ -7018,6 +7281,15 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX bug_suspicions_scan ON bug_suspicions (scan_id)"
+        }
+      ]
+    },
+    {
+      "name": "permission_decisions_at",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX permission_decisions_at ON permission_decisions (created_at)"
         }
       ]
     }

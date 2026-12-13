@@ -105,6 +105,7 @@ void main() {
               f == AppFlow.compare ||
               f == AppFlow.critique ||
               f == AppFlow.bugFinder ||
+              f == AppFlow.checker ||
               f == AppFlow.judge,
           reason: f.name,
         );

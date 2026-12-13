@@ -301,8 +301,9 @@ def main():
     cwd = ev.get("cwd") or None
     if name == "PreToolUse":
         # SPEC-118 R7, D9: Níveis de permissão HUMAN ONLY → Vigia de
-        # segredos → `allow` for AUTO (only in "Por níveis"); ASK prints
-        # nothing and the request reaches the app.
+        # segredos → `allow` for AUTO (only in "Por níveis"); ASK and
+        # CHECKED (SPEC-126 R3: the app calls the conferente) print nothing
+        # and the request reaches the app.
         decision = perm_decide(cfg, tool, tool_input)
         if decision is not None and decision["nivel"] == "human-only":
             dec = next(p for p in decision["partes"] if p["nivel"] == "human-only")
@@ -901,7 +902,7 @@ def mask_command(cmd, sc):
 # test/core/permissions/permission_parity_test.dart compares both. `main`
 # answers from it in the order HUMAN ONLY → Vigia de segredos → allow (D9).
 
-PERM_RANK = {"auto": 0, "ask": 1, "human-only": 2}
+PERM_RANK = {"auto": 0, "checked": 1, "ask": 2, "human-only": 3}
 PERM_HEREDOC = re.compile(
     r"""(?<!<)<<(?!<)-?[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([A-Za-z0-9_]+))""")
 PERM_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -1353,7 +1354,7 @@ class PermClassifier:
         source = "fabrica"
         if cat == "so-a-pessoa" and any(r["nome"] == rule for r in pc.get("bloquear", [])):
             source = "sessao"
-        if level == "ask":
+        if level in ("ask", "checked"):
             for r in pc["regras_app"]:
                 if re.search(r["re"], norm):
                     level, name, action, source = "auto", r["nome"], r["nome"], "app"

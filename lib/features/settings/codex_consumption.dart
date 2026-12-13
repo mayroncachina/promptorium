@@ -28,6 +28,7 @@ AppFlow flowOfKind(RunKind k) => switch (k) {
   RunKind.planner => AppFlow.structured,
   RunKind.critique => AppFlow.critique,
   RunKind.bugFinder => AppFlow.bugFinder,
+  RunKind.checker => AppFlow.checker,
   RunKind.judge => AppFlow.judge,
 };
 
