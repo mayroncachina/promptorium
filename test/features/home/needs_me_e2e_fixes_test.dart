@@ -1,5 +1,5 @@
 // Correções do E2E da SPEC-123 (os menores): a caixa lê as issues sem abrir
-// o Quadro (M1).
+// o Quadro (M1); "Desde a sua última visita" segue a caixa (M2).
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -10,6 +10,10 @@ import 'package:promptorium/features/activities/activities_state.dart'
     show activitiesProvider;
 import 'package:promptorium/features/home/needs_me.dart';
 import 'package:promptorium/features/issues/issue_state_watcher.dart';
+import 'package:promptorium/features/notifications/alert_target.dart';
+import 'package:promptorium/features/resume/resume_summary.dart';
+import 'package:promptorium/features/resume/widgets/since_last_visit.dart'
+    show sinceLastVisitItems;
 
 import '../../helpers/test_db.dart';
 
@@ -81,4 +85,55 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(watcher!.watched, [ws.id]);
   });
+
+  test(
+    'M2: "Desde a sua última visita" respeita o filtro e os dispensados',
+    () {
+      ResumeItem r(String key, int ws, ResumeGroup g, {String? session}) =>
+          ResumeItem(
+            key: key,
+            group: g,
+            workspaceId: ws,
+            tag: 'SPEC',
+            title: key,
+            line: 'aguardando review',
+            action: ResumeAction.review,
+            sessionId: session,
+          );
+      final niveis = r('req:review:s1', 1, ResumeGroup.waiting, session: 's1');
+      final done = r('ev:spec:7', 2, ResumeGroup.finished);
+      final need = NeedItem(
+        key: 'review:s1',
+        kind: NeedKind.review,
+        workspaceId: 1,
+        workspaceName: 'e2e118',
+        ref: 'niveis',
+        title: 'niveis',
+        reason: 'aguardando review',
+        since: DateTime(2026, 12, 13),
+        target: const AlertTarget(workspaceId: 1, kind: AlertKind.review),
+        sessionId: 's1',
+      );
+      // In the box, every workspace: both.
+      expect(
+        sinceLastVisitItems(waiting: [niveis], finished: [done], box: [need]),
+        [niveis, done],
+      );
+      // Dismissed (out of the box): the waiting one leaves the band too.
+      expect(
+        sinceLastVisitItems(waiting: [niveis], finished: [done], box: const []),
+        [done],
+      );
+      // "Só este workspace" on the workspace 2.
+      expect(
+        sinceLastVisitItems(
+          waiting: [niveis],
+          finished: [done],
+          box: [need],
+          workspaceId: 2,
+        ),
+        [done],
+      );
+    },
+  );
 }

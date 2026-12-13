@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/activities/activity.dart';
 import 'package:promptorium/features/board/board_screen.dart';
+import 'package:promptorium/features/home/needs_me.dart'
+    show needsMeScopedProvider;
 import 'package:promptorium/features/resume/activity_journal.dart';
 import 'package:promptorium/features/resume/presence.dart' show AwaySpan;
 import 'package:promptorium/features/resume/resume_state.dart';
@@ -88,6 +90,8 @@ Future<ProviderContainer> pumpOverlay(
         resumeSummaryForProvider.overrideWith(
           (ref, since) => (summary: s, loading: false),
         ),
+        // The band reads the box (SPEC-123): empty here.
+        needsMeScopedProvider.overrideWith((ref) => const []),
       ],
       child: MaterialApp(
         theme: AppTheme.dark(),
