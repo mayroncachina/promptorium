@@ -161,7 +161,10 @@ class AutomationSwitches {
   ///
   /// Turning on a rule that was not running here (off, new, changed) forgets
   /// its recovery cursor and its waiting events: what happened while it was
-  /// off is not news (R8).
+  /// off is not news (R8). A rule edited while on keeps them, unless its
+  /// event changed (the cursor and the events are of the old event; the
+  /// editor says so before saving): the merges between the last look and
+  /// "Salvar regra" are not lost.
   Future<void> setEnabled(
     int workspaceId,
     String ruleId,
@@ -173,12 +176,19 @@ class AutomationSwitches {
       final approved = await _settings.get(
         automationFingerprintKey(workspaceId, ruleId),
       );
-      final changed =
-          rule != null &&
-          approved != null &&
-          approved != automationFingerprint(rule);
-      if (was != AutomationLocalState.on || changed) {
+      final changes =
+          rule == null ||
+              approved == null ||
+              approved == automationFingerprint(rule)
+          ? const <AutomationRuleChange>[]
+          : automationRuleChanges(approved, rule);
+      if (was != AutomationLocalState.on ||
+          changes.contains(AutomationRuleChange.event)) {
         await _forgetRun(workspaceId, ruleId);
+      } else if (changes.contains(AutomationRuleChange.dailyCap) ||
+          changes.contains(AutomationRuleChange.tokenCap)) {
+        // A hold of the old caps is looked at again with the new ones.
+        await _settings.remove(automationHoldKey(workspaceId, ruleId));
       }
     }
     if (rule != null) {

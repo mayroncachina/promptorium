@@ -158,6 +158,53 @@ automacoes:
     );
   });
 
+  test('editar uma regra ligada guarda cursor e eventos esperando, '
+      'salvo se o evento mudou (M3)', () async {
+    final settings = container.read(appSettingsRepoProvider);
+    final rule = AutomationRule.create(
+      id: 'bugs-apos-merge',
+      name: 'Bugs depois do merge',
+      event: AutomationEvent.merge,
+      action: AutomationAction.bugFinder,
+    );
+    await service().save(ws, rule);
+    Future<void> seed() async {
+      await settings.set(
+        automationCursorKey(ws.id, rule.id),
+        '{"quando":"merge-na-main","cursor":"abc"}',
+      );
+      await settings.set(
+        automationWaitingKey(ws.id, rule.id),
+        '{"n":2,"desde":"2026-12-13T02:00:00.000"}',
+      );
+      await settings.set(automationHoldKey(ws.id, rule.id), '{"motivo":"dia"}');
+    }
+
+    await seed();
+    // Another daily cap: the cursor and the events stay; the hold is
+    // looked at again.
+    await service().save(ws, rule.copyWith(dailyCap: 500000));
+    expect(await settings.get(automationCursorKey(ws.id, rule.id)), isNotNull);
+    expect(await settings.get(automationWaitingKey(ws.id, rule.id)), isNotNull);
+    expect(await settings.get(automationHoldKey(ws.id, rule.id)), isNull);
+
+    // A rename keeps everything.
+    await seed();
+    await service().save(
+      ws,
+      rule.copyWith(name: 'Outro nome', dailyCap: 500000),
+    );
+    expect(await settings.get(automationHoldKey(ws.id, rule.id)), isNotNull);
+
+    // Another event: what was waiting belongs to the old one.
+    await service().save(
+      ws,
+      rule.copyWith(event: AutomationEvent.newTag, dailyCap: 500000),
+    );
+    expect(await settings.get(automationCursorKey(ws.id, rule.id)), isNull);
+    expect(await settings.get(automationWaitingKey(ws.id, rule.id)), isNull);
+  });
+
   test('sem config.yml: o arquivo nasce com a regra', () async {
     expect(AutomationsFile.load(dir.path).isEmpty, isTrue);
     await AutomationsFile.writeRule(

@@ -168,6 +168,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('automation-editor-save')));
     await tester.pumpAndSettle();
+    // M3: the rule is on here; another event says what it drops first.
+    expect(
+      find.byKey(const ValueKey('automation-editor-event-change')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('recomeça'), findsOneWidget);
+    expect(backend.saved, isEmpty);
+    await tester.tap(
+      find.byKey(const ValueKey('automation-editor-event-change-go')),
+    );
+    await tester.pumpAndSettle();
     final saved = backend.saved.single;
     expect(saved.id, 'ci-falhou-corrigir');
     expect(saved.event, AutomationEvent.newTag);
