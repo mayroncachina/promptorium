@@ -14,6 +14,8 @@ import 'package:promptorium/features/notifications/alert_target.dart';
 import 'package:promptorium/features/prompt/conversation_manager.dart';
 import 'package:promptorium/features/sessions/session_manager.dart';
 import 'package:promptorium/features/sessions/widgets/side_panel.dart';
+import 'package:promptorium/features/specs/spec_service.dart'
+    show pendingQuestionsProvider, selectedSpecProvider;
 import 'package:promptorium/ui/shell/navigation.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
 
@@ -121,6 +123,26 @@ void main() {
       expect(c.read(boardSelectedSpecProvider), 4);
       expect(c.read(boardFocusSpecProvider), 4);
     });
+
+    test(
+      'E2E B1: issue de uma spec fora do Quadro abre a spec na Specs',
+      () async {
+        await openAlertTarget(
+          c.read,
+          const AlertTarget(
+            workspaceId: 1,
+            kind: AlertKind.issue,
+            specId: 4,
+            ref: '7',
+            offBoard: true,
+          ),
+          pending: true,
+        );
+        expect(c.read(navigationProvider), AppSection.specs);
+        expect(c.read(selectedSpecProvider), 4);
+        expect(c.read(pendingQuestionsProvider), isNull);
+      },
+    );
 
     test('pedido já respondido: abre a sessão e avisa', () async {
       await openAlertTarget(

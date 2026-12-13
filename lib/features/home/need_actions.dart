@@ -89,7 +89,10 @@ String needOpenLabel(NeedItem item) => switch (item.kind) {
   NeedKind.duel => 'Abrir Comparar A/B',
   NeedKind.questions => 'Responder na Specs',
   NeedKind.bug => 'Abrir na aba Bugs',
-  NeedKind.issue => 'Abrir no Quadro',
+  NeedKind.issue =>
+    item.target.section == AppSection.specs
+        ? 'Abrir na Specs'
+        : 'Abrir no Quadro',
   NeedKind.debtSuggestion ||
   NeedKind.piggyback ||
   NeedKind.decision => 'Abrir em Débitos',

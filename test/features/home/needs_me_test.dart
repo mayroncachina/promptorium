@@ -13,6 +13,7 @@ import 'package:promptorium/features/board/step_gate.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/debts/debt_board.dart';
 import 'package:promptorium/features/debts/debt_item.dart';
+import 'package:promptorium/features/home/need_actions.dart' show needOpenLabel;
 import 'package:promptorium/features/home/needs_me.dart';
 import 'package:promptorium/features/notifications/alert_target.dart';
 import 'package:promptorium/features/prompt/conversation_manager.dart';
@@ -22,6 +23,7 @@ import 'package:promptorium/features/review/review_logic.dart';
 import 'package:promptorium/features/secrets/secret_blocks.dart';
 import 'package:promptorium/features/sessions/session_manager.dart';
 import 'package:promptorium/features/specs/spec_file.dart' show OpenQuestion;
+import 'package:promptorium/ui/shell/navigation.dart';
 
 import '../activities/activity_test.dart' show approval, session, spec, step;
 
@@ -612,6 +614,49 @@ void main() {
         ]),
         isEmpty,
       );
+    });
+
+    test('E2E B1: issue cancelada de um rascunho na Bandeja abre a Specs e '
+        'diz onde a spec está', () {
+      final cancelled = (
+        status: IssueStatus(
+          number: 7,
+          lifecycle: IssueLifecycle.cancelled,
+          closedAt: ago(180),
+        ),
+        kind: IssueHostKind.github,
+      );
+      final draft = spec(1, 'SPEC-001', stage: SpecStage.backlog).copyWith(
+        issueNumber: const Value(7),
+        status: SpecStatus.draft,
+        inTray: true,
+      );
+      final i = build([
+        ws1(specs: [draft], issues: {1: cancelled}),
+      ]).single;
+      expect(
+        i.reason,
+        'A issue foi cancelada e a SPEC-001 está na Bandeja, em rascunho',
+      );
+      expect(i.target.offBoard, isTrue);
+      expect(i.target.section, AppSection.specs);
+      expect(needOpenLabel(i), 'Abrir na Specs');
+      // On the Quadro, in the Backlog: the Quadro, with its own words.
+      final backlog = spec(
+        1,
+        'SPEC-001',
+        stage: SpecStage.backlog,
+      ).copyWith(issueNumber: const Value(7));
+      final b = build([
+        ws1(specs: [backlog], issues: {1: cancelled}),
+      ]).single;
+      expect(
+        b.reason,
+        'A issue foi cancelada e a SPEC-001 está no Backlog do Quadro',
+      );
+      expect(b.target.offBoard, isFalse);
+      expect(b.target.section, AppSection.tasks);
+      expect(needOpenLabel(b), 'Abrir no Quadro');
     });
 
     test('achados: alto/crítico com confiança média/alta; crítico sobe', () {

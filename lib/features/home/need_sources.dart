@@ -20,7 +20,7 @@ import '../review/conflict_resolution.dart';
 import '../sessions/session_manager.dart';
 import '../sessions/timeline.dart' show toolTarget;
 import '../sessions/widgets/session_style.dart' show interruptedByUser;
-import '../specs/spec_file.dart' show OpenQuestion;
+import '../specs/spec_file.dart' show OpenQuestion, specStatusLabel;
 import 'home_inbox.dart' show approvalVerb, prHasProblem, stepRef;
 import 'needs_me.dart';
 
@@ -676,6 +676,22 @@ List<NeedItem> needsFromOpenQuestions(NeedsMeWorkspace ws) {
   return out;
 }
 
+/// Where [spec] is, for the reason of its issue item: `ainda está em
+/// execução`, `está em review`, `está no Backlog do Quadro`, `está na
+/// Bandeja, em rascunho`.
+String needSpecWhere(Spec spec) {
+  if (!isOnBoard(spec)) {
+    return 'está na Bandeja, '
+        '${spec.status == SpecStatus.approved ? 'aprovada' : 'em ${specStatusLabel(spec.status).toLowerCase()}'}';
+  }
+  return switch (spec.stage) {
+    SpecStage.running => 'ainda está em execução',
+    SpecStage.review => 'está em review',
+    SpecStage.done => 'está em Feito',
+    SpecStage.backlog => 'está no Backlog do Quadro',
+  };
+}
+
 /// The issue cancelled or closed as duplicate with the spec in progress
 /// (`issueDivergenceOf`, SPEC-116 R21), unless "Manter" was pressed for
 /// that same state.
@@ -702,14 +718,16 @@ List<NeedItem> needsFromIssues(NeedsMeWorkspace ws, {required DateTime now}) {
         title: spec.title,
         reason:
             'A issue foi ${cancelled ? 'cancelada' : 'fechada como duplicada'}'
-            ' e a ${spec.code} ainda está em '
-            '${spec.stage == SpecStage.running ? 'execução' : 'andamento'}',
+            ' e a ${spec.code} ${needSpecWhere(spec)}',
         since: s.closedAt ?? s.checkedAt ?? _epoch,
+        // A spec still in the Bandeja is not on the Quadro: it opens in
+        // Specs, where the strip of SPEC-116 shows the warning.
         target: AlertTarget(
           workspaceId: ws.id,
           kind: AlertKind.issue,
           specId: spec.id,
           ref: '${d.number}',
+          offBoard: !isOnBoard(spec),
         ),
         badges: [NeedBadge(cancelled ? 'cancelada' : 'duplicada')],
         stamp: d.dismissKey,

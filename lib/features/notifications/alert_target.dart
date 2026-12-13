@@ -73,6 +73,7 @@ class AlertTarget {
     this.specId,
     this.requestId,
     this.ref,
+    this.offBoard = false,
   });
 
   final int workspaceId;
@@ -90,8 +91,13 @@ class AlertTarget {
   /// line, the number of an issue.
   final String? ref;
 
+  /// The spec of an [AlertKind.issue] is not on the Quadro (a draft in the
+  /// Bandeja, SPEC-068 R7): it opens in Specs, with the strip of the issue.
+  final bool offBoard;
+
   /// The screen of the request.
   AppSection get section => switch (kind) {
+    AlertKind.issue when offBoard => AppSection.specs,
     AlertKind.needsInput || AlertKind.issue => AppSection.tasks,
     AlertKind.review || AlertKind.pr => AppSection.review,
     AlertKind.conflict =>
@@ -112,7 +118,8 @@ class AlertTarget {
       other.conversationId == conversationId &&
       other.specId == specId &&
       other.requestId == requestId &&
-      other.ref == ref;
+      other.ref == ref &&
+      other.offBoard == offBoard;
 
   @override
   int get hashCode => Object.hash(
@@ -123,6 +130,7 @@ class AlertTarget {
     specId,
     requestId,
     ref,
+    offBoard,
   );
 }
 
