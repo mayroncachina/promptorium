@@ -21,6 +21,10 @@ class FakeBugStore implements BugStore {
   ];
 
   @override
+  Stream<List<BugScan>> watchScans(int workspaceId, {int limit = 20}) =>
+      Stream.fromFuture(scans(workspaceId, limit: limit));
+
+  @override
   Future<List<BugFinding>> findings(int scanId) async => [
     for (final f in byId.values)
       if (f.scanId == scanId) f,

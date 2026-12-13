@@ -75,6 +75,17 @@ class FakeStore implements BugStore {
   Future<List<BugScan>> scans(int workspaceId, {int limit = 20}) async =>
       scanList;
 
+  /// Emits [scanList] now and on every [emitScans].
+  final _scans = StreamController<List<BugScan>>.broadcast();
+
+  void emitScans() => _scans.add(List.of(scanList));
+
+  @override
+  Stream<List<BugScan>> watchScans(int workspaceId, {int limit = 20}) async* {
+    yield List.of(scanList);
+    yield* _scans.stream;
+  }
+
   @override
   Future<BugScan?> scan(int scanId) async =>
       scanList.where((s) => s.id == scanId).firstOrNull;

@@ -105,8 +105,8 @@ class AutomationActionResult {
     this.detail,
   });
 
-  /// [AutomationRunResult.ran], [AutomationRunResult.failed] or
-  /// [AutomationRunResult.alreadyRunning].
+  /// [AutomationRunResult.ran], [AutomationRunResult.capped],
+  /// [AutomationRunResult.failed] or [AutomationRunResult.alreadyRunning].
   final AutomationRunResult result;
   final int tokens;
 
@@ -349,6 +349,25 @@ class AutomationEngine {
   void dispose() {
     _timer?.cancel();
     _timer = null;
+  }
+
+  /// The workspace id whenever the history or the requests change: a run
+  /// ended, a request was left or answered. The screens listen to it.
+  Stream<int> get changes {
+    late final StreamController<int> out;
+    final subs = <StreamSubscription<int>>[];
+    out = StreamController<int>.broadcast(
+      onListen: () => subs
+        ..add(log.changes.listen(out.add))
+        ..add(requests.changes.listen(out.add)),
+      onCancel: () async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+        subs.clear();
+      },
+    );
+    return out.stream;
   }
 
   /// One check of every rule of every workspace.

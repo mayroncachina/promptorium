@@ -120,3 +120,17 @@ AutomationRule automationRuleFromTemplate(
   AutomationTemplate t,
   Iterable<String> taken,
 ) => t.rule.copyWith(id: AutomationRule.idFor(t.rule.id, taken));
+
+/// N4 of the re-E2E: the tag of a template whose rule is on here. When the
+/// rule runs in another mode than the template's (the CI rule converted as
+/// automatic, the template asks), the tag says the rule's mode instead of a
+/// plain "em uso" that reads as the template's.
+String automationTemplateUseLabel(AutomationTemplate t, AutomationRule r) =>
+    r.mode == t.rule.mode ? 'em uso' : 'em uso · ${r.mode.label.toLowerCase()}';
+
+/// The tooltip of [automationTemplateUseLabel].
+String automationTemplateUseTip(AutomationTemplate t, AutomationRule r) =>
+    r.mode == t.rule.mode
+    ? 'Regra ${r.name}'
+    : 'Regra ${r.name}, no modo ${r.mode.label} '
+          '(o modelo usa ${t.rule.mode.label})';

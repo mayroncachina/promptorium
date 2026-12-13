@@ -720,4 +720,26 @@ OK''';
       );
     }
   });
+
+  testWidgets('SPEC-120 N2: a varredura que uma regra começa com a aba aberta '
+      'entra na lista e vira a atual', (tester) async {
+    final h = BugHarness(
+      store: FakeStore(
+        scans: [mockScan(id: 2, findings: 0), mockScan(id: 1, findings: 0)],
+        findings: {2: const [], 1: const [], 3: const []},
+      ),
+    );
+    await h.pump(tester, BugsTab(workspace: testWorkspace));
+    expect(key('bug-findings-2'), findsOneWidget);
+    expect(key('bug-history-1'), findsOneWidget);
+
+    h.store.scanList.insert(0, mockScan(id: 3, findings: 0));
+    h.store.emitScans();
+    await settle(tester);
+
+    expect(key('bug-findings-3'), findsOneWidget);
+    expect(key('bug-history-2'), findsOneWidget);
+    expect(key('bug-history-1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

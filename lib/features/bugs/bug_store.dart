@@ -141,19 +141,28 @@ class DriftBugStore implements BugStore {
 
   // --- BugStore -------------------------------------------------------------
 
+  SimpleSelectStatement<$BugScansTable, BugScanRow> _ofWorkspace(
+    int workspaceId,
+    int limit,
+  ) => _db.select(_s)
+    ..where((s) => s.workspaceId.equals(workspaceId))
+    ..orderBy([
+      (s) => OrderingTerm.desc(s.startedAt),
+      (s) => OrderingTerm.desc(s.id),
+    ])
+    ..limit(limit);
+
   @override
   Future<List<BugScan>> scans(int workspaceId, {int limit = 20}) async => [
-    for (final r
-        in await (_db.select(_s)
-              ..where((s) => s.workspaceId.equals(workspaceId))
-              ..orderBy([
-                (s) => OrderingTerm.desc(s.startedAt),
-                (s) => OrderingTerm.desc(s.id),
-              ])
-              ..limit(limit))
-            .get())
-      scanOf(r),
+    for (final r in await _ofWorkspace(workspaceId, limit).get()) scanOf(r),
   ];
+
+  @override
+  Stream<List<BugScan>> watchScans(int workspaceId, {int limit = 20}) =>
+      _ofWorkspace(
+        workspaceId,
+        limit,
+      ).watch().map((rows) => [for (final r in rows) scanOf(r)]);
 
   @override
   Future<BugScan?> scan(int scanId) async {

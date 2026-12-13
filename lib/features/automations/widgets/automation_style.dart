@@ -118,6 +118,7 @@ String automationExpiresIn(DateTime expiresAt, DateTime now) {
 /// The colour of a result (R15).
 Color automationResultColor(AutomationRunResult r) => switch (r) {
   AutomationRunResult.ran => AppColors.teal,
+  AutomationRunResult.capped => AppColors.amber,
   AutomationRunResult.ignored => AppColors.textMuted,
   AutomationRunResult.held => AppColors.lilac,
   AutomationRunResult.alreadyRunning => AppColors.blue,

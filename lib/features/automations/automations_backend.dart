@@ -68,6 +68,11 @@ class AutomationsView {
 abstract class AutomationsBackend {
   Future<AutomationsView> load(Workspace ws);
 
+  /// The workspace id whenever a run is recorded or a request changes: the
+  /// views re-read on it, without leaving the tab (N1) and without waiting
+  /// for the minute of Atividades (N3).
+  Stream<int> get changes;
+
   /// Writes [rule] and approves it here (R18b): the editor and the
   /// templates.
   Future<void> save(Workspace ws, AutomationRule rule, {bool enabledHere});
@@ -109,6 +114,9 @@ class LiveAutomationsBackend implements AutomationsBackend {
       _ref.read(automationRulesServiceProvider);
   AutomationSwitches get _switches => _ref.read(automationSwitchesProvider);
   AutomationEngine get _engine => _ref.read(automationEngineProvider);
+
+  @override
+  Stream<int> get changes => _engine.changes;
 
   @override
   Future<AutomationsView> load(Workspace ws) async {
@@ -218,9 +226,16 @@ final automationsBackendProvider = Provider<AutomationsBackend>(
 
 /// The tab's data of a workspace; invalidated after every change.
 final automationsViewProvider = FutureProvider.autoDispose
-    .family<AutomationsView, Workspace>(
-      (ref, ws) => ref.watch(automationsBackendProvider).load(ws),
-    );
+    .family<AutomationsView, Workspace>((ref, ws) {
+      final backend = ref.watch(automationsBackendProvider);
+      // N1: a run that ends (or a request answered elsewhere) re-reads the
+      // tab while it is open.
+      final sub = backend.changes.listen((id) {
+        if (id == ws.id) ref.invalidateSelf();
+      });
+      ref.onDispose(sub.cancel);
+      return backend.load(ws);
+    });
 
 /// "Pausar automáticos" as the screens read it (SPEC-076 R8, D16).
 final automationsPausedViewProvider = Provider<bool>(
@@ -228,12 +243,15 @@ final automationsPausedViewProvider = Provider<bool>(
 );
 
 /// The automations of every workspace, for the bell and Atividades (R11,
-/// R16). Re-read every minute (the requests expire).
+/// R16). Re-read every minute (the requests expire) and at once when a
+/// request is left or a run ends (N3).
 final automationAllViewsProvider =
     FutureProvider.autoDispose<List<(Workspace, AutomationsView)>>((ref) async {
       final timer = Timer(const Duration(minutes: 1), ref.invalidateSelf);
       ref.onDispose(timer.cancel);
       final backend = ref.watch(automationsBackendProvider);
+      final sub = backend.changes.listen((_) => ref.invalidateSelf());
+      ref.onDispose(sub.cancel);
       final workspaces = ref.watch(workspacesProvider).value ?? const [];
       return [for (final ws in workspaces) (ws, await backend.load(ws))];
     });

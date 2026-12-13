@@ -718,17 +718,19 @@ class _RuleRow extends StatelessWidget {
           if (r.origin == AutomationRunOrigin.recovered) 'recuperada',
           if (r.result == AutomationRunResult.held)
             'em espera até amanhã'
-          else if (r.origin != AutomationRunOrigin.recovered)
+          else if (r.origin != AutomationRunOrigin.recovered &&
+              !(r.detail?.startsWith(r.result.label) ?? false))
             r.result.label,
           if (r.events > 1) '${r.events} eventos',
           if (r.detail != null && r.result != AutomationRunResult.held)
             r.detail!,
         ].join(' · '),
-        color: r.result == AutomationRunResult.held
-            ? AppColors.lilac
-            : r.result == AutomationRunResult.failed
-            ? AppColors.red
-            : AppColors.textSecondary,
+        color: switch (r.result) {
+          AutomationRunResult.held => AppColors.lilac,
+          AutomationRunResult.failed => AppColors.red,
+          AutomationRunResult.capped => AppColors.amber,
+          _ => AppColors.textSecondary,
+        },
       );
     } else {
       last = _LastRun(
@@ -1026,10 +1028,10 @@ class _Side extends ConsumerWidget {
                           )
                           case final s?)
                         Tooltip(
-                          message: 'Regra ${s.entry.rule!.name}',
+                          message: automationTemplateUseTip(t, s.entry.rule!),
                           child: s.enabledHere
-                              ? const AutomationTag(
-                                  'em uso',
+                              ? AutomationTag(
+                                  automationTemplateUseLabel(t, s.entry.rule!),
                                   color: AppColors.teal,
                                 )
                               : const AutomationTag(
