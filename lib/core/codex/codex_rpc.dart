@@ -56,20 +56,29 @@ class CodexRpc {
   final logs = StreamController<String>.broadcast();
   Future<void> _writes = Future.value();
 
-  /// Scrubs credentials from free text (logs, error messages).
+  /// Scrubs credentials from free text (logs, error messages). Only the
+  /// value goes: quotes, backticks and the punctuation that closes the
+  /// sentence stay (B2 do E2E da SPEC-124: `` `API_KEY=x`. `` kept the
+  /// backtick and the period).
   static String redact(String s) => s
       .replaceAll(RegExp(r'\bsk-[A-Za-z0-9_-]+'), '[redigido]')
-      .replaceAll(
-        RegExp(r'Bearer\s+\S+', caseSensitive: false),
-        'Bearer [redigido]',
+      .replaceAllMapped(
+        RegExp(r"""Bearer\s+([^\s"'`]+)""", caseSensitive: false),
+        (m) => 'Bearer [redigido]${_trailing(m[1]!)}',
       )
       .replaceAllMapped(
         RegExp(
-          r'((?:access_token|refresh_token|api_key|authorization)["\s:=]+)[^\s,}"]+',
+          r"""((?:access_token|refresh_token|api_key|authorization)["'\s:=]+)"""
+          r"""([^\s,;}"'`]+)""",
           caseSensitive: false,
         ),
-        (m) => '${m[1]}[redigido]',
+        (m) => '${m[1]}[redigido]${_trailing(m[2]!)}',
       );
+
+  /// The punctuation that ends [value] and belongs to the sentence, not to
+  /// the secret (`.`, `:`, `!`, `?`, `)`, `]`).
+  static String _trailing(String value) =>
+      RegExp(r'[.:!?)\]]+$').firstMatch(value)?[0] ?? '';
 
   static final _secretKey = RegExp(
     r'^(?:access_token|refresh_token|api_key|authorization)$',

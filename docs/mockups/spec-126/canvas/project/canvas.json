@@ -1,0 +1,12 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-12T16:05:00Z"},"title":"SPEC-126 · Conferente e registro das permissões","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1366,"h":768,"title":"1 · Permissões · perfil Cuidadoso e nível CHECKED"},
+"Provar.dc.html":{"x":1446,"y":0,"w":1366,"h":768,"title":"2 · Provar um comando · quando a ação seria conferida"},
+"Provedores.dc.html":{"x":2892,"y":0,"w":1366,"h":768,"title":"3 · Provedores · linha Conferente de comandos"},
+"Cartao.dc.html":{"x":0,"y":888,"w":1366,"h":768,"title":"4 · Cartão de aprovação com o parecer do conferente"},
+"Indisponivel.dc.html":{"x":1446,"y":888,"w":1366,"h":768,"title":"5 · Conferente indisponível · Autopilot pausa a spec"},
+"Timeline.dc.html":{"x":2892,"y":888,"w":1366,"h":768,"title":"6 · Timeline · AUTO agrupado, conferido e HUMAN ONLY recusado"},
+"Registro.dc.html":{"x":0,"y":1776,"w":1366,"h":768,"title":"7 · Permissões › Ver registro"},
+"Shell.dc.html":{"x":1446,"y":1776,"w":1366,"h":768,"title":"Moldura do app (componente)"}},
+"order":["Main.dc.html","Provar.dc.html","Provedores.dc.html","Cartao.dc.html","Indisponivel.dc.html","Timeline.dc.html","Registro.dc.html","Shell.dc.html"],
+"notes":{},"designSystems":[]}

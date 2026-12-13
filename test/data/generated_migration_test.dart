@@ -9,7 +9,10 @@ import 'package:promptorium/core/permissions/permission_level.dart';
 import 'package:promptorium/core/permissions/permission_rules_store.dart';
 import 'package:promptorium/data/repos/need_snoozes_repo.dart';
 import 'package:promptorium/data/repos/permission_rules_repo.dart';
+import 'package:promptorium/core/permissions/permission_log.dart';
+import 'package:promptorium/data/repos/permission_decisions_repo.dart';
 import 'package:promptorium/data/repos/run_contexts_repo.dart';
+import 'package:promptorium/data/repos/spec_duels_repo.dart';
 import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart';
 import 'package:promptorium/features/board/orchestrator/step_plan.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
@@ -878,10 +881,69 @@ void main() {
     await db.close();
   });
 
-  test('v44 → v47 (SPEC-123 R10, R11): need_snoozes is created empty and '
-      'keeps a snooze and a dismissal (v45 and v46 come from other '
-      'branches)', () async {
+  test('v44 → v45 (SPEC-126 R11): permission_decisions is created empty; a '
+      'decision is kept and goes away with its session', () async {
     final schema = await verifier.schemaAt(44);
+    schema.rawDatabase
+      ..execute("INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')")
+      ..execute(
+        'INSERT INTO sessions (id, workspace_id, worktree_path, branch, '
+        "model) VALUES ('s1', 1, '/r', 'main', 'sonnet')",
+      );
+    final db = AppDatabase(schema.newConnection());
+    expect(await db.select(db.permissionDecisions).get(), isEmpty);
+    final repo = PermissionDecisionsRepo(db);
+    await repo.add(
+      PermissionLogEntry(
+        sessionId: 's1',
+        sessionTitle: 'SPEC-031 · Pagamento com Stripe',
+        projectPath: '/r',
+        toolUseId: 'toolu_1',
+        tool: 'Bash',
+        command: 'flutter pub get',
+        categoryId: 'instalar-dependencias',
+        level: PermissionLevel.checked,
+        decidedBy: DecidedBy.checker,
+        outcome: DecisionOutcome.released,
+        tokens: 1200,
+        at: DateTime(2026, 12, 12, 10, 3),
+      ),
+    );
+    final e = (await repo.recent()).single;
+    expect(e.conferred, isTrue);
+    expect(e.tokens, 1200);
+    await (db.delete(db.sessions)..where((s) => s.id.equals('s1'))).go();
+    expect(await repo.recent(), isEmpty);
+    await db.close();
+  });
+
+  test('v45 → v46 (SPEC-124 R11): spec_duels gets verdict, null on the '
+      'duels of before; a verdict is saved and read back', () async {
+    final schema = await verifier.schemaAt(45);
+    schema.rawDatabase
+      ..execute("INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')")
+      ..execute(
+        "INSERT INTO specs (id, workspace_id, code, title, path) "
+        "VALUES (1, 1, 'SPEC-131', 'Cupons', 'specs/c.md')",
+      )
+      ..execute(
+        "INSERT INTO spec_duels (id, spec_id, steps, base_sha, worktree_a, "
+        "worktree_b, branch_a, branch_b, state, created_at) VALUES "
+        "(1, 1, 'R3', '4f2a9c1', '/wa', '/wb', 'ba', 'bb', 'pronto', 0)",
+      );
+    final db = AppDatabase(schema.newConnection());
+    final repo = SpecDuelsRepo(db);
+    final before = (await repo.getById(1))!;
+    expect(before.verdict, isNull);
+    expect(before.steps, 'R3');
+    await repo.setVerdict(1, '{"call":"A"}');
+    expect((await repo.getById(1))!.verdict, '{"call":"A"}');
+    await db.close();
+  });
+
+  test('v46 → v47 (SPEC-123 R10, R11): need_snoozes is created empty and '
+      'keeps a snooze and a dismissal', () async {
+    final schema = await verifier.schemaAt(46);
     schema.rawDatabase.execute(
       "INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')",
     );

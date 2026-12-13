@@ -2,11 +2,16 @@
 library;
 
 /// What the app does with an action of the agent. The order is the rigor:
-/// [auto] < [ask] < [humanOnly]; between two levels the stricter wins (D7).
-/// `checked` comes with SPEC-126.
+/// [auto] < [checked] < [ask] < [humanOnly]; between two levels the
+/// stricter wins (D7). Only [key] is stored (hook JSON, database,
+/// settings): the declaration order may change.
 enum PermissionLevel {
   /// Runs without asking.
   auto('auto', 'AUTO'),
+
+  /// The conferente reads it first: runs when it says safe, the card when
+  /// it says dangerous or cannot answer (SPEC-126 R1, R3).
+  checked('checked', 'CHECKED'),
 
   /// Asks the person (the approval card).
   ask('ask', 'ASK'),
@@ -22,11 +27,19 @@ enum PermissionLevel {
   /// Interface name.
   final String label;
 
-  bool isStricterThan(PermissionLevel other) => index > other.index;
+  /// The rigor, explicit so it never depends on the declaration order.
+  int get rank => switch (this) {
+    auto => 0,
+    checked => 1,
+    ask => 2,
+    humanOnly => 3,
+  };
+
+  bool isStricterThan(PermissionLevel other) => rank > other.rank;
 
   /// The stricter of [a] and [b].
   static PermissionLevel max(PermissionLevel a, PermissionLevel b) =>
-      a.index >= b.index ? a : b;
+      a.rank >= b.rank ? a : b;
 
   /// The strictest of [levels]; [auto] when empty.
   static PermissionLevel strictest(Iterable<PermissionLevel> levels) =>
@@ -39,12 +52,13 @@ enum PermissionLevel {
     return null;
   }
 
-  /// A level written by a person (`config.yml`): `AUTO`, `ask`,
+  /// A level written by a person (`config.yml`): `AUTO`, `checked`, `ask`,
   /// `HUMAN ONLY`, `human-only`, `humanOnly`… Null when unknown.
   static PermissionLevel? parse(String? text) {
     final t = (text ?? '').toUpperCase().replaceAll(RegExp(r'[\s_-]+'), '');
     return switch (t) {
       'AUTO' => auto,
+      'CHECKED' => checked,
       'ASK' => ask,
       'HUMANONLY' => humanOnly,
       _ => null,
@@ -52,12 +66,16 @@ enum PermissionLevel {
   }
 }
 
-/// The ready profiles (R2). The careful one comes with SPEC-126.
+/// The ready profiles (SPEC-118 R2, SPEC-126 R2). HUMAN ONLY is the same
+/// in all three.
 enum PermissionProfile {
-  /// The default: the levels of R1.
+  /// CHECKED becomes ASK.
+  cuidadoso('Cuidadoso'),
+
+  /// The default: the levels of R1 (the categories marked † are CHECKED).
   equilibrado('Equilibrado'),
 
-  /// The categories marked † become AUTO.
+  /// CHECKED becomes AUTO and ASK becomes CHECKED.
   livre('Livre');
 
   const PermissionProfile(this.label);
@@ -65,6 +83,14 @@ enum PermissionProfile {
   final String label;
 
   String get key => name;
+
+  /// [balanced] (the Equilibrado level) in this profile.
+  PermissionLevel apply(PermissionLevel balanced) => switch ((this, balanced)) {
+    (cuidadoso, PermissionLevel.checked) => PermissionLevel.ask,
+    (livre, PermissionLevel.checked) => PermissionLevel.auto,
+    (livre, PermissionLevel.ask) => PermissionLevel.checked,
+    _ => balanced,
+  };
 
   /// "Equilibrado" or "Equilibrado, com ajustes".
   String title({required bool adjusted}) =>

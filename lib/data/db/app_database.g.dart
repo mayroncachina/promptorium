@@ -13677,6 +13677,17 @@ class $SpecDuelsTable extends SpecDuels
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _verdictMeta = const VerificationMeta(
+    'verdict',
+  );
+  @override
+  late final GeneratedColumn<String> verdict = GeneratedColumn<String>(
+    'verdict',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -13694,6 +13705,7 @@ class $SpecDuelsTable extends SpecDuels
     state,
     chosen,
     createdAt,
+    verdict,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13808,6 +13820,12 @@ class $SpecDuelsTable extends SpecDuels
         createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     }
+    if (data.containsKey('verdict')) {
+      context.handle(
+        _verdictMeta,
+        verdict.isAcceptableOrUnknown(data['verdict']!, _verdictMeta),
+      );
+    }
     return context;
   }
 
@@ -13877,6 +13895,10 @@ class $SpecDuelsTable extends SpecDuels
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      verdict: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}verdict'],
+      ),
     );
   }
 
@@ -13912,6 +13934,10 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
   /// `A` / `B` once chosen.
   final String? chosen;
   final DateTime createdAt;
+
+  /// The judge's verdict (schema v46, SPEC-124 R11): JSON of
+  /// `JudgeVerdict`, null until one is asked.
+  final String? verdict;
   const SpecDuel({
     required this.id,
     required this.specId,
@@ -13928,6 +13954,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
     required this.state,
     this.chosen,
     required this.createdAt,
+    this.verdict,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -13957,6 +13984,9 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
       map['chosen'] = Variable<String>(chosen);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || verdict != null) {
+      map['verdict'] = Variable<String>(verdict);
+    }
     return map;
   }
 
@@ -13987,6 +14017,9 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
           ? const Value.absent()
           : Value(chosen),
       createdAt: Value(createdAt),
+      verdict: verdict == null && nullToAbsent
+          ? const Value.absent()
+          : Value(verdict),
     );
   }
 
@@ -14011,6 +14044,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
       state: serializer.fromJson<String>(json['state']),
       chosen: serializer.fromJson<String?>(json['chosen']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      verdict: serializer.fromJson<String?>(json['verdict']),
     );
   }
   @override
@@ -14032,6 +14066,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
       'state': serializer.toJson<String>(state),
       'chosen': serializer.toJson<String?>(chosen),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'verdict': serializer.toJson<String?>(verdict),
     };
   }
 
@@ -14051,6 +14086,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
     String? state,
     Value<String?> chosen = const Value.absent(),
     DateTime? createdAt,
+    Value<String?> verdict = const Value.absent(),
   }) => SpecDuel(
     id: id ?? this.id,
     specId: specId ?? this.specId,
@@ -14067,6 +14103,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
     state: state ?? this.state,
     chosen: chosen.present ? chosen.value : this.chosen,
     createdAt: createdAt ?? this.createdAt,
+    verdict: verdict.present ? verdict.value : this.verdict,
   );
   SpecDuel copyWithCompanion(SpecDuelsCompanion data) {
     return SpecDuel(
@@ -14085,6 +14122,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
       state: data.state.present ? data.state.value : this.state,
       chosen: data.chosen.present ? data.chosen.value : this.chosen,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      verdict: data.verdict.present ? data.verdict.value : this.verdict,
     );
   }
 
@@ -14105,7 +14143,8 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
           ..write('reportB: $reportB, ')
           ..write('state: $state, ')
           ..write('chosen: $chosen, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('verdict: $verdict')
           ..write(')'))
         .toString();
   }
@@ -14127,6 +14166,7 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
     state,
     chosen,
     createdAt,
+    verdict,
   );
   @override
   bool operator ==(Object other) =>
@@ -14146,7 +14186,8 @@ class SpecDuel extends DataClass implements Insertable<SpecDuel> {
           other.reportB == this.reportB &&
           other.state == this.state &&
           other.chosen == this.chosen &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.verdict == this.verdict);
 }
 
 class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
@@ -14165,6 +14206,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
   final Value<String> state;
   final Value<String?> chosen;
   final Value<DateTime> createdAt;
+  final Value<String?> verdict;
   const SpecDuelsCompanion({
     this.id = const Value.absent(),
     this.specId = const Value.absent(),
@@ -14181,6 +14223,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     this.state = const Value.absent(),
     this.chosen = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.verdict = const Value.absent(),
   });
   SpecDuelsCompanion.insert({
     this.id = const Value.absent(),
@@ -14198,6 +14241,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     this.state = const Value.absent(),
     this.chosen = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.verdict = const Value.absent(),
   }) : specId = Value(specId),
        steps = Value(steps),
        baseSha = Value(baseSha),
@@ -14221,6 +14265,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     Expression<String>? state,
     Expression<String>? chosen,
     Expression<DateTime>? createdAt,
+    Expression<String>? verdict,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -14238,6 +14283,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
       if (state != null) 'state': state,
       if (chosen != null) 'chosen': chosen,
       if (createdAt != null) 'created_at': createdAt,
+      if (verdict != null) 'verdict': verdict,
     });
   }
 
@@ -14257,6 +14303,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     Value<String>? state,
     Value<String?>? chosen,
     Value<DateTime>? createdAt,
+    Value<String?>? verdict,
   }) {
     return SpecDuelsCompanion(
       id: id ?? this.id,
@@ -14274,6 +14321,7 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
       state: state ?? this.state,
       chosen: chosen ?? this.chosen,
       createdAt: createdAt ?? this.createdAt,
+      verdict: verdict ?? this.verdict,
     );
   }
 
@@ -14325,6 +14373,9 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (verdict.present) {
+      map['verdict'] = Variable<String>(verdict.value);
+    }
     return map;
   }
 
@@ -14345,7 +14396,8 @@ class SpecDuelsCompanion extends UpdateCompanion<SpecDuel> {
           ..write('reportB: $reportB, ')
           ..write('state: $state, ')
           ..write('chosen: $chosen, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('verdict: $verdict')
           ..write(')'))
         .toString();
   }
@@ -27011,6 +27063,1029 @@ class PermissionRulesCompanion extends UpdateCompanion<PermissionRuleRow> {
   }
 }
 
+class $PermissionDecisionsTable extends PermissionDecisions
+    with TableInfo<$PermissionDecisionsTable, PermissionDecisionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PermissionDecisionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sessions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _conversationIdMeta = const VerificationMeta(
+    'conversationId',
+  );
+  @override
+  late final GeneratedColumn<int> conversationId = GeneratedColumn<int>(
+    'conversation_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES conversations (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _sessionTitleMeta = const VerificationMeta(
+    'sessionTitle',
+  );
+  @override
+  late final GeneratedColumn<String> sessionTitle = GeneratedColumn<String>(
+    'session_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _projectPathMeta = const VerificationMeta(
+    'projectPath',
+  );
+  @override
+  late final GeneratedColumn<String> projectPath = GeneratedColumn<String>(
+    'project_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _toolUseIdMeta = const VerificationMeta(
+    'toolUseId',
+  );
+  @override
+  late final GeneratedColumn<String> toolUseId = GeneratedColumn<String>(
+    'tool_use_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _toolMeta = const VerificationMeta('tool');
+  @override
+  late final GeneratedColumn<String> tool = GeneratedColumn<String>(
+    'tool',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _commandMeta = const VerificationMeta(
+    'command',
+  );
+  @override
+  late final GeneratedColumn<String> command = GeneratedColumn<String>(
+    'command',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<String> level = GeneratedColumn<String>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _decidedByMeta = const VerificationMeta(
+    'decidedBy',
+  );
+  @override
+  late final GeneratedColumn<String> decidedBy = GeneratedColumn<String>(
+    'decided_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _outcomeMeta = const VerificationMeta(
+    'outcome',
+  );
+  @override
+  late final GeneratedColumn<String> outcome = GeneratedColumn<String>(
+    'outcome',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ruleMeta = const VerificationMeta('rule');
+  @override
+  late final GeneratedColumn<String> rule = GeneratedColumn<String>(
+    'rule',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _verdictMeta = const VerificationMeta(
+    'verdict',
+  );
+  @override
+  late final GeneratedColumn<String> verdict = GeneratedColumn<String>(
+    'verdict',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _riskMeta = const VerificationMeta('risk');
+  @override
+  late final GeneratedColumn<String> risk = GeneratedColumn<String>(
+    'risk',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tokensMeta = const VerificationMeta('tokens');
+  @override
+  late final GeneratedColumn<int> tokens = GeneratedColumn<int>(
+    'tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sessionId,
+    conversationId,
+    sessionTitle,
+    projectPath,
+    toolUseId,
+    tool,
+    command,
+    category,
+    level,
+    decidedBy,
+    outcome,
+    rule,
+    verdict,
+    reason,
+    risk,
+    tokens,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'permission_decisions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PermissionDecisionRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    }
+    if (data.containsKey('conversation_id')) {
+      context.handle(
+        _conversationIdMeta,
+        conversationId.isAcceptableOrUnknown(
+          data['conversation_id']!,
+          _conversationIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('session_title')) {
+      context.handle(
+        _sessionTitleMeta,
+        sessionTitle.isAcceptableOrUnknown(
+          data['session_title']!,
+          _sessionTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('project_path')) {
+      context.handle(
+        _projectPathMeta,
+        projectPath.isAcceptableOrUnknown(
+          data['project_path']!,
+          _projectPathMeta,
+        ),
+      );
+    }
+    if (data.containsKey('tool_use_id')) {
+      context.handle(
+        _toolUseIdMeta,
+        toolUseId.isAcceptableOrUnknown(data['tool_use_id']!, _toolUseIdMeta),
+      );
+    }
+    if (data.containsKey('tool')) {
+      context.handle(
+        _toolMeta,
+        tool.isAcceptableOrUnknown(data['tool']!, _toolMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toolMeta);
+    }
+    if (data.containsKey('command')) {
+      context.handle(
+        _commandMeta,
+        command.isAcceptableOrUnknown(data['command']!, _commandMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_commandMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_levelMeta);
+    }
+    if (data.containsKey('decided_by')) {
+      context.handle(
+        _decidedByMeta,
+        decidedBy.isAcceptableOrUnknown(data['decided_by']!, _decidedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_decidedByMeta);
+    }
+    if (data.containsKey('outcome')) {
+      context.handle(
+        _outcomeMeta,
+        outcome.isAcceptableOrUnknown(data['outcome']!, _outcomeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_outcomeMeta);
+    }
+    if (data.containsKey('rule')) {
+      context.handle(
+        _ruleMeta,
+        rule.isAcceptableOrUnknown(data['rule']!, _ruleMeta),
+      );
+    }
+    if (data.containsKey('verdict')) {
+      context.handle(
+        _verdictMeta,
+        verdict.isAcceptableOrUnknown(data['verdict']!, _verdictMeta),
+      );
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    }
+    if (data.containsKey('risk')) {
+      context.handle(
+        _riskMeta,
+        risk.isAcceptableOrUnknown(data['risk']!, _riskMeta),
+      );
+    }
+    if (data.containsKey('tokens')) {
+      context.handle(
+        _tokensMeta,
+        tokens.isAcceptableOrUnknown(data['tokens']!, _tokensMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PermissionDecisionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PermissionDecisionRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      ),
+      conversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}conversation_id'],
+      ),
+      sessionTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_title'],
+      )!,
+      projectPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_path'],
+      ),
+      toolUseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tool_use_id'],
+      ),
+      tool: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tool'],
+      )!,
+      command: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}command'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}level'],
+      )!,
+      decidedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}decided_by'],
+      )!,
+      outcome: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}outcome'],
+      )!,
+      rule: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rule'],
+      ),
+      verdict: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}verdict'],
+      ),
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      ),
+      risk: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}risk'],
+      ),
+      tokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tokens'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PermissionDecisionsTable createAlias(String alias) {
+    return $PermissionDecisionsTable(attachedDatabase, alias);
+  }
+}
+
+class PermissionDecisionRow extends DataClass
+    implements Insertable<PermissionDecisionRow> {
+  final int id;
+
+  /// The session of the action; null for a VIBE ([conversationId]).
+  final String? sessionId;
+
+  /// The conversation of a VIBE; null for a session.
+  final int? conversationId;
+
+  /// What the screens call the run ("SPEC-031 · Pagamento com Stripe").
+  final String sessionTitle;
+
+  /// The workspace's root, for "N neste projeto".
+  final String? projectPath;
+
+  /// The tool call it answered (the timeline's seal); null when unknown.
+  final String? toolUseId;
+
+  /// `Bash`, `Write`… as the provider names it.
+  final String tool;
+
+  /// The action with every secret masked (SPEC-085 R8).
+  final String command;
+
+  /// `ActionCategory.id` of the decisive part.
+  final String category;
+
+  /// `PermissionLevel.key`.
+  final String level;
+
+  /// `DecidedBy.key`: `regra`, `conferente` or `pessoa`.
+  final String decidedBy;
+
+  /// `DecisionOutcome.key`: `liberou`, `aprovou`, `negou`, `recusou`.
+  final String outcome;
+
+  /// The rule that decided (HUMAN ONLY), when known.
+  final String? rule;
+
+  /// `CheckVerdict.name` of the conferente; null when it was not asked.
+  final String? verdict;
+  final String? reason;
+  final String? risk;
+
+  /// Tokens the conferente spent on it (0 = none or reused).
+  final int tokens;
+  final DateTime createdAt;
+  const PermissionDecisionRow({
+    required this.id,
+    this.sessionId,
+    this.conversationId,
+    required this.sessionTitle,
+    this.projectPath,
+    this.toolUseId,
+    required this.tool,
+    required this.command,
+    required this.category,
+    required this.level,
+    required this.decidedBy,
+    required this.outcome,
+    this.rule,
+    this.verdict,
+    this.reason,
+    this.risk,
+    required this.tokens,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || sessionId != null) {
+      map['session_id'] = Variable<String>(sessionId);
+    }
+    if (!nullToAbsent || conversationId != null) {
+      map['conversation_id'] = Variable<int>(conversationId);
+    }
+    map['session_title'] = Variable<String>(sessionTitle);
+    if (!nullToAbsent || projectPath != null) {
+      map['project_path'] = Variable<String>(projectPath);
+    }
+    if (!nullToAbsent || toolUseId != null) {
+      map['tool_use_id'] = Variable<String>(toolUseId);
+    }
+    map['tool'] = Variable<String>(tool);
+    map['command'] = Variable<String>(command);
+    map['category'] = Variable<String>(category);
+    map['level'] = Variable<String>(level);
+    map['decided_by'] = Variable<String>(decidedBy);
+    map['outcome'] = Variable<String>(outcome);
+    if (!nullToAbsent || rule != null) {
+      map['rule'] = Variable<String>(rule);
+    }
+    if (!nullToAbsent || verdict != null) {
+      map['verdict'] = Variable<String>(verdict);
+    }
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>(reason);
+    }
+    if (!nullToAbsent || risk != null) {
+      map['risk'] = Variable<String>(risk);
+    }
+    map['tokens'] = Variable<int>(tokens);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PermissionDecisionsCompanion toCompanion(bool nullToAbsent) {
+    return PermissionDecisionsCompanion(
+      id: Value(id),
+      sessionId: sessionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sessionId),
+      conversationId: conversationId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(conversationId),
+      sessionTitle: Value(sessionTitle),
+      projectPath: projectPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(projectPath),
+      toolUseId: toolUseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toolUseId),
+      tool: Value(tool),
+      command: Value(command),
+      category: Value(category),
+      level: Value(level),
+      decidedBy: Value(decidedBy),
+      outcome: Value(outcome),
+      rule: rule == null && nullToAbsent ? const Value.absent() : Value(rule),
+      verdict: verdict == null && nullToAbsent
+          ? const Value.absent()
+          : Value(verdict),
+      reason: reason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reason),
+      risk: risk == null && nullToAbsent ? const Value.absent() : Value(risk),
+      tokens: Value(tokens),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PermissionDecisionRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PermissionDecisionRow(
+      id: serializer.fromJson<int>(json['id']),
+      sessionId: serializer.fromJson<String?>(json['sessionId']),
+      conversationId: serializer.fromJson<int?>(json['conversationId']),
+      sessionTitle: serializer.fromJson<String>(json['sessionTitle']),
+      projectPath: serializer.fromJson<String?>(json['projectPath']),
+      toolUseId: serializer.fromJson<String?>(json['toolUseId']),
+      tool: serializer.fromJson<String>(json['tool']),
+      command: serializer.fromJson<String>(json['command']),
+      category: serializer.fromJson<String>(json['category']),
+      level: serializer.fromJson<String>(json['level']),
+      decidedBy: serializer.fromJson<String>(json['decidedBy']),
+      outcome: serializer.fromJson<String>(json['outcome']),
+      rule: serializer.fromJson<String?>(json['rule']),
+      verdict: serializer.fromJson<String?>(json['verdict']),
+      reason: serializer.fromJson<String?>(json['reason']),
+      risk: serializer.fromJson<String?>(json['risk']),
+      tokens: serializer.fromJson<int>(json['tokens']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'sessionId': serializer.toJson<String?>(sessionId),
+      'conversationId': serializer.toJson<int?>(conversationId),
+      'sessionTitle': serializer.toJson<String>(sessionTitle),
+      'projectPath': serializer.toJson<String?>(projectPath),
+      'toolUseId': serializer.toJson<String?>(toolUseId),
+      'tool': serializer.toJson<String>(tool),
+      'command': serializer.toJson<String>(command),
+      'category': serializer.toJson<String>(category),
+      'level': serializer.toJson<String>(level),
+      'decidedBy': serializer.toJson<String>(decidedBy),
+      'outcome': serializer.toJson<String>(outcome),
+      'rule': serializer.toJson<String?>(rule),
+      'verdict': serializer.toJson<String?>(verdict),
+      'reason': serializer.toJson<String?>(reason),
+      'risk': serializer.toJson<String?>(risk),
+      'tokens': serializer.toJson<int>(tokens),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PermissionDecisionRow copyWith({
+    int? id,
+    Value<String?> sessionId = const Value.absent(),
+    Value<int?> conversationId = const Value.absent(),
+    String? sessionTitle,
+    Value<String?> projectPath = const Value.absent(),
+    Value<String?> toolUseId = const Value.absent(),
+    String? tool,
+    String? command,
+    String? category,
+    String? level,
+    String? decidedBy,
+    String? outcome,
+    Value<String?> rule = const Value.absent(),
+    Value<String?> verdict = const Value.absent(),
+    Value<String?> reason = const Value.absent(),
+    Value<String?> risk = const Value.absent(),
+    int? tokens,
+    DateTime? createdAt,
+  }) => PermissionDecisionRow(
+    id: id ?? this.id,
+    sessionId: sessionId.present ? sessionId.value : this.sessionId,
+    conversationId: conversationId.present
+        ? conversationId.value
+        : this.conversationId,
+    sessionTitle: sessionTitle ?? this.sessionTitle,
+    projectPath: projectPath.present ? projectPath.value : this.projectPath,
+    toolUseId: toolUseId.present ? toolUseId.value : this.toolUseId,
+    tool: tool ?? this.tool,
+    command: command ?? this.command,
+    category: category ?? this.category,
+    level: level ?? this.level,
+    decidedBy: decidedBy ?? this.decidedBy,
+    outcome: outcome ?? this.outcome,
+    rule: rule.present ? rule.value : this.rule,
+    verdict: verdict.present ? verdict.value : this.verdict,
+    reason: reason.present ? reason.value : this.reason,
+    risk: risk.present ? risk.value : this.risk,
+    tokens: tokens ?? this.tokens,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  PermissionDecisionRow copyWithCompanion(PermissionDecisionsCompanion data) {
+    return PermissionDecisionRow(
+      id: data.id.present ? data.id.value : this.id,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      conversationId: data.conversationId.present
+          ? data.conversationId.value
+          : this.conversationId,
+      sessionTitle: data.sessionTitle.present
+          ? data.sessionTitle.value
+          : this.sessionTitle,
+      projectPath: data.projectPath.present
+          ? data.projectPath.value
+          : this.projectPath,
+      toolUseId: data.toolUseId.present ? data.toolUseId.value : this.toolUseId,
+      tool: data.tool.present ? data.tool.value : this.tool,
+      command: data.command.present ? data.command.value : this.command,
+      category: data.category.present ? data.category.value : this.category,
+      level: data.level.present ? data.level.value : this.level,
+      decidedBy: data.decidedBy.present ? data.decidedBy.value : this.decidedBy,
+      outcome: data.outcome.present ? data.outcome.value : this.outcome,
+      rule: data.rule.present ? data.rule.value : this.rule,
+      verdict: data.verdict.present ? data.verdict.value : this.verdict,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      risk: data.risk.present ? data.risk.value : this.risk,
+      tokens: data.tokens.present ? data.tokens.value : this.tokens,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PermissionDecisionRow(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('sessionTitle: $sessionTitle, ')
+          ..write('projectPath: $projectPath, ')
+          ..write('toolUseId: $toolUseId, ')
+          ..write('tool: $tool, ')
+          ..write('command: $command, ')
+          ..write('category: $category, ')
+          ..write('level: $level, ')
+          ..write('decidedBy: $decidedBy, ')
+          ..write('outcome: $outcome, ')
+          ..write('rule: $rule, ')
+          ..write('verdict: $verdict, ')
+          ..write('reason: $reason, ')
+          ..write('risk: $risk, ')
+          ..write('tokens: $tokens, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    sessionId,
+    conversationId,
+    sessionTitle,
+    projectPath,
+    toolUseId,
+    tool,
+    command,
+    category,
+    level,
+    decidedBy,
+    outcome,
+    rule,
+    verdict,
+    reason,
+    risk,
+    tokens,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PermissionDecisionRow &&
+          other.id == this.id &&
+          other.sessionId == this.sessionId &&
+          other.conversationId == this.conversationId &&
+          other.sessionTitle == this.sessionTitle &&
+          other.projectPath == this.projectPath &&
+          other.toolUseId == this.toolUseId &&
+          other.tool == this.tool &&
+          other.command == this.command &&
+          other.category == this.category &&
+          other.level == this.level &&
+          other.decidedBy == this.decidedBy &&
+          other.outcome == this.outcome &&
+          other.rule == this.rule &&
+          other.verdict == this.verdict &&
+          other.reason == this.reason &&
+          other.risk == this.risk &&
+          other.tokens == this.tokens &&
+          other.createdAt == this.createdAt);
+}
+
+class PermissionDecisionsCompanion
+    extends UpdateCompanion<PermissionDecisionRow> {
+  final Value<int> id;
+  final Value<String?> sessionId;
+  final Value<int?> conversationId;
+  final Value<String> sessionTitle;
+  final Value<String?> projectPath;
+  final Value<String?> toolUseId;
+  final Value<String> tool;
+  final Value<String> command;
+  final Value<String> category;
+  final Value<String> level;
+  final Value<String> decidedBy;
+  final Value<String> outcome;
+  final Value<String?> rule;
+  final Value<String?> verdict;
+  final Value<String?> reason;
+  final Value<String?> risk;
+  final Value<int> tokens;
+  final Value<DateTime> createdAt;
+  const PermissionDecisionsCompanion({
+    this.id = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.conversationId = const Value.absent(),
+    this.sessionTitle = const Value.absent(),
+    this.projectPath = const Value.absent(),
+    this.toolUseId = const Value.absent(),
+    this.tool = const Value.absent(),
+    this.command = const Value.absent(),
+    this.category = const Value.absent(),
+    this.level = const Value.absent(),
+    this.decidedBy = const Value.absent(),
+    this.outcome = const Value.absent(),
+    this.rule = const Value.absent(),
+    this.verdict = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.risk = const Value.absent(),
+    this.tokens = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PermissionDecisionsCompanion.insert({
+    this.id = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.conversationId = const Value.absent(),
+    this.sessionTitle = const Value.absent(),
+    this.projectPath = const Value.absent(),
+    this.toolUseId = const Value.absent(),
+    required String tool,
+    required String command,
+    required String category,
+    required String level,
+    required String decidedBy,
+    required String outcome,
+    this.rule = const Value.absent(),
+    this.verdict = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.risk = const Value.absent(),
+    this.tokens = const Value.absent(),
+    required DateTime createdAt,
+  }) : tool = Value(tool),
+       command = Value(command),
+       category = Value(category),
+       level = Value(level),
+       decidedBy = Value(decidedBy),
+       outcome = Value(outcome),
+       createdAt = Value(createdAt);
+  static Insertable<PermissionDecisionRow> custom({
+    Expression<int>? id,
+    Expression<String>? sessionId,
+    Expression<int>? conversationId,
+    Expression<String>? sessionTitle,
+    Expression<String>? projectPath,
+    Expression<String>? toolUseId,
+    Expression<String>? tool,
+    Expression<String>? command,
+    Expression<String>? category,
+    Expression<String>? level,
+    Expression<String>? decidedBy,
+    Expression<String>? outcome,
+    Expression<String>? rule,
+    Expression<String>? verdict,
+    Expression<String>? reason,
+    Expression<String>? risk,
+    Expression<int>? tokens,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sessionId != null) 'session_id': sessionId,
+      if (conversationId != null) 'conversation_id': conversationId,
+      if (sessionTitle != null) 'session_title': sessionTitle,
+      if (projectPath != null) 'project_path': projectPath,
+      if (toolUseId != null) 'tool_use_id': toolUseId,
+      if (tool != null) 'tool': tool,
+      if (command != null) 'command': command,
+      if (category != null) 'category': category,
+      if (level != null) 'level': level,
+      if (decidedBy != null) 'decided_by': decidedBy,
+      if (outcome != null) 'outcome': outcome,
+      if (rule != null) 'rule': rule,
+      if (verdict != null) 'verdict': verdict,
+      if (reason != null) 'reason': reason,
+      if (risk != null) 'risk': risk,
+      if (tokens != null) 'tokens': tokens,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PermissionDecisionsCompanion copyWith({
+    Value<int>? id,
+    Value<String?>? sessionId,
+    Value<int?>? conversationId,
+    Value<String>? sessionTitle,
+    Value<String?>? projectPath,
+    Value<String?>? toolUseId,
+    Value<String>? tool,
+    Value<String>? command,
+    Value<String>? category,
+    Value<String>? level,
+    Value<String>? decidedBy,
+    Value<String>? outcome,
+    Value<String?>? rule,
+    Value<String?>? verdict,
+    Value<String?>? reason,
+    Value<String?>? risk,
+    Value<int>? tokens,
+    Value<DateTime>? createdAt,
+  }) {
+    return PermissionDecisionsCompanion(
+      id: id ?? this.id,
+      sessionId: sessionId ?? this.sessionId,
+      conversationId: conversationId ?? this.conversationId,
+      sessionTitle: sessionTitle ?? this.sessionTitle,
+      projectPath: projectPath ?? this.projectPath,
+      toolUseId: toolUseId ?? this.toolUseId,
+      tool: tool ?? this.tool,
+      command: command ?? this.command,
+      category: category ?? this.category,
+      level: level ?? this.level,
+      decidedBy: decidedBy ?? this.decidedBy,
+      outcome: outcome ?? this.outcome,
+      rule: rule ?? this.rule,
+      verdict: verdict ?? this.verdict,
+      reason: reason ?? this.reason,
+      risk: risk ?? this.risk,
+      tokens: tokens ?? this.tokens,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (conversationId.present) {
+      map['conversation_id'] = Variable<int>(conversationId.value);
+    }
+    if (sessionTitle.present) {
+      map['session_title'] = Variable<String>(sessionTitle.value);
+    }
+    if (projectPath.present) {
+      map['project_path'] = Variable<String>(projectPath.value);
+    }
+    if (toolUseId.present) {
+      map['tool_use_id'] = Variable<String>(toolUseId.value);
+    }
+    if (tool.present) {
+      map['tool'] = Variable<String>(tool.value);
+    }
+    if (command.present) {
+      map['command'] = Variable<String>(command.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (level.present) {
+      map['level'] = Variable<String>(level.value);
+    }
+    if (decidedBy.present) {
+      map['decided_by'] = Variable<String>(decidedBy.value);
+    }
+    if (outcome.present) {
+      map['outcome'] = Variable<String>(outcome.value);
+    }
+    if (rule.present) {
+      map['rule'] = Variable<String>(rule.value);
+    }
+    if (verdict.present) {
+      map['verdict'] = Variable<String>(verdict.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (risk.present) {
+      map['risk'] = Variable<String>(risk.value);
+    }
+    if (tokens.present) {
+      map['tokens'] = Variable<int>(tokens.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PermissionDecisionsCompanion(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('sessionTitle: $sessionTitle, ')
+          ..write('projectPath: $projectPath, ')
+          ..write('toolUseId: $toolUseId, ')
+          ..write('tool: $tool, ')
+          ..write('command: $command, ')
+          ..write('category: $category, ')
+          ..write('level: $level, ')
+          ..write('decidedBy: $decidedBy, ')
+          ..write('outcome: $outcome, ')
+          ..write('rule: $rule, ')
+          ..write('verdict: $verdict, ')
+          ..write('reason: $reason, ')
+          ..write('risk: $risk, ')
+          ..write('tokens: $tokens, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $NeedSnoozesTable extends NeedSnoozes
     with TableInfo<$NeedSnoozesTable, NeedSnoozeRow> {
   @override
@@ -27686,6 +28761,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PermissionRulesTable permissionRules = $PermissionRulesTable(
     this,
   );
+  late final $PermissionDecisionsTable permissionDecisions =
+      $PermissionDecisionsTable(this);
   late final $NeedSnoozesTable needSnoozes = $NeedSnoozesTable(this);
   late final Index runContextsSession = Index(
     'run_contexts_session',
@@ -27739,6 +28816,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'bug_suspicions_scan',
     'CREATE INDEX bug_suspicions_scan ON bug_suspicions (scan_id)',
   );
+  late final Index permissionDecisionsAt = Index(
+    'permission_decisions_at',
+    'CREATE INDEX permission_decisions_at ON permission_decisions (created_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -27782,6 +28863,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bugFindings,
     bugSuspicions,
     permissionRules,
+    permissionDecisions,
     needSnoozes,
     runContextsSession,
     snippetsBodyHash,
@@ -27796,6 +28878,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bugFindingsScan,
     bugFindingsFingerprint,
     bugSuspicionsScan,
+    permissionDecisionsAt,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -28148,6 +29231,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('bug_suspicions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('permission_decisions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'conversations',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('permission_decisions', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -33978,6 +35075,30 @@ final class $$SessionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $PermissionDecisionsTable,
+    List<PermissionDecisionRow>
+  >
+  _permissionDecisionsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.permissionDecisions,
+        aliasName: 'sessions__id__permission_decisions__session_id',
+      );
+
+  $$PermissionDecisionsTableProcessedTableManager get permissionDecisionsRefs {
+    final manager = $$PermissionDecisionsTableTableManager(
+      $_db,
+      $_db.permissionDecisions,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _permissionDecisionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SessionsTableFilterComposer
@@ -34388,6 +35509,31 @@ class $$SessionsTableFilterComposer
           }) => $$RestorePointsTableFilterComposer(
             $db: $db,
             $table: $db.restorePoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> permissionDecisionsRefs(
+    Expression<bool> Function($$PermissionDecisionsTableFilterComposer f) f,
+  ) {
+    final $$PermissionDecisionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.permissionDecisions,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PermissionDecisionsTableFilterComposer(
+            $db: $db,
+            $table: $db.permissionDecisions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -34994,6 +36140,32 @@ class $$SessionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> permissionDecisionsRefs<T extends Object>(
+    Expression<T> Function($$PermissionDecisionsTableAnnotationComposer a) f,
+  ) {
+    final $$PermissionDecisionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.permissionDecisions,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$PermissionDecisionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.permissionDecisions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$SessionsTableTableManager
@@ -35022,6 +36194,7 @@ class $$SessionsTableTableManager
             bool snippetsRefs,
             bool usageEntriesRefs,
             bool restorePointsRefs,
+            bool permissionDecisionsRefs,
           })
         > {
   $$SessionsTableTableManager(_$AppDatabase db, $SessionsTable table)
@@ -35177,6 +36350,7 @@ class $$SessionsTableTableManager
                 snippetsRefs = false,
                 usageEntriesRefs = false,
                 restorePointsRefs = false,
+                permissionDecisionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -35189,6 +36363,7 @@ class $$SessionsTableTableManager
                     if (snippetsRefs) db.snippets,
                     if (usageEntriesRefs) db.usageEntries,
                     if (restorePointsRefs) db.restorePoints,
+                    if (permissionDecisionsRefs) db.permissionDecisions,
                   ],
                   addJoins:
                       <
@@ -35423,6 +36598,27 @@ class $$SessionsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (permissionDecisionsRefs)
+                        await $_getPrefetchedData<
+                          Session,
+                          $SessionsTable,
+                          PermissionDecisionRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionsTableReferences
+                              ._permissionDecisionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).permissionDecisionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.sessionId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -35456,6 +36652,7 @@ typedef $$SessionsTableProcessedTableManager =
         bool snippetsRefs,
         bool usageEntriesRefs,
         bool restorePointsRefs,
+        bool permissionDecisionsRefs,
       })
     >;
 typedef $$SessionEventsTableCreateCompanionBuilder =
@@ -35953,6 +37150,30 @@ final class $$ConversationsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $PermissionDecisionsTable,
+    List<PermissionDecisionRow>
+  >
+  _permissionDecisionsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.permissionDecisions,
+        aliasName: 'conversations__id__permission_decisions__conversation_id',
+      );
+
+  $$PermissionDecisionsTableProcessedTableManager get permissionDecisionsRefs {
+    final manager = $$PermissionDecisionsTableTableManager(
+      $_db,
+      $_db.permissionDecisions,
+    ).filter((f) => f.conversationId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _permissionDecisionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ConversationsTableFilterComposer
@@ -36191,6 +37412,31 @@ class $$ConversationsTableFilterComposer
           }) => $$RestorePointsTableFilterComposer(
             $db: $db,
             $table: $db.restorePoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> permissionDecisionsRefs(
+    Expression<bool> Function($$PermissionDecisionsTableFilterComposer f) f,
+  ) {
+    final $$PermissionDecisionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.permissionDecisions,
+      getReferencedColumn: (t) => t.conversationId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PermissionDecisionsTableFilterComposer(
+            $db: $db,
+            $table: $db.permissionDecisions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -36568,6 +37814,32 @@ class $$ConversationsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> permissionDecisionsRefs<T extends Object>(
+    Expression<T> Function($$PermissionDecisionsTableAnnotationComposer a) f,
+  ) {
+    final $$PermissionDecisionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.permissionDecisions,
+          getReferencedColumn: (t) => t.conversationId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$PermissionDecisionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.permissionDecisions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$ConversationsTableTableManager
@@ -36590,6 +37862,7 @@ class $$ConversationsTableTableManager
             bool snippetsRefs,
             bool usageEntriesRefs,
             bool restorePointsRefs,
+            bool permissionDecisionsRefs,
           })
         > {
   $$ConversationsTableTableManager(_$AppDatabase db, $ConversationsTable table)
@@ -36707,6 +37980,7 @@ class $$ConversationsTableTableManager
                 snippetsRefs = false,
                 usageEntriesRefs = false,
                 restorePointsRefs = false,
+                permissionDecisionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -36715,6 +37989,7 @@ class $$ConversationsTableTableManager
                     if (snippetsRefs) db.snippets,
                     if (usageEntriesRefs) db.usageEntries,
                     if (restorePointsRefs) db.restorePoints,
+                    if (permissionDecisionsRefs) db.permissionDecisions,
                   ],
                   addJoins:
                       <
@@ -36843,6 +38118,27 @@ class $$ConversationsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (permissionDecisionsRefs)
+                        await $_getPrefetchedData<
+                          Conversation,
+                          $ConversationsTable,
+                          PermissionDecisionRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ConversationsTableReferences
+                              ._permissionDecisionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ConversationsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).permissionDecisionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.conversationId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -36870,6 +38166,7 @@ typedef $$ConversationsTableProcessedTableManager =
         bool snippetsRefs,
         bool usageEntriesRefs,
         bool restorePointsRefs,
+        bool permissionDecisionsRefs,
       })
     >;
 typedef $$ConversationEventsTableCreateCompanionBuilder =
@@ -41074,6 +42371,7 @@ typedef $$SpecDuelsTableCreateCompanionBuilder = SpecDuelsCompanion Function({
   Value<String> state,
   Value<String?> chosen,
   Value<DateTime> createdAt,
+  Value<String?> verdict,
 });
 typedef $$SpecDuelsTableUpdateCompanionBuilder = SpecDuelsCompanion Function({
   Value<int> id,
@@ -41091,6 +42389,7 @@ typedef $$SpecDuelsTableUpdateCompanionBuilder = SpecDuelsCompanion Function({
   Value<String> state,
   Value<String?> chosen,
   Value<DateTime> createdAt,
+  Value<String?> verdict,
 });
 
 final class $$SpecDuelsTableReferences
@@ -41191,6 +42490,11 @@ class $$SpecDuelsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get verdict => $composableBuilder(
+    column: $table.verdict,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -41297,6 +42601,11 @@ class $$SpecDuelsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get verdict => $composableBuilder(
+    column: $table.verdict,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SpecsTableOrderingComposer get specId {
     final $$SpecsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -41372,6 +42681,9 @@ class $$SpecDuelsTableAnnotationComposer
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
+  GeneratedColumn<String> get verdict =>
+      $composableBuilder(column: $table.verdict, builder: (column) => column);
+
   $$SpecsTableAnnotationComposer get specId {
     final $$SpecsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -41439,6 +42751,7 @@ class $$SpecDuelsTableTableManager
                 Value<String> state = const Value.absent(),
                 Value<String?> chosen = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> verdict = const Value.absent(),
               }) => SpecDuelsCompanion(
                 id: id,
                 specId: specId,
@@ -41455,6 +42768,7 @@ class $$SpecDuelsTableTableManager
                 state: state,
                 chosen: chosen,
                 createdAt: createdAt,
+                verdict: verdict,
               ),
           createCompanionCallback:
               ({
@@ -41473,6 +42787,7 @@ class $$SpecDuelsTableTableManager
                 Value<String> state = const Value.absent(),
                 Value<String?> chosen = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> verdict = const Value.absent(),
               }) => SpecDuelsCompanion.insert(
                 id: id,
                 specId: specId,
@@ -41489,6 +42804,7 @@ class $$SpecDuelsTableTableManager
                 state: state,
                 chosen: chosen,
                 createdAt: createdAt,
+                verdict: verdict,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -50362,6 +51678,670 @@ typedef $$PermissionRulesTableProcessedTableManager =
       PermissionRuleRow,
       PrefetchHooks Function()
     >;
+typedef $$PermissionDecisionsTableCreateCompanionBuilder =
+    PermissionDecisionsCompanion Function({
+      Value<int> id,
+      Value<String?> sessionId,
+      Value<int?> conversationId,
+      Value<String> sessionTitle,
+      Value<String?> projectPath,
+      Value<String?> toolUseId,
+      required String tool,
+      required String command,
+      required String category,
+      required String level,
+      required String decidedBy,
+      required String outcome,
+      Value<String?> rule,
+      Value<String?> verdict,
+      Value<String?> reason,
+      Value<String?> risk,
+      Value<int> tokens,
+      required DateTime createdAt,
+    });
+typedef $$PermissionDecisionsTableUpdateCompanionBuilder =
+    PermissionDecisionsCompanion Function({
+      Value<int> id,
+      Value<String?> sessionId,
+      Value<int?> conversationId,
+      Value<String> sessionTitle,
+      Value<String?> projectPath,
+      Value<String?> toolUseId,
+      Value<String> tool,
+      Value<String> command,
+      Value<String> category,
+      Value<String> level,
+      Value<String> decidedBy,
+      Value<String> outcome,
+      Value<String?> rule,
+      Value<String?> verdict,
+      Value<String?> reason,
+      Value<String?> risk,
+      Value<int> tokens,
+      Value<DateTime> createdAt,
+    });
+
+final class $$PermissionDecisionsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $PermissionDecisionsTable,
+          PermissionDecisionRow
+        > {
+  $$PermissionDecisionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SessionsTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessions.createAlias('permission_decisions__session_id__sessions__id');
+
+  $$SessionsTableProcessedTableManager? get sessionId {
+    final $_column = $_itemColumn<String>('session_id');
+    if ($_column == null) return null;
+    final manager = $$SessionsTableTableManager(
+      $_db,
+      $_db.sessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ConversationsTable _conversationIdTable(_$AppDatabase db) => db
+      .conversations
+      .createAlias('permission_decisions__conversation_id__conversations__id');
+
+  $$ConversationsTableProcessedTableManager? get conversationId {
+    final $_column = $_itemColumn<int>('conversation_id');
+    if ($_column == null) return null;
+    final manager = $$ConversationsTableTableManager(
+      $_db,
+      $_db.conversations,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_conversationIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PermissionDecisionsTableFilterComposer
+    extends Composer<_$AppDatabase, $PermissionDecisionsTable> {
+  $$PermissionDecisionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sessionTitle => $composableBuilder(
+    column: $table.sessionTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectPath => $composableBuilder(
+    column: $table.projectPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toolUseId => $composableBuilder(
+    column: $table.toolUseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tool => $composableBuilder(
+    column: $table.tool,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get command => $composableBuilder(
+    column: $table.command,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get decidedBy => $composableBuilder(
+    column: $table.decidedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outcome => $composableBuilder(
+    column: $table.outcome,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rule => $composableBuilder(
+    column: $table.rule,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get verdict => $composableBuilder(
+    column: $table.verdict,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get risk => $composableBuilder(
+    column: $table.risk,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get tokens => $composableBuilder(
+    column: $table.tokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionsTableFilterComposer get sessionId {
+    final $$SessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ConversationsTableFilterComposer get conversationId {
+    final $$ConversationsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.conversationId,
+      referencedTable: $db.conversations,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ConversationsTableFilterComposer(
+            $db: $db,
+            $table: $db.conversations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PermissionDecisionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PermissionDecisionsTable> {
+  $$PermissionDecisionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sessionTitle => $composableBuilder(
+    column: $table.sessionTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectPath => $composableBuilder(
+    column: $table.projectPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toolUseId => $composableBuilder(
+    column: $table.toolUseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tool => $composableBuilder(
+    column: $table.tool,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get command => $composableBuilder(
+    column: $table.command,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get decidedBy => $composableBuilder(
+    column: $table.decidedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outcome => $composableBuilder(
+    column: $table.outcome,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rule => $composableBuilder(
+    column: $table.rule,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get verdict => $composableBuilder(
+    column: $table.verdict,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get risk => $composableBuilder(
+    column: $table.risk,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get tokens => $composableBuilder(
+    column: $table.tokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionsTableOrderingComposer get sessionId {
+    final $$SessionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ConversationsTableOrderingComposer get conversationId {
+    final $$ConversationsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.conversationId,
+      referencedTable: $db.conversations,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ConversationsTableOrderingComposer(
+            $db: $db,
+            $table: $db.conversations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PermissionDecisionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PermissionDecisionsTable> {
+  $$PermissionDecisionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionTitle => $composableBuilder(
+    column: $table.sessionTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get projectPath => $composableBuilder(
+    column: $table.projectPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get toolUseId =>
+      $composableBuilder(column: $table.toolUseId, builder: (column) => column);
+
+  GeneratedColumn<String> get tool =>
+      $composableBuilder(column: $table.tool, builder: (column) => column);
+
+  GeneratedColumn<String> get command =>
+      $composableBuilder(column: $table.command, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
+
+  GeneratedColumn<String> get decidedBy =>
+      $composableBuilder(column: $table.decidedBy, builder: (column) => column);
+
+  GeneratedColumn<String> get outcome =>
+      $composableBuilder(column: $table.outcome, builder: (column) => column);
+
+  GeneratedColumn<String> get rule =>
+      $composableBuilder(column: $table.rule, builder: (column) => column);
+
+  GeneratedColumn<String> get verdict =>
+      $composableBuilder(column: $table.verdict, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<String> get risk =>
+      $composableBuilder(column: $table.risk, builder: (column) => column);
+
+  GeneratedColumn<int> get tokens =>
+      $composableBuilder(column: $table.tokens, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SessionsTableAnnotationComposer get sessionId {
+    final $$SessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ConversationsTableAnnotationComposer get conversationId {
+    final $$ConversationsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.conversationId,
+      referencedTable: $db.conversations,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ConversationsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.conversations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PermissionDecisionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PermissionDecisionsTable,
+          PermissionDecisionRow,
+          $$PermissionDecisionsTableFilterComposer,
+          $$PermissionDecisionsTableOrderingComposer,
+          $$PermissionDecisionsTableAnnotationComposer,
+          $$PermissionDecisionsTableCreateCompanionBuilder,
+          $$PermissionDecisionsTableUpdateCompanionBuilder,
+          (PermissionDecisionRow, $$PermissionDecisionsTableReferences),
+          PermissionDecisionRow,
+          PrefetchHooks Function({bool sessionId, bool conversationId})
+        > {
+  $$PermissionDecisionsTableTableManager(
+    _$AppDatabase db,
+    $PermissionDecisionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PermissionDecisionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PermissionDecisionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$PermissionDecisionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> sessionId = const Value.absent(),
+                Value<int?> conversationId = const Value.absent(),
+                Value<String> sessionTitle = const Value.absent(),
+                Value<String?> projectPath = const Value.absent(),
+                Value<String?> toolUseId = const Value.absent(),
+                Value<String> tool = const Value.absent(),
+                Value<String> command = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<String> level = const Value.absent(),
+                Value<String> decidedBy = const Value.absent(),
+                Value<String> outcome = const Value.absent(),
+                Value<String?> rule = const Value.absent(),
+                Value<String?> verdict = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+                Value<String?> risk = const Value.absent(),
+                Value<int> tokens = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => PermissionDecisionsCompanion(
+                id: id,
+                sessionId: sessionId,
+                conversationId: conversationId,
+                sessionTitle: sessionTitle,
+                projectPath: projectPath,
+                toolUseId: toolUseId,
+                tool: tool,
+                command: command,
+                category: category,
+                level: level,
+                decidedBy: decidedBy,
+                outcome: outcome,
+                rule: rule,
+                verdict: verdict,
+                reason: reason,
+                risk: risk,
+                tokens: tokens,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> sessionId = const Value.absent(),
+                Value<int?> conversationId = const Value.absent(),
+                Value<String> sessionTitle = const Value.absent(),
+                Value<String?> projectPath = const Value.absent(),
+                Value<String?> toolUseId = const Value.absent(),
+                required String tool,
+                required String command,
+                required String category,
+                required String level,
+                required String decidedBy,
+                required String outcome,
+                Value<String?> rule = const Value.absent(),
+                Value<String?> verdict = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+                Value<String?> risk = const Value.absent(),
+                Value<int> tokens = const Value.absent(),
+                required DateTime createdAt,
+              }) => PermissionDecisionsCompanion.insert(
+                id: id,
+                sessionId: sessionId,
+                conversationId: conversationId,
+                sessionTitle: sessionTitle,
+                projectPath: projectPath,
+                toolUseId: toolUseId,
+                tool: tool,
+                command: command,
+                category: category,
+                level: level,
+                decidedBy: decidedBy,
+                outcome: outcome,
+                rule: rule,
+                verdict: verdict,
+                reason: reason,
+                risk: risk,
+                tokens: tokens,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PermissionDecisionsTable, PermissionDecisionRow>(
+                    table,
+                  ),
+                  $$PermissionDecisionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false, conversationId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$PermissionDecisionsTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$PermissionDecisionsTableReferences
+                            ._sessionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (conversationId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.conversationId,
+                        referencedTable: $$PermissionDecisionsTableReferences
+                            ._conversationIdTable(db),
+                        referencedColumn: $$PermissionDecisionsTableReferences
+                            ._conversationIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PermissionDecisionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PermissionDecisionsTable,
+      PermissionDecisionRow,
+      $$PermissionDecisionsTableFilterComposer,
+      $$PermissionDecisionsTableOrderingComposer,
+      $$PermissionDecisionsTableAnnotationComposer,
+      $$PermissionDecisionsTableCreateCompanionBuilder,
+      $$PermissionDecisionsTableUpdateCompanionBuilder,
+      (PermissionDecisionRow, $$PermissionDecisionsTableReferences),
+      PermissionDecisionRow,
+      PrefetchHooks Function({bool sessionId, bool conversationId})
+    >;
 typedef $$NeedSnoozesTableCreateCompanionBuilder =
     NeedSnoozesCompanion Function({
       required String needKey,
@@ -50750,6 +52730,8 @@ class $AppDatabaseManager {
       $$BugSuspicionsTableTableManager(_db, _db.bugSuspicions);
   $$PermissionRulesTableTableManager get permissionRules =>
       $$PermissionRulesTableTableManager(_db, _db.permissionRules);
+  $$PermissionDecisionsTableTableManager get permissionDecisions =>
+      $$PermissionDecisionsTableTableManager(_db, _db.permissionDecisions);
   $$NeedSnoozesTableTableManager get needSnoozes =>
       $$NeedSnoozesTableTableManager(_db, _db.needSnoozes);
 }

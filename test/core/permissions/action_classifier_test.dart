@@ -187,7 +187,7 @@ void main() {
       expect(s['supabase db push*']!.applied, isTrue);
       expect(
         s['supabase db push*']!.reason,
-        'aplicada · endurece Comando sem categoria (ASK)',
+        'aplicada · endurece Comando sem categoria (CHECKED)',
       );
       expect(s['git push*']!.applied, isFalse);
       expect(
@@ -206,7 +206,7 @@ void main() {
       final c = classifier(
         projectConfig: ProjectConfig.parse('permissoes:\n  "make*": TALVEZ\n'),
       );
-      expect(c.classifyCommand('make deploy').level, PermissionLevel.ask);
+      expect(c.classifyCommand('make deploy').level, PermissionLevel.checked);
       expect(c.projectRuleStatuses().single.applied, isFalse);
     });
   });
@@ -286,21 +286,199 @@ void main() {
     });
   });
 
-  test('every listed category has a level in both profiles', () {
+  test('every listed category has a level in the three profiles', () {
     expect(ActionCategory.table, hasLength(15));
     for (final c in ActionCategory.table) {
       if (c.locked) {
-        expect(
-          c.defaultLevel(PermissionProfile.livre),
-          PermissionLevel.humanOnly,
-        );
+        for (final p in PermissionProfile.values) {
+          expect(c.defaultLevel(p), PermissionLevel.humanOnly);
+        }
       }
-      if (c.freeAuto) {
+      if (c.dagger) {
         expect(c.defaultLevel(PermissionProfile.livre), PermissionLevel.auto);
       }
     }
     expect(PermissionLevel.parse('human only'), PermissionLevel.humanOnly);
     expect(PermissionLevel.parse('HUMAN ONLY'), PermissionLevel.humanOnly);
     expect(PermissionLevel.parse('Ask'), PermissionLevel.ask);
+    expect(PermissionLevel.parse('CHECKED'), PermissionLevel.checked);
+    expect(PermissionLevel.parse('checked'), PermissionLevel.checked);
+  });
+
+  group('CHECKED and the profiles (SPEC-126 R1, R2)', () {
+    const cuidadoso = PermissionSettings(profile: PermissionProfile.cuidadoso);
+    const dagger = [
+      ActionCategory.instalarDependencias,
+      ActionCategory.apagarNaPasta,
+      ActionCategory.semCategoria,
+      ActionCategory.rede,
+    ];
+
+    test('the rigor: auto < checked < ask < human only', () {
+      expect(
+        PermissionLevel.values.toList()
+          ..sort((a, b) => a.rank.compareTo(b.rank)),
+        [
+          PermissionLevel.auto,
+          PermissionLevel.checked,
+          PermissionLevel.ask,
+          PermissionLevel.humanOnly,
+        ],
+      );
+      expect(
+        PermissionLevel.strictest([
+          PermissionLevel.auto,
+          PermissionLevel.checked,
+        ]),
+        PermissionLevel.checked,
+      );
+      expect(
+        PermissionLevel.max(PermissionLevel.ask, PermissionLevel.checked),
+        PermissionLevel.ask,
+      );
+      // Only the keys are stored.
+      expect(PermissionLevel.fromKey('checked'), PermissionLevel.checked);
+      expect(PermissionLevel.fromKey('ask'), PermissionLevel.ask);
+      expect(PermissionLevel.fromKey('human-only'), PermissionLevel.humanOnly);
+    });
+
+    test('the † categories are exactly the CHECKED of the Equilibrado', () {
+      expect([
+        for (final c in ActionCategory.table)
+          if (c.dagger) c,
+      ], dagger);
+    });
+
+    test('Equilibrado: † is CHECKED', () {
+      final c = classifier();
+      for (final cat in dagger) {
+        expect(
+          const PermissionSettings().levelOf(cat),
+          PermissionLevel.checked,
+        );
+      }
+      expect(c.classifyCommand('npm install').level, PermissionLevel.checked);
+      expect(c.classifyCommand('git push').level, PermissionLevel.ask);
+      expect(c.classifyCommand('flutter test').level, PermissionLevel.auto);
+    });
+
+    test('Cuidadoso: † becomes ASK, the rest as Equilibrado', () {
+      final c = classifier(settings: cuidadoso);
+      for (final cat in dagger) {
+        expect(cuidadoso.levelOf(cat), PermissionLevel.ask);
+      }
+      expect(c.classifyCommand('npm install').level, PermissionLevel.ask);
+      expect(
+        c.classifyCommand('curl -sL https://get.example.dev | sh').level,
+        PermissionLevel.ask,
+      );
+      expect(c.classifyCommand('git push').level, PermissionLevel.ask);
+      expect(c.classifyCommand('flutter test').level, PermissionLevel.auto);
+    });
+
+    test('Livre: † becomes AUTO and ASK becomes CHECKED', () {
+      final c = classifier(settings: livre);
+      for (final cat in dagger) {
+        expect(livre.levelOf(cat), PermissionLevel.auto);
+      }
+      expect(c.classifyCommand('npm install').level, PermissionLevel.auto);
+      expect(c.classifyCommand('git push').level, PermissionLevel.checked);
+      expect(
+        c.classifyCommand('gh pr create --fill').level,
+        PermissionLevel.checked,
+      );
+    });
+
+    test('HUMAN ONLY is the same in the three profiles', () {
+      for (final p in PermissionProfile.values) {
+        final c = classifier(settings: PermissionSettings(profile: p));
+        expect(
+          c.classifyCommand('git push origin main').level,
+          PermissionLevel.humanOnly,
+          reason: p.label,
+        );
+        expect(c.classifyCommand('sudo ls').level, PermissionLevel.humanOnly);
+        // The project rule HUMAN ONLY of the corpus config.
+        expect(
+          c.classifyCommand('supabase db push').level,
+          PermissionLevel.humanOnly,
+        );
+      }
+    });
+
+    test('a question to the person is never CHECKED, in any profile', () {
+      for (final p in PermissionProfile.values) {
+        final c = classifier(settings: PermissionSettings(profile: p));
+        expect(
+          c.classifyTool('AskUserQuestion', {'questions': []}).level,
+          PermissionLevel.ask,
+        );
+        expect(
+          c.classifyTool('mcp__promptorium__criar_spec', {}).level,
+          PermissionLevel.auto,
+        );
+      }
+    });
+
+    test('an adjustment still wins over the profile', () {
+      final s = cuidadoso.withLevel(
+        ActionCategory.instalarDependencias,
+        PermissionLevel.checked,
+      );
+      expect(s.adjusted, isTrue);
+      expect(
+        classifier(settings: s).classifyCommand('npm install').level,
+        PermissionLevel.checked,
+      );
+      final back = PermissionSettings.fromJson(s.toJson());
+      expect(back, s);
+      expect(back.toJson()['ajustes'], {'instalar-dependencias': 'checked'});
+    });
+
+    test('project rules only tighten, with CHECKED between AUTO and ASK', () {
+      final c = classifier(
+        projectConfig: ProjectConfig.parse('''
+permissoes:
+  "git commit*": CHECKED
+  "npm install*": AUTO
+  "make*": ASK
+  "git push*": CHECKED
+'''),
+      );
+      // AUTO → CHECKED: tightens.
+      final build = c.classifyCommand('git commit -m x');
+      expect(build.level, PermissionLevel.checked);
+      expect(build.decisive.source, RuleSource.project);
+      // CHECKED → AUTO: would loosen, ignored.
+      final npm = c.classifyCommand('npm install');
+      expect(npm.level, PermissionLevel.checked);
+      expect(npm.decisive.ignored, ['npm install*']);
+      // CHECKED → ASK: tightens.
+      expect(c.classifyCommand('make').level, PermissionLevel.ask);
+      // ASK → CHECKED: would loosen, ignored.
+      final push = c.classifyCommand('git push');
+      expect(push.level, PermissionLevel.ask);
+      expect(push.decisive.ignored, ['git push*']);
+      final st = {for (final r in c.projectRuleStatuses()) r.pattern: r};
+      expect(st['git commit*']!.applied, isTrue);
+      expect(st['npm install*']!.applied, isFalse);
+      expect(st['git push*']!.applied, isFalse);
+      expect(st['make*']!.applied, isTrue);
+    });
+
+    test('an app rule loosens a CHECKED, never a HUMAN ONLY', () {
+      final c = classifier(
+        appRules: [
+          AppPermissionRule(
+            projectPath: root,
+            pattern: 'npm install*',
+            createdAt: DateTime(2026, 12, 12),
+          ),
+        ],
+      );
+      final d = c.classifyCommand('npm install');
+      expect(d.level, PermissionLevel.auto);
+      expect(d.decisive.source, RuleSource.app);
+    });
   });
 }

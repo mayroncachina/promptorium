@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/permissions/command_checker_run.dart'
+    show commandCheckTotalsProvider;
 import '../../../core/providers/agent_provider.dart';
 import '../../../data/providers.dart';
 import '../../../core/providers/capabilities.dart';
 import '../../../ui/shell/footer_stats.dart' show formatTokens;
 import '../../../ui/theme/tokens.dart';
 import '../../sessions/widgets/session_style.dart';
+import '../../sessions/widgets/side_panel.dart' show CheckerTotalRow;
 import '../refine_changes.dart' show RefineSpecPanel;
 import '../refine_origin.dart' show refineOriginOf;
 import '../../snippets/widgets/snippets_section.dart';
@@ -122,6 +125,21 @@ class PromptContextSection extends StatelessWidget {
           _mono,
           key: const ValueKey('context-tokens'),
         ),
+        // SPEC-126 D6: what the conferente read in this VIBE (its checks
+        // count under `conversa-<id>`); hidden while there are none.
+        if (c != null)
+          Consumer(
+            builder: (context, ref, _) {
+              final t = ref.watch(
+                commandCheckTotalsProvider('conversa-${c.id}'),
+              );
+              if (t.count == 0) return const SizedBox.shrink();
+              return CheckerTotalRow(
+                total: t,
+                key: const ValueKey('context-checker'),
+              );
+            },
+          ),
         if (c != null) ...[
           const Text(
             'Soma de entrada e saída de todas as chamadas desta conversa. '

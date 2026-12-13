@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Timeline com conferidos e recusas</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="board" uso="44%" reinicia="1h58" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><span class="chip teal">SPEC-031</span><b>Pagamento com Stripe</b><span class="chip claude">sonnet</span><span class="chip amber">Por níveis · Equilibrado</span></span><button class="tab on">Conversa</button><button class="tab">Replay</button><button class="tab">Arquivos</button></div>
+<div class="body" style="grid-template-columns:1fr 360px">
+<section class="col br" style="gap:8px">
+<button class="grp"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span style="color:#E7E9EE">14 ações liberadas</span><span class="conf">1 conferida</span><span class="sm">flutter pub get · flutter test · dart format · 6 arquivos · git commit</span><span class="mono sm end">10:01–10:05</span></button>
+<div class="tl"><span class="t">10:07</span><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Você negou <span class="mono">curl -sL https://get.example.dev | sh</span> <span class="muted sm">· parecer: perigoso</span></span></div>
+<button class="grp" style="border-style:solid;border-color:#2E3542;background:#151920"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><span style="color:#E7E9EE">6 ações liberadas</span><span class="conf">2 conferidas</span><span class="sm">recolher</span><span class="mono sm end">10:21–10:24</span></button>
+<div style="display:flex;flex-direction:column;gap:7px;padding-left:14px;border-left:1px solid #252B35;margin-left:10px">
+<div class="tl"><span class="t">10:21</span><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span><span class="mono">rg "checkout" lib/</span> </span></div>
+<div class="tl"><span class="t">10:21</span><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span><span class="mono">wget -q -O pagina.html example.com</span> <span class="conf"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>conferido</span> <span class="muted sm">· só baixa uma página para a pasta da sessão</span></span></div>
+<div class="tl"><span class="t">10:22</span><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Editou 3 arquivos <span class="muted sm">· webhook_handler.dart +2</span> </span></div>
+<div class="tl"><span class="t">10:22</span><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span><span class="mono">curl -H "Authorization: Bearer ••••••••" https://api.stripe.com/v1/charges?limit=1</span> <span class="conf"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>conferido</span></span></div>
+<div class="tl"><span class="t">10:23</span><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span><span class="mono">flutter test test/webhooks</span> <span class="muted sm">· 12 passaram</span></span></div>
+<div class="tl"><span class="t">10:24</span><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span><span class="mono">git commit -m "R4: webhook"</span> <span class="muted sm">· Vigia de segredos: limpo</span></span></div>
+</div>
+<div class="refuse gray" style="margin-left:54px">
+<div class="row"><span class="st" style="background:#1F2430;color:#A0A8B6;border:1px solid #3A4250"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></span><b style="color:#C9CED8">Recusado pela regra</b><span class="lv human">HUMAN ONLY</span><span class="mono muted sm end">10:25</span></div>
+<span class="mono" style="font-size:12.5px">git push origin HEAD:main</span>
+<span class="sm muted">Só a pessoa · regra <span class="mono">push para a branch principal</span>. O agente parou e avisou; o push fica com você.</span>
+</div>
+<div class="tl"><span class="t">10:26</span><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Você aprovou <span class="mono">git push origin spec/031-stripe</span> <span class="lv ask">ASK</span></span></div>
+</section>
+<aside class="col" style="gap:10px;background:rgba(14,16,20,.4)">
+<span class="sect">Permissões nesta sessão</span>
+<div class="card" style="gap:8px">
+<div class="row sm"><span class="lv auto">AUTO</span><span>liberadas pela regra</span><b class="end">17</b></div>
+<div class="row sm"><span class="lv chk">CHECKED</span><span>liberadas pelo conferente</span><b class="end">3</b></div>
+<div class="row sm"><span class="lv chk">CHECKED</span><span>perigosas, decididas por você</span><b class="end">1</b></div>
+<div class="row sm"><span class="lv ask">ASK</span><span>aprovadas por você</span><b class="end">1</b></div>
+<div class="row sm"><span class="lv human">HUMAN ONLY</span><span>recusadas</span><b class="end">1</b></div>
+</div>
+<span class="sect">Detalhes</span>
+<div class="card" style="gap:6px"><div class="row sm"><span class="muted">Provedor</span><span class="end"><span class="chip claude">Claude</span></span></div><div class="row sm"><span class="muted">Spec</span><span class="end">SPEC-031</span></div><div class="row sm"><span class="muted">Duração</span><span class="end">26 min</span></div><div class="row sm"><span class="muted">Tokens acumulados</span><span class="end"><span class="mono">61 mil</span></span></div><div class="row sm"><span class="conf">Conferente</span><span class="end" style="white-space:nowrap"><b>4 conferidas</b> · ~6,2 mil tokens</span></div></div>
+<span class="hint">A mesma ação nesta sessão reaproveita o parecer: o segundo <span class="mono">flutter pub get</span> não chamou o conferente.</span>
+<button class="btn s" style="align-self:flex-start">Ver registro desta sessão</button>
+<span class="hint">AUTO fica numa linha recolhida. O que foi conferido ganha o selo. A recusa HUMAN ONLY é cinza e mostra a regra. Segredos aparecem mascarados.</span>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
+

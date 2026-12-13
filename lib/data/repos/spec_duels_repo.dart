@@ -36,6 +36,15 @@ class SpecDuelsRepo {
     return q.watch().map((rows) => [for (final r in rows) r.readTable(_t)]);
   }
 
+  /// The duel [id], live: the dialog follows the verdict (SPEC-124 R11).
+  Stream<SpecDuel?> watchById(int id) =>
+      (_db.select(_t)..where((d) => d.id.equals(id))).watchSingleOrNull();
+
+  /// The judge's verdict of [id] (schema v46, SPEC-124 R11): JSON of
+  /// `JudgeVerdict`; null clears it.
+  Future<void> setVerdict(int id, String? verdict) =>
+      update(id, SpecDuelsCompanion(verdict: Value(verdict)));
+
   Future<SpecDuel> insert(SpecDuelsCompanion row) =>
       _db.into(_t).insertReturning(row);
 
