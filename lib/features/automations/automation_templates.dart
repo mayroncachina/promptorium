@@ -80,14 +80,40 @@ AutomationTemplate? automationTemplateById(String id) {
   return null;
 }
 
+/// [r] does what [t] does: the same event and action (and, for a
+/// schedule, the same cadence), whatever its id or name.
+bool automationTemplateMatches(AutomationTemplate t, AutomationRule r) {
+  if (r.event != t.rule.event || r.action != t.rule.action) return false;
+  if (r.event == AutomationEvent.schedule) {
+    return r.conditions.effectiveCadence == t.rule.conditions.effectiveCadence;
+  }
+  return true;
+}
+
 /// A template already in the file: a rule with its id, or one that does the
-/// same (same event and action).
+/// same ([automationTemplateMatches]).
 bool automationTemplateInUse(
   AutomationTemplate t,
   Iterable<AutomationRule> rules,
-) => rules.any(
-  (r) => r.id == t.id || (r.event == t.rule.event && r.action == t.rule.action),
-);
+) => rules.any((r) => r.id == t.id || automationTemplateMatches(t, r));
+
+/// The rule of the file that is [t]'s: the one with its id, else the first
+/// one that does the same (a rule created from the template under another
+/// id, or written by hand). Null when there is none.
+T? automationTemplateRule<T>(
+  AutomationTemplate t,
+  Iterable<T> items,
+  AutomationRule? Function(T) ruleOf,
+) {
+  for (final i in items) {
+    if (ruleOf(i)?.id == t.id) return i;
+  }
+  for (final i in items) {
+    final r = ruleOf(i);
+    if (r != null && automationTemplateMatches(t, r)) return i;
+  }
+  return null;
+}
 
 /// [t]'s rule with an id free in [taken] (the template's own id when free).
 AutomationRule automationRuleFromTemplate(

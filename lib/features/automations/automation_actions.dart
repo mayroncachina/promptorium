@@ -35,6 +35,7 @@ import '../review/auto_reviewer.dart';
 import '../review/ci_fixer.dart';
 import '../review/pr_babysitter.dart';
 import '../review/review_service.dart';
+import '../sessions/session_manager.dart';
 import '../specs/spec_decisions.dart';
 import '../specs/spec_service.dart';
 import 'automation_engine.dart';
@@ -473,9 +474,13 @@ abstract class AutomationReviewPort {
 
   bool isRunning(int specId);
 
-  /// Runs the automatic reviewer of [specId] (a round); completes when it
-  /// ends.
-  Future<void> review(int specId);
+  /// Runs the automatic reviewer of [specId] (a round) up to [tokenCap]
+  /// (R9); completes when it ends with what the round spent as it ran and
+  /// whether it stopped at the cap.
+  Future<({int spent, bool capped})> review(
+    int specId, {
+    required int tokenCap,
+  });
 
   /// Tokens of the reviewer of [specId] since [since] (the usage ledger).
   Future<int> tokensSince(int specId, DateTime since);
@@ -497,8 +502,14 @@ class RefAutomationReviewPort implements AutomationReviewPort {
       _ref.read(autoReviewerProvider).isRunning(specId);
 
   @override
-  Future<void> review(int specId) =>
-      _ref.read(autoReviewerProvider).review(specId);
+  Future<({int spent, bool capped})> review(
+    int specId, {
+    required int tokenCap,
+  }) async {
+    final budget = AutoReviewBudget(tokenCap);
+    await _ref.read(autoReviewerProvider).review(specId, budget: budget);
+    return (spent: budget.spent, capped: budget.capped);
+  }
 
   @override
   Future<int> tokensSince(int specId, DateTime since) async {
@@ -552,10 +563,14 @@ class ReviewAutomationAction implements AutomationActionAdapter {
     }
     final started = _clock();
     await automationMarkStarted(request, AutomationLinks.review(specId));
-    await _port.review(specId);
+    final round = await _port.review(specId, tokenCap: request.tokenCap);
+    final recorded = await _port.tokensSince(specId, started);
     return AutomationActionResult(
-      tokens: await _port.tokensSince(specId, started),
+      tokens: recorded > round.spent ? recorded : round.spent,
       link: AutomationLinks.review(specId),
+      detail: round.capped
+          ? 'parou no teto de ${request.tokenCap} tokens'
+          : null,
     );
   }
 }
@@ -577,12 +592,28 @@ abstract class AutomationCiPort {
   Future<bool> fix(String sessionId, {required bool auto});
   Future<void> rerun(String sessionId, {required bool auto});
   Future<void> markStopped(String sessionId, String sha);
+
+  /// The fix of [sessionId] while it is on its way (R9): the tokens its
+  /// turn has spent so far, until the fix leaves the session (pushed, no
+  /// commit, external…) or the session ends without it.
+  Stream<int> fixTurn(String sessionId);
+
+  /// Stops the session of a fix on its way ([reason] goes to the card):
+  /// nothing is pushed and the automatic stops.
+  Future<void> stopFix(String sessionId, String reason);
+
+  /// Tokens of the CI fixer's turns of [sessionId] since [since] (the usage
+  /// ledger, SPEC-081 P6).
+  Future<int> fixTokensSince(String sessionId, DateTime since);
 }
 
 class RefAutomationCiPort implements AutomationCiPort {
-  RefAutomationCiPort(this._ref);
+  RefAutomationCiPort(this._ref, {this.poll = const Duration(seconds: 2)});
 
   final Ref _ref;
+
+  /// How often [fixTurn] looks at the session.
+  final Duration poll;
 
   CiFixer get _fixer => _ref.read(ciFixerProvider.notifier);
 
@@ -617,6 +648,42 @@ class RefAutomationCiPort implements AutomationCiPort {
   @override
   Future<void> markStopped(String sessionId, String sha) =>
       _fixer.markStopped(sessionId, sha);
+
+  @override
+  Stream<int> fixTurn(String sessionId) async* {
+    while (true) {
+      final phase = this.phase(sessionId);
+      if (phase != CiFixPhase.queued && phase != CiFixPhase.fixing) return;
+      // The process died without the `result`: the fix will not end.
+      if (!_ref.read(sessionManagerProvider).isAlive(sessionId)) return;
+      if (phase == CiFixPhase.fixing) {
+        yield _ref.read(sessionManagerProvider.notifier).turnTokens(sessionId);
+      }
+      await Future<void>.delayed(poll);
+    }
+  }
+
+  @override
+  Future<void> stopFix(String sessionId, String reason) async {
+    if (_ref.read(sessionManagerProvider).isAlive(sessionId)) {
+      await _ref.read(sessionManagerProvider.notifier).interrupt(sessionId);
+    }
+    await _fixer.abandon(sessionId, reason);
+  }
+
+  @override
+  Future<int> fixTokensSince(String sessionId, DateTime since) async {
+    final entries = await _ref
+        .read(usageEntriesRepoProvider)
+        .bySession(sessionId)
+        .first;
+    var n = 0;
+    for (final e in entries) {
+      if (e.source != UsageSource.ci || e.at.isBefore(since)) continue;
+      n += e.tokensIn + e.tokensCacheWrite + e.tokensCacheRead + e.tokensOut;
+    }
+    return n;
+  }
 }
 
 const _ciBusy = {
@@ -637,9 +704,10 @@ bool _ciInProgress(AutomationCiPort port, AutomationTarget target) {
 /// too. A run the person approved ("Rodar" of the ask mode) is a fix by
 /// hand: it gives the automatic back, as the button does.
 class CiFixAutomationAction implements AutomationActionAdapter {
-  CiFixAutomationAction(this._port);
+  CiFixAutomationAction(this._port, {this._clock = DateTime.now});
 
   final AutomationCiPort _port;
+  final DateTime Function() _clock;
 
   @override
   AutomationAction get action => AutomationAction.fixCi;
@@ -681,6 +749,7 @@ class CiFixAutomationAction implements AutomationActionAdapter {
     if (head != null && rec.sha == head) {
       return _skipped('este commit vermelho já recebeu uma correção');
     }
+    DateTime started;
     try {
       final failure = await _port.failure(id);
       if (failure.blockReason case final reason?) return _failed(reason);
@@ -693,6 +762,9 @@ class CiFixAutomationAction implements AutomationActionAdapter {
           detail: 'falha intermitente: rodou o CI de novo antes de corrigir',
         );
       }
+      // A second earlier, so the ledger's row of the turn is never lost
+      // to the clock's resolution.
+      started = _clock().subtract(const Duration(seconds: 1));
       if (!await _port.fix(id, auto: auto)) {
         return AutomationActionResult(
           result: AutomationRunResult.alreadyRunning,
@@ -703,9 +775,72 @@ class CiFixAutomationAction implements AutomationActionAdapter {
     } on CiFixException catch (e) {
       return _failed(e.message);
     }
+    return _follow(request, id, link, started);
+  }
+
+  /// R9, D3: the fix's turn runs to its end, measured against the cap of
+  /// the run; at the cap the session stops. The tokens go to the history
+  /// and to the day's spend.
+  Future<AutomationActionResult> _follow(
+    AutomationRunRequest request,
+    String id,
+    String link,
+    DateTime started,
+  ) async {
+    final cap = request.tokenCap;
+    var live = 0;
+    var capped = false;
+    try {
+      await for (final t in _port.fixTurn(id)) {
+        if (t > live) live = t;
+        if (live >= cap) {
+          capped = true;
+          await _port.stopFix(
+            id,
+            'Parou no teto de $cap tokens da automação '
+            '"${request.rule.name}": nada foi enviado ao PR.',
+          );
+          break;
+        }
+      }
+      // The session ended without the end of the fix: it will not come.
+      final after = _port.phase(id);
+      if (!capped &&
+          (after == CiFixPhase.queued || after == CiFixPhase.fixing)) {
+        await _port.stopFix(
+          id,
+          'A sessão terminou antes de concluir a correção.',
+        );
+      }
+    } catch (e) {
+      debugPrint('Automações (${request.rule.id}): correção de $id — $e');
+    }
+    var recorded = 0;
+    try {
+      recorded = await _port.fixTokensSince(id, started);
+    } catch (e) {
+      debugPrint('Automações (${request.rule.id}): tokens de $id — $e');
+    }
+    final tokens = recorded > live ? recorded : live;
+    if (capped) {
+      return AutomationActionResult(
+        tokens: tokens,
+        link: link,
+        detail: 'parou no teto de $cap tokens: a sessão foi parada',
+      );
+    }
+    final phase = _port.phase(id);
     return AutomationActionResult(
+      tokens: tokens,
       link: link,
-      detail: 'o log foi para a sessão da spec',
+      detail: switch (phase) {
+        CiFixPhase.running => 'commit da correção enviado · CI rodando',
+        CiFixPhase.noCommit => 'o agente terminou sem commit',
+        CiFixPhase.external => 'falha externa, segundo o agente',
+        CiFixPhase.pushRefused => 'o push foi recusado',
+        CiFixPhase.local => 'a correção ficou local',
+        _ => 'o log foi para a sessão da spec',
+      },
     );
   }
 }

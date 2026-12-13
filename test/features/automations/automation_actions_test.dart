@@ -135,8 +135,19 @@ class FakeReviewer implements AutomationReviewPort {
   @override
   bool isRunning(int specId) => running.contains(specId);
 
+  var spent = 0;
+  var capped = false;
+  int? cap;
+
   @override
-  Future<void> review(int specId) async => reviewed.add(specId);
+  Future<({int spent, bool capped})> review(
+    int specId, {
+    required int tokenCap,
+  }) async {
+    reviewed.add(specId);
+    cap = tokenCap;
+    return (spent: spent, capped: capped);
+  }
 
   @override
   Future<int> tokensSince(int specId, DateTime since) async {
@@ -186,6 +197,36 @@ class FakeCi implements AutomationCiPort {
   Future<void> markStopped(String sessionId, String sha) async {
     stopped.add(sha);
     rec = rec.copyWith(stopped: true);
+  }
+
+  /// The tokens the fix's turn reports as it runs.
+  var turn = <int>[];
+
+  /// The phase once the turn ends (null = the fix's own end).
+  CiFixPhase? after = CiFixPhase.running;
+  var ledger = 0;
+  DateTime? ledgerSince;
+  final stops = <String>[];
+
+  @override
+  Stream<int> fixTurn(String sessionId) async* {
+    current = CiFixPhase.fixing;
+    for (final t in turn) {
+      yield t;
+    }
+    if (stops.isEmpty) current = after;
+  }
+
+  @override
+  Future<void> stopFix(String sessionId, String reason) async {
+    stops.add(reason);
+    current = CiFixPhase.noCommit;
+  }
+
+  @override
+  Future<int> fixTokensSince(String sessionId, DateTime since) async {
+    ledgerSince = since;
+    return ledger;
   }
 }
 
@@ -560,6 +601,18 @@ id: SPEC-031
       expect(out.link, AutomationLinks.review(7));
     });
 
+    test('o revisor leva o teto da execução e para nele (R9)', () async {
+      final port = FakeReviewer()
+        ..spent = 31000
+        ..capped = true;
+      final out = await ReviewAutomationAction(port)
+          .run(request(rule, prTarget, tokenCap: 30000));
+      expect(port.cap, 30000);
+      // Stopped mid-round the ledger has nothing: what the round counted.
+      expect(out.tokens, 31000);
+      expect(out.detail, contains('parou no teto'));
+    });
+
     test('revisor já rodando e spec sem worktree', () async {
       final port = FakeReviewer()..running.add(7);
       final action = ReviewAutomationAction(port);
@@ -595,6 +648,46 @@ id: SPEC-031
       expect(ci.fixes, [true]);
       expect(out.result, AutomationRunResult.ran);
       expect(out.link, AutomationLinks.ci('s1'));
+    });
+
+    test('espera o turno e conta os tokens da sessão (R9, D3)', () async {
+      final ci = FakeCi()
+        ..turn = [4000, 12000, 20000]
+        ..ledger = 21500;
+      final now = DateTime(2026, 12, 13, 2);
+      final out = await CiFixAutomationAction(
+        ci,
+        clock: () => now,
+      ).run(request(rule, prTarget, tokenCap: 30000));
+      expect(out.result, AutomationRunResult.ran);
+      expect(out.tokens, 21500);
+      expect(ci.ledgerSince!.isAfter(now), isFalse);
+      expect(ci.stops, isEmpty);
+      expect(out.detail, contains('CI rodando'));
+    });
+
+    test('para a sessão no teto da execução e registra o gasto', () async {
+      final ci = FakeCi()
+        ..turn = [10000, 25000, 36000, 90000]
+        ..ledger = 0;
+      final out = await CiFixAutomationAction(ci)
+          .run(request(rule, prTarget, tokenCap: 30000));
+      expect(ci.stops, hasLength(1));
+      expect(ci.stops.single, contains('teto de 30000'));
+      // Stopped mid-turn there is no row in the ledger: the live count.
+      expect(out.tokens, 36000);
+      expect(out.detail, contains('parou no teto'));
+      expect(out.link, AutomationLinks.ci('s1'));
+    });
+
+    test('a sessão morreu sem terminar a correção: não fica presa', () async {
+      final ci = FakeCi()
+        ..turn = [5000]
+        ..after = CiFixPhase.fixing;
+      final out = await CiFixAutomationAction(ci)
+          .run(request(rule, prTarget, tokenCap: 30000));
+      expect(ci.stops.single, contains('terminou antes'));
+      expect(out.tokens, 5000);
     });
 
     test('uma correção automática por commit vermelho', () async {

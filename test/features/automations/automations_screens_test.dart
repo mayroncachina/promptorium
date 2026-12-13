@@ -125,6 +125,32 @@ void main() {
     expect(find.byKey(const ValueKey('automation-editor')), findsNothing);
   });
 
+  testWidgets('modelo em Nova regra guarda o id do modelo (M2)', (
+    tester,
+  ) async {
+    final backend = await pumpTab(
+      tester,
+      fixtureView(
+        statuses: [
+          for (final s in fixtureStatuses())
+            if (s.entry.id != 'bugs-apos-merge') s,
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('automations-new')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('automation-template-bugs-apos-merge')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('automation-templates-use')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('automation-editor-save')));
+    await tester.pumpAndSettle();
+    // Not `bugs-depois-do-merge`: the box of the Bugs tab finds it.
+    expect(backend.saved.single.id, 'bugs-apos-merge');
+  });
+
   testWidgets('editor: trocar o evento troca a ação inválida (R4)', (
     tester,
   ) async {
@@ -479,6 +505,43 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(backend.calls.last, 'save:bugs-toda-semana');
+  });
+
+  testWidgets('Rodar sozinho reconhece a regra pelo conteúdo, não só pelo id '
+      '(M2)', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // Created in "Nova regra" before the fix: the id came from the name.
+    const yaml = '''
+automacoes:
+  - id: bugs-depois-do-merge
+    nome: Bugs depois do merge
+    quando: merge-na-main
+    faca: bug-finder
+    com: { profundidade: rapida }
+    modo: automatico
+''';
+    final backend = FakeAutomationsBackend(
+      fixtureView(statuses: fixtureStatuses(yaml: yaml)),
+    );
+    await tester.pumpWidget(
+      automationsHarness(
+        backend,
+        SingleChildScrollView(
+          child: BugRunAloneBox(workspace: fixtureWs, now: fixtureNow),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final box = find.byKey(
+      const ValueKey('bug-run-alone-check-bugs-apos-merge'),
+    );
+    expect(tester.widget<Checkbox>(box).value, isTrue);
+    // Unchecking turns the existing rule off: no second rule.
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(backend.calls, ['off:bugs-depois-do-merge']);
   });
 }
 

@@ -122,6 +122,13 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
   String get _id {
     if (_editing) return widget.initial!.id;
     final name = _name.text.trim();
+    // A template keeps its id while its name is kept (the box "Depois do
+    // merge" of the Bugs tab finds `bugs-apos-merge`, not one named after
+    // "Bugs depois do merge").
+    if (widget.initial case final t?
+        when name == t.name.trim() && !widget.takenIds.contains(t.id)) {
+      return t.id;
+    }
     return AutomationRule.idFor(
       name.isEmpty ? (widget.initial?.id ?? 'regra') : name,
       widget.takenIds,

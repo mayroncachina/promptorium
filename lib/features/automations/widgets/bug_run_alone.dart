@@ -44,11 +44,11 @@ class _BugRunAloneBoxState extends ConsumerState<BugRunAloneBox> {
     if (_busy) return;
     setState(() => _busy = true);
     final backend = ref.read(automationsBackendProvider);
-    final existing = view.statuses
-        .where((s) => s.entry.id == t.id)
-        .firstOrNull
-        ?.entry
-        .rule;
+    final existing = automationTemplateRule(
+      t,
+      view.statuses,
+      (s) => s.entry.rule,
+    )?.entry.rule;
     try {
       if (existing != null) {
         await backend.setEnabled(widget.workspace, existing, on);
@@ -70,12 +70,14 @@ class _BugRunAloneBoxState extends ConsumerState<BugRunAloneBox> {
         .where((i) => i.kind == LegacyAutomationKind.bugSchedule)
         .firstOrNull;
     Widget box(AutomationTemplate t, String label) {
-      final status = view?.statuses
-          .where((s) => s.entry.id == t.id)
-          .firstOrNull;
+      // By the content too (M2): a rule created from the template in "Nova
+      // regra", or by hand, under another id, is this box's.
+      final status = view == null
+          ? null
+          : automationTemplateRule(t, view.statuses, (s) => s.entry.rule);
       final rule = status?.entry.rule ?? t.rule;
       final on = status?.enabledHere ?? false;
-      final last = view?.lastRuns[t.id];
+      final last = view?.lastRuns[status?.entry.id ?? t.id];
       return Container(
         key: ValueKey('bug-run-alone-${t.id}'),
         padding: const EdgeInsets.all(12),

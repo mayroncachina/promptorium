@@ -766,6 +766,20 @@ class CiFixer extends Notifier<Map<String, CiFixState>> {
     );
   }
 
+  /// A fix that will not end by itself (SPEC-120 R9: the rule's cap stopped
+  /// the session, or the session ended without the `result`): nothing is
+  /// pushed, the automatic stops until the CI is green or the person acts,
+  /// and the card says why.
+  Future<void> abandon(String sessionId, String detail) async {
+    final st = state[sessionId];
+    if (st == null || !st.inFlight) return;
+    _queued.remove(sessionId);
+    if (st.auto) {
+      await _save(sessionId, record(sessionId).copyWith(stopped: true));
+    }
+    _set(sessionId, st.copyWith(phase: CiFixPhase.noCommit, detail: detail));
+  }
+
   /// Hides the result of a fix (no commit, external, local).
   void dismiss(String sessionId) => _set(sessionId, null);
 
