@@ -8,6 +8,8 @@ import 'package:promptorium/features/judge/judge_models.dart';
 import 'package:promptorium/features/prompt/compare/compare_controller.dart';
 import 'package:promptorium/features/prompt/compare/compare_run.dart';
 import 'package:promptorium/features/prompt/compare/widgets/compare_card.dart';
+import 'package:promptorium/features/prompt/compare/widgets/compare_view.dart'
+    show compareAreaMinHeight;
 import 'package:promptorium/features/prompt/compare/widgets/judge_panel.dart';
 import 'package:promptorium/features/sessions/timeline.dart';
 import 'package:promptorium/features/sessions/widgets/session_style.dart';
@@ -166,7 +168,7 @@ void main() {
     expect(
       find.descendant(
         of: key('judge-spent'),
-        matching: find.text('21,4 mil tokens · 41 s'),
+        matching: find.text('21,4\u00a0mil tokens · 41\u00a0s'),
       ),
       findsOneWidget,
     );
@@ -269,7 +271,9 @@ void main() {
   });
 
   testWidgets('while the judge reads: the time, the estimate and Cancelar; '
-      'no badge yet (R14)', (tester) async {
+      'the previous verdict stays until the new one arrives (R14, M6)', (
+    tester,
+  ) async {
     final c = await pumpJudgePanel(
       tester,
       CompareView(
@@ -280,10 +284,85 @@ void main() {
     expect(key('judge-strip-running'), findsOneWidget);
     expect(find.textContaining('0:32 · ~38 mil tokens'), findsOneWidget);
     expect(key('judge-cancel'), findsOneWidget);
-    expect(key('judge-badge-B'), findsNothing);
+    // M6 do E2E: "Pedir de novo" does not erase the verdict it replaces.
+    expect(key('judge-badge-B'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'O parecer anterior (Juiz recomenda B · alta) fica até o novo chegar.',
+      ),
+      findsOneWidget,
+    );
     // The choice stays free.
     expect(key('compare-choose-A'), findsOneWidget);
     expect(c.read(compareControllerProvider), isEmpty);
+  });
+
+  group('B3 do E2E: the judge strip never leaves the answer without '
+      'height', () {
+    // The Prompt's panel inside a 1492×999 window (sidebar, list and
+    // composer around it), and the window itself.
+    for (final size in const [Size(1050, 540), Size(1492, 999)]) {
+      for (final (name, view) in [
+        ('verdict', CompareView(run: freteRun(verdict: freteVerdict()))),
+        (
+          'reading',
+          CompareView(
+            run: freteRun(),
+            judging: judgingFor(const Duration(seconds: 4)),
+          ),
+        ),
+        ('failure', CompareView(run: freteRun(), judgeError: 'falhou')),
+      ]) {
+        testWidgets('${size.width.toInt()}×${size.height.toInt()} · $name', (
+          tester,
+        ) async {
+          await pumpJudgePanel(tester, view, size: size);
+          await tester.pump(const Duration(milliseconds: 50));
+          final answer = tester.getSize(key('compare-timeline-A'));
+          expect(answer.height, greaterThanOrEqualTo(200));
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('a short panel keeps the strip and the bar fixed', (
+      tester,
+    ) async {
+      await pumpJudgePanel(
+        tester,
+        CompareView(run: freteRun(verdict: freteVerdict())),
+        size: const Size(1050, 540),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(key('compare-scroll'), findsOneWidget);
+      final screen = tester.getRect(find.byType(Scaffold));
+      for (final k in ['judge-strip-verdict', 'compare-discard']) {
+        expect(screen.contains(tester.getRect(key(k)).center), isTrue);
+      }
+      expect(compareAreaMinHeight(tabs: true), greaterThan(400));
+    });
+  });
+
+  testWidgets('M3 do E2E: the facts of the panel never run into each other', (
+    tester,
+  ) async {
+    await pumpJudgePanel(
+      tester,
+      CompareView(run: freteRun(verdict: freteVerdict(doubleRead: true))),
+      size: const Size(1100, 1000),
+    );
+    await tester.tap(key('judge-open'));
+    await tester.pumpAndSettle();
+    final spent = tester.getRect(key('judge-spent'));
+    final double = tester.getRect(find.text('LEITURA DUPLA'));
+    expect(spent.right, lessThanOrEqualTo(double.left - 16));
+    expect(
+      find.descendant(
+        of: key('judge-spent'),
+        matching: find.textContaining('\u00a0s'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a failure says why and offers to try again', (tester) async {
