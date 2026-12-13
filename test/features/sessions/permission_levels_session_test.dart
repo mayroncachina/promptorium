@@ -8,6 +8,7 @@ import 'package:promptorium/core/permissions/command_checker.dart';
 import 'package:promptorium/core/permissions/command_checker_run.dart';
 import 'package:promptorium/core/permissions/permission_log.dart';
 import 'package:promptorium/core/permissions/permission_level.dart';
+import 'package:promptorium/core/permissions/permission_rules_store.dart';
 import 'package:promptorium/core/providers/agent_registry.dart'
     show providerFlowsProvider, ProviderFlows, AppFlow;
 import 'package:promptorium/core/providers/provider_availability.dart';
@@ -589,6 +590,28 @@ void main() {
       events.where((j) => j.contains('Recusado pelo Promptorium · HUMAN ONLY')),
       isNotEmpty,
     );
+
+    // SPEC-126 (decisão final): "Sempre permitir neste projeto" no cartão
+    // do Codex cria a regra AUTO do app; o run passa a aceitar o mesmo
+    // comando sem cartão.
+    ask(13, 'git push origin feat/botao');
+    await settle();
+    expect(answer(13), isNull);
+    expect(c.read(sessionManagerProvider).approvals, hasLength(2));
+    final ws2 = await c.read(workspacesRepoProvider).getById(row.workspaceId);
+    await c
+        .read(permissionRulesStoreProvider)
+        .addRule(
+          AppPermissionRule(
+            projectPath: ws2!.path,
+            pattern: 'git push origin*',
+            createdAt: DateTime.now(),
+          ),
+        );
+    ask(14, 'git push origin feat/botao');
+    await settle();
+    expect(answer(14)!['result'], {'decision': 'accept'});
+    expect(c.read(sessionManagerProvider).approvals, hasLength(2));
     await m.shutdown();
   });
 }

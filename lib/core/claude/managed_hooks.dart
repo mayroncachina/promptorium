@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../permissions/permission_gate.dart' show humanOnlyRefusalText;
+import '../permissions/permission_log.dart'
+    show PermissionLogEntry, hookAutoLogEntry;
 
 /// Hooks the app adds to every session through a temporary `--settings`
 /// file (nothing goes to the user's `~/.claude/settings.json`). The hook is
@@ -153,9 +155,15 @@ class HookActivity {
     this.waived = const [],
     this.timedOut = false,
     this.provider = 'claude',
+    this.released,
   });
 
   final ManagedHook hook;
+
+  /// An action the levels hook released as AUTO by itself (SPEC-126 R11):
+  /// it goes to the record of the decisions only, never to the timeline
+  /// nor to the hook activity.
+  final PermissionLogEntry? released;
 
   /// Who ran the hook (SPEC-103 R6): `claude` or `codex` — the `provedor`
   /// of the log line (absent in logs of older scripts = `claude`), or the
@@ -210,6 +218,17 @@ class HookActivity {
         provider: provider,
         error: true,
       ),
+      // SPEC-126 R11: an AUTO the levels hook answered `allow` alone.
+      'auto' => switch (hookAutoLogEntry(j, at: at)) {
+        final e? => HookActivity(
+          hook: ManagedHook.block,
+          text: '',
+          at: at,
+          provider: provider,
+          released: e,
+        ),
+        null => null,
+      },
       'formatado' => HookActivity(
         hook: ManagedHook.format,
         text: j['ok'] == true
@@ -327,6 +346,15 @@ def main():
                 return
         if decision is not None and decision["nivel"] == "auto" \
                 and cfg.get("niveis_allow"):
+            # SPEC-126 R11: the AUTO the hook released goes to the record
+            # (the app masks the command and drops the repeats).
+            if PROVIDER != "codex":
+                part = decision["partes"][0] if decision["partes"] else {}
+                text = shell_command(tool_input) if tool in SHELL_TOOLS \
+                    else part.get("texto") or tool or ""
+                log({"evento": "auto", "ferramenta": tool or "",
+                     "comando": text[:2000], "categoria": part.get("categoria", ""),
+                     "tool_use_id": ev.get("tool_use_id")})
             allow()
     elif name == "PostToolUse" and cfg.get("formatar"):
         if tool in ("Edit", "Write", "MultiEdit"):
