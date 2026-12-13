@@ -44,29 +44,25 @@ enum ActionCategory {
     'instalar-dependencias',
     'Instalar dependências',
     'flutter pub get · npm install · pip install',
-    PermissionLevel.ask,
-    freeAuto: true,
+    PermissionLevel.checked,
   ),
   apagarNaPasta(
     'apagar-na-pasta',
     'Apagar na pasta da sessão',
     'rm · git rm · git clean',
-    PermissionLevel.ask,
-    freeAuto: true,
+    PermissionLevel.checked,
   ),
   semCategoria(
     'sem-categoria',
     'Comando sem categoria',
     'nenhum padrão casou',
-    PermissionLevel.ask,
-    freeAuto: true,
+    PermissionLevel.checked,
   ),
   rede(
     'rede',
     'Rede que executa ou envia',
     'curl … | sh · wget · scp · curl -X POST',
-    PermissionLevel.ask,
-    freeAuto: true,
+    PermissionLevel.checked,
   ),
   pushDaSessao(
     'push-da-sessao',
@@ -136,7 +132,6 @@ enum ActionCategory {
     this.label,
     this.examples,
     this.balanced, {
-    this.freeAuto = false,
     this.locked = false,
     this.listed = true,
   });
@@ -153,8 +148,8 @@ enum ActionCategory {
   /// Level in the Equilibrado profile.
   final PermissionLevel balanced;
 
-  /// Marked † in R1: AUTO in the Livre profile (CHECKED in SPEC-126).
-  final bool freeAuto;
+  /// Marked † in SPEC-118 R1: CHECKED in the Equilibrado (SPEC-126 R1).
+  bool get dagger => balanced == PermissionLevel.checked;
 
   /// HUMAN ONLY of factory: no profile or adjustment changes it.
   final bool locked;
@@ -165,11 +160,11 @@ enum ActionCategory {
   /// Whether the person can change its level (R2).
   bool get adjustable => listed && !locked;
 
-  /// The level of [profile] before any adjustment.
+  /// The level of [profile] before any adjustment. The internal categories
+  /// (a question to the person, the app's MCP) keep theirs: a question is
+  /// never conferred.
   PermissionLevel defaultLevel(PermissionProfile profile) =>
-      profile == PermissionProfile.livre && freeAuto
-      ? PermissionLevel.auto
-      : balanced;
+      listed ? profile.apply(balanced) : balanced;
 
   static ActionCategory? fromId(String? id) {
     for (final c in values) {

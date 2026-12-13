@@ -107,6 +107,13 @@ enum ProviderKind {
     'Bug finder',
     'Varredura de bugs em Projeto › Bugs (somente leitura)',
     AppFlow.bugFinder,
+  ),
+
+  /// SPEC-126 R5: the conferente of the CHECKED actions.
+  checker(
+    'Conferente de comandos',
+    'Lê as ações CHECKED antes de rodar (Permissões)',
+    AppFlow.checker,
   );
 
   const ProviderKind(this.label, this.hint, this.flow);
@@ -122,9 +129,26 @@ enum ProviderKind {
 
   /// Rows editable in this version: the others show their state (R9).
   /// SPEC-101 R1 releases "Executar spec"; SPEC-115 R4 "Crítica de
-  /// abordagem"; SPEC-117 R5 "Bug finder".
-  static const editable = {planner, runSpec, critique, bugFinder};
+  /// abordagem"; SPEC-117 R5 "Bug finder"; SPEC-126 R5 "Conferente de
+  /// comandos".
+  static const editable = {planner, runSpec, critique, bugFinder, checker};
+
+  /// Rows that also offer "Desligado" ([providerKindOff]): the conferente
+  /// (SPEC-126 R5, D2: off = every CHECKED becomes ASK).
+  static const switchable = {checker};
+
+  /// Rows whose default is a provider, not the footer: the conferente
+  /// starts on the Claude Code with Haiku (SPEC-126 R5, D1).
+  static const ownDefault = {checker: 'claude'};
 }
+
+/// Saved choice of a [ProviderKind.switchable] row turned off.
+const providerKindOff = 'off';
+
+/// Whether the row of [kind] was turned off ("Desligado").
+bool providerKindIsOff(Map<String, String> settings, ProviderKind kind) =>
+    ProviderKind.switchable.contains(kind) &&
+    settings[kind.settingKey] == providerKindOff;
 
 /// The [ProviderKind] of a structured flow.
 ProviderKind providerKindOf(AppFlow flow) => switch (flow) {
@@ -133,6 +157,7 @@ ProviderKind providerKindOf(AppFlow flow) => switch (flow) {
   AppFlow.prompt || AppFlow.sessions => ProviderKind.sessions,
   AppFlow.critique => ProviderKind.critique,
   AppFlow.bugFinder => ProviderKind.bugFinder,
+  AppFlow.checker => ProviderKind.checker,
   _ => ProviderKind.planner,
 };
 
@@ -140,7 +165,10 @@ ProviderKind providerKindOf(AppFlow flow) => switch (flow) {
 String? providerKindChoice(Map<String, String> settings, ProviderKind kind) {
   if (!ProviderKind.editable.contains(kind)) return null;
   final v = settings[kind.settingKey];
-  return v == null || v.isEmpty || v == 'follow' ? null : v;
+  // "Desligado" is not a provider: the caller checks [providerKindIsOff].
+  return v == null || v.isEmpty || v == 'follow' || v == providerKindOff
+      ? null
+      : v;
 }
 
 /// Provider of a new run of [kind] (R9): the kind's choice > the footer of
@@ -154,6 +182,7 @@ String providerForKind(
 }) {
   final chosen = providerKindChoice(settings, kind);
   if (chosen != null) return chosen;
+  if (ProviderKind.ownDefault[kind] case final own?) return own;
   final footer =
       settings[providerPreferenceKey(workspaceId)] ??
       settings[providerPreferenceKey(null)] ??

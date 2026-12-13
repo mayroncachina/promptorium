@@ -14,6 +14,7 @@ import '../project/project_config.dart';
 import '../project/widgets/project_config_view.dart'
     show reviewerProviderChoices;
 import '../review/reviewer_provider.dart';
+import 'checker_settings.dart';
 import 'settings_sections.dart';
 import '../specs/prototype/prototype_service.dart'
     show prototypeClaudeOnlyReason;
@@ -69,6 +70,7 @@ class ProviderKindCard extends ConsumerWidget {
             ws: ws,
             flows: flows,
             codexOffered: codexOffered,
+            sandboxWarning: codex?.sandboxWarning,
             onChoose: (v) => v == null
                 ? notifier.remove(kind.settingKey)
                 : notifier.set(kind.settingKey, v),
@@ -113,19 +115,26 @@ class ProviderKindCard extends ConsumerWidget {
     required int? ws,
     required ProviderFlows flows,
     required bool codexOffered,
+    required String? sandboxWarning,
     required ValueChanged<String?> onChoose,
   }) {
     final editable = ProviderKind.editable.contains(kind);
-    final saved = providerKindChoice(s, kind);
+    final off = providerKindIsOff(s, kind);
+    final own = ProviderKind.ownDefault[kind];
+    final saved = off ? providerKindOff : providerKindChoice(s, kind) ?? own;
     final resolved = providerForKind(s, kind, workspaceId: ws, flows: flows);
     final Widget state;
     if (editable) {
       final choices = <(String?, String)>[
-        (null, 'Seguir o rodapé'),
+        // SPEC-126 R5: a row with its own default never follows the footer.
+        if (own == null) (null, 'Seguir o rodapé'),
         ('claude', 'Claude Code'),
         if ((codexOffered && flows.allows('codex', kind.flow)) ||
             saved == 'codex')
           ('codex', 'Codex'),
+        // SPEC-126 R5: the conferente may be turned off (CHECKED → ASK).
+        if (ProviderKind.switchable.contains(kind))
+          (providerKindOff, 'Desligado'),
       ];
       state = Wrap(
         spacing: 4,
@@ -190,13 +199,18 @@ class ProviderKindCard extends ConsumerWidget {
       ProviderKind.runSpec => RunKind.session,
       ProviderKind.critique => RunKind.critique,
       ProviderKind.bugFinder => RunKind.bugFinder,
+      // SPEC-126 R5: Haiku · low.
+      ProviderKind.checker => RunKind.checker,
       _ => RunKind.planner,
     };
-    final model = editable
+    // SPEC-126 R5 (canvas 3): the conferente picks its model and effort
+    // in the row itself.
+    final checker = kind == ProviderKind.checker;
+    final model = editable && !off && !checker
         ? '${providerModelFrom(RunPrefs(s), s, resolved, runKind)} · '
               '${providerEffortFrom(RunPrefs(s), s, resolved, runKind)}'
         : null;
-    return Row(
+    final row = Row(
       key: ValueKey('kind-row-${kind.name}'),
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -238,7 +252,46 @@ class ProviderKindCard extends ConsumerWidget {
               color: AppColors.textSecondary,
             ),
           ),
+        if (checker && !off) CheckerModelEffort(provider: resolved),
       ],
+    );
+    if (!checker) return row;
+    return ProviderKindFocusTarget(
+      kind: kind,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row,
+          // SPEC-126 E2E (M4): with no sandbox, every check of the Codex
+          // fails and becomes ASK; say so where it is chosen.
+          if (!off && resolved == 'codex' && sandboxWarning != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 14,
+                    color: AppColors.amber,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: SelectableText(
+                      codexCheckerSandboxText(sandboxWarning),
+                      key: const ValueKey('kind-checker-sandbox'),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.amber,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const CheckerOverview(),
+        ],
+      ),
     );
   }
 }

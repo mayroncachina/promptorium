@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../permissions/permission_gate.dart' show humanOnlyRefusalText;
+import '../permissions/permission_log.dart'
+    show PermissionLogEntry, hookAutoLogEntry;
 
 /// Hooks the app adds to every session through a temporary `--settings`
 /// file (nothing goes to the user's `~/.claude/settings.json`). The hook is
@@ -153,9 +155,15 @@ class HookActivity {
     this.waived = const [],
     this.timedOut = false,
     this.provider = 'claude',
+    this.released,
   });
 
   final ManagedHook hook;
+
+  /// An action the levels hook released as AUTO by itself (SPEC-126 R11):
+  /// it goes to the record of the decisions only, never to the timeline
+  /// nor to the hook activity.
+  final PermissionLogEntry? released;
 
   /// Who ran the hook (SPEC-103 R6): `claude` or `codex` — the `provedor`
   /// of the log line (absent in logs of older scripts = `claude`), or the
@@ -210,6 +218,17 @@ class HookActivity {
         provider: provider,
         error: true,
       ),
+      // SPEC-126 R11: an AUTO the levels hook answered `allow` alone.
+      'auto' => switch (hookAutoLogEntry(j, at: at)) {
+        final e? => HookActivity(
+          hook: ManagedHook.block,
+          text: '',
+          at: at,
+          provider: provider,
+          released: e,
+        ),
+        null => null,
+      },
       'formatado' => HookActivity(
         hook: ManagedHook.format,
         text: j['ok'] == true
@@ -301,8 +320,9 @@ def main():
     cwd = ev.get("cwd") or None
     if name == "PreToolUse":
         # SPEC-118 R7, D9: Níveis de permissão HUMAN ONLY → Vigia de
-        # segredos → `allow` for AUTO (only in "Por níveis"); ASK prints
-        # nothing and the request reaches the app.
+        # segredos → `allow` for AUTO (only in "Por níveis"); ASK and
+        # CHECKED (SPEC-126 R3: the app calls the conferente) print nothing
+        # and the request reaches the app.
         decision = perm_decide(cfg, tool, tool_input)
         if decision is not None and decision["nivel"] == "human-only":
             dec = next(p for p in decision["partes"] if p["nivel"] == "human-only")
@@ -326,6 +346,15 @@ def main():
                 return
         if decision is not None and decision["nivel"] == "auto" \
                 and cfg.get("niveis_allow"):
+            # SPEC-126 R11: the AUTO the hook released goes to the record
+            # (the app masks the command and drops the repeats).
+            if PROVIDER != "codex":
+                part = decision["partes"][0] if decision["partes"] else {}
+                text = shell_command(tool_input) if tool in SHELL_TOOLS \
+                    else part.get("texto") or tool or ""
+                log({"evento": "auto", "ferramenta": tool or "",
+                     "comando": text[:2000], "categoria": part.get("categoria", ""),
+                     "tool_use_id": ev.get("tool_use_id")})
             allow()
     elif name == "PostToolUse" and cfg.get("formatar"):
         if tool in ("Edit", "Write", "MultiEdit"):
@@ -901,7 +930,7 @@ def mask_command(cmd, sc):
 # test/core/permissions/permission_parity_test.dart compares both. `main`
 # answers from it in the order HUMAN ONLY → Vigia de segredos → allow (D9).
 
-PERM_RANK = {"auto": 0, "ask": 1, "human-only": 2}
+PERM_RANK = {"auto": 0, "checked": 1, "ask": 2, "human-only": 3}
 PERM_HEREDOC = re.compile(
     r"""(?<!<)<<(?!<)-?[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([A-Za-z0-9_]+))""")
 PERM_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -1353,7 +1382,7 @@ class PermClassifier:
         source = "fabrica"
         if cat == "so-a-pessoa" and any(r["nome"] == rule for r in pc.get("bloquear", [])):
             source = "sessao"
-        if level == "ask":
+        if level in ("ask", "checked"):
             for r in pc["regras_app"]:
                 if re.search(r["re"], norm):
                     level, name, action, source = "auto", r["nome"], r["nome"], "app"
