@@ -47,6 +47,10 @@ enum AutomationRunOrigin {
 /// What became of a run (R15).
 enum AutomationRunResult {
   ran('rodou', 'rodou'),
+
+  /// It ran and was cut at the cap of the run (N5 of the re-E2E): it
+  /// spends like [ran], but the history says so.
+  capped('parou-no-teto', 'parou no teto'),
   ignored('ignorada', 'ignorada'),
   held('em-espera', 'em espera'),
   alreadyRunning('ja-em-andamento', 'já em andamento'),
@@ -58,7 +62,7 @@ enum AutomationRunResult {
   final String label;
 
   /// Counts in the day's spend (R9).
-  bool get spends => this == ran || this == failed;
+  bool get spends => this == ran || this == capped || this == failed;
 
   static AutomationRunResult fromKey(String? k) =>
       values.firstWhere((v) => v.key == k, orElse: () => failed);
@@ -232,6 +236,11 @@ class AutomationRunLog {
 
   final AppSettingsRepo _settings;
   final _queue = _KeyQueue();
+  final _changes = StreamController<int>.broadcast();
+
+  /// The workspace id each time a run is recorded: the screens re-read on
+  /// it instead of waiting for the next poll (N1, N3 of the re-E2E).
+  Stream<int> get changes => _changes.stream;
 
   /// Runs kept per workspace.
   static const keep = 300;
@@ -259,6 +268,7 @@ class AutomationRunLog {
       final list = [..._decodeList(await _settings.get(key)), record.toJson()];
       final kept = list.length > keep ? list.sublist(list.length - keep) : list;
       await _settings.set(key, jsonEncode(kept));
+      _changes.add(record.workspaceId);
     });
   }
 
@@ -314,7 +324,10 @@ class AutomationRunLog {
     if (!rule.action.usesTokens) return 0;
     final last = [
       for (final r in await runs(workspaceId, ruleId: rule.id))
-        if (r.result == AutomationRunResult.ran && r.tokens > 0) r.tokens,
+        if ((r.result == AutomationRunResult.ran ||
+                r.result == AutomationRunResult.capped) &&
+            r.tokens > 0)
+          r.tokens,
     ].take(5).toList();
     if (last.isEmpty) return rule.tokenCap;
     final mean = last.reduce((a, b) => a + b) ~/ last.length;
@@ -447,6 +460,10 @@ class AutomationRequestStore {
 
   final AppSettingsRepo _settings;
   final _queue = _KeyQueue();
+  final _changes = StreamController<int>.broadcast();
+
+  /// The workspace id each time a request is left, updated or taken.
+  Stream<int> get changes => _changes.stream;
 
   Future<List<AutomationRequest>> all(int workspaceId) async => [
     for (final r in _decodeList(
@@ -465,6 +482,7 @@ class AutomationRequestStore {
       final (next, out) = edit(before);
       if (identical(next, before)) return out;
       await _settings.set(key, jsonEncode([for (final r in next) r.toJson()]));
+      _changes.add(workspaceId);
       return out;
     });
   }

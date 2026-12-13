@@ -17,20 +17,55 @@ import 'automation_style.dart';
 const automationHistoryWindow = Duration(days: 7);
 
 final automationRunsProvider = FutureProvider.autoDispose
-    .family<List<AutomationRunRecord>, Workspace>(
-      (ref, ws) => ref.watch(automationsBackendProvider).runs(ws),
-    );
+    .family<List<AutomationRunRecord>, Workspace>((ref, ws) {
+      final backend = ref.watch(automationsBackendProvider);
+      final sub = backend.changes.listen((id) {
+        if (id == ws.id) ref.invalidateSelf();
+      });
+      ref.onDispose(sub.cancel);
+      return backend.runs(ws);
+    });
 
-/// The result with its why: `rodou · 1 alto`, `em espera · teto do dia`.
-String automationResultText(AutomationRunRecord r) {
-  final why = r.detail ?? '';
-  return why.isEmpty ? r.result.label : '${r.result.label} · $why';
+/// Whether a run newer than [held] of the same rule spent: [runs] newest
+/// first, as the log gives them.
+bool automationHeldRanLater(
+  AutomationRunRecord held,
+  List<AutomationRunRecord> runs,
+) {
+  if (held.result != AutomationRunResult.held) return false;
+  for (final r in runs) {
+    if (identical(r, held) || r.id == held.id) return false;
+    if (r.ruleId == held.ruleId &&
+        r.result.spends &&
+        r.startedAt.isAfter(held.startedAt)) {
+      return true;
+    }
+  }
+  return false;
 }
 
-/// What the action produced (R15), as the column says it.
-String automationProducedText(AutomationRunRecord r, DateTime now) {
+/// The result with its why: `rodou · 1 alto`, `em espera · teto do dia`.
+/// A why that already starts with the result (`parou no teto de 30000
+/// tokens…`) is not repeated.
+String automationResultText(AutomationRunRecord r) {
+  final why = r.detail ?? '';
+  if (why.isEmpty) return r.result.label;
+  if (why.startsWith(r.result.label)) return why;
+  return '${r.result.label} · $why';
+}
+
+/// What the action produced (R15), as the column says it. [ranLater]: a
+/// newer run of the same rule already took the events of a hold, so it no
+/// longer "roda depois" (N6 of the re-E2E).
+String automationProducedText(
+  AutomationRunRecord r,
+  DateTime now, {
+  bool ranLater = false,
+}) {
   if (r.result == AutomationRunResult.lost) return 'não rodou';
-  if (r.result == AutomationRunResult.held) return 'roda depois';
+  if (r.result == AutomationRunResult.held) {
+    return ranLater ? 'rodou depois' : 'roda depois';
+  }
   final code = r.target?.specCode;
   return switch (AutomationLinks.parse(r.link)?.$1) {
     'bugs:varredura' =>
@@ -207,6 +242,7 @@ class _AutomationHistoryViewState extends ConsumerState<AutomationHistoryView> {
                   _HistoryRow(
                     record: r,
                     now: now,
+                    ranLater: automationHeldRanLater(r, all),
                     onOpen: automationLinkOpens(r.link)
                         ? () => openAutomationLink(ref, r.link)
                         : null,
@@ -314,13 +350,18 @@ class _HistoryRow extends StatelessWidget {
     required AutomationRunRecord this.record,
     this.now,
     this.onOpen,
+    this.ranLater = false,
   }) : header = false;
 
   const _HistoryRow.header()
     : record = null,
       now = null,
       onOpen = null,
+      ranLater = false,
       header = true;
+
+  /// See [automationHeldRanLater].
+  final bool ranLater;
 
   final AutomationRunRecord? record;
   final DateTime? now;
@@ -417,7 +458,7 @@ class _HistoryRow extends StatelessWidget {
             ),
             _Produced(
               key: ValueKey('automation-run-open-${r.id}'),
-              text: automationProducedText(r, now!),
+              text: automationProducedText(r, now!, ranLater: ranLater),
               onOpen: onOpen,
             ),
           ];

@@ -300,12 +300,14 @@ class BugFinderAutomationAction implements AutomationActionAdapter {
         ),
       );
     }
+    final capped = scan?.state == BugScanState.capped;
     return AutomationActionResult(
+      result: capped ? AutomationRunResult.capped : AutomationRunResult.ran,
       tokens: tokens,
       link: link,
       detail: [
+        if (capped) 'parou no teto',
         scope.label,
-        if (scan?.state == BugScanState.capped) 'parou no teto',
         if (scan != null) '${scan.findings} achados',
       ].join(' · '),
     );
@@ -449,12 +451,13 @@ class CritiqueAutomationAction implements AutomationActionAdapter {
       }
       final capped = done + failures.length < items.length;
       return AutomationActionResult(
+        result: capped ? AutomationRunResult.capped : AutomationRunResult.ran,
         tokens: spent,
         link: link,
         detail: [
+          if (capped) 'parou no teto de ${request.tokenCap} tokens',
           '${spec.code}: $done de ${items.length} '
               '${items.length == 1 ? 'item criticado' : 'itens criticados'}',
-          if (capped) 'parou no teto de ${request.tokenCap} tokens',
           if (failures.isNotEmpty) '${failures.length} sem crítica',
         ].join(' · '),
       );
@@ -566,6 +569,9 @@ class ReviewAutomationAction implements AutomationActionAdapter {
     final round = await _port.review(specId, tokenCap: request.tokenCap);
     final recorded = await _port.tokensSince(specId, started);
     return AutomationActionResult(
+      result: round.capped
+          ? AutomationRunResult.capped
+          : AutomationRunResult.ran,
       tokens: recorded > round.spent ? recorded : round.spent,
       link: AutomationLinks.review(specId),
       detail: round.capped
@@ -831,6 +837,7 @@ class CiFixAutomationAction implements AutomationActionAdapter {
     final tokens = recorded > live ? recorded : live;
     if (capped) {
       return AutomationActionResult(
+        result: AutomationRunResult.capped,
         tokens: tokens,
         link: link,
         detail: 'parou no teto de $cap tokens: a sessão foi parada',

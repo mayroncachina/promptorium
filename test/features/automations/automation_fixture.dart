@@ -1,4 +1,6 @@
 // The data of the SPEC-120 mockups, for the widget tests and the prints.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -310,9 +312,17 @@ class FakeAutomationsBackend implements AutomationsBackend {
   final AutomationPreview? previewResult;
   final calls = <String>[];
   final saved = <AutomationRule>[];
+  final changed = StreamController<int>.broadcast();
+  var loads = 0;
 
   @override
-  Future<AutomationsView> load(Workspace ws) async => view;
+  Stream<int> get changes => changed.stream;
+
+  @override
+  Future<AutomationsView> load(Workspace ws) async {
+    loads++;
+    return view;
+  }
 
   @override
   Future<void> save(

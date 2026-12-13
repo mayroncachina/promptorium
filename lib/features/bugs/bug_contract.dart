@@ -613,6 +613,10 @@ abstract class BugScanApi {
 /// T1 · stores scans and findings (P1, migration v41).
 abstract class BugStore {
   Future<List<BugScan>> scans(int workspaceId, {int limit = 20});
+
+  /// [scans], live: a scan started elsewhere (a rule, the schedule) shows
+  /// up in the Bugs tab without leaving it (SPEC-120, N2 of the re-E2E).
+  Stream<List<BugScan>> watchScans(int workspaceId, {int limit = 20});
   Future<BugScan?> scan(int scanId);
   Stream<BugScan?> watchScan(int scanId);
   Future<List<BugFinding>> findings(int scanId);
