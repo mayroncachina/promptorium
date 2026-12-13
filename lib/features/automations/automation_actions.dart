@@ -656,7 +656,14 @@ class RefAutomationCiPort implements AutomationCiPort {
       if (phase != CiFixPhase.queued && phase != CiFixPhase.fixing) return;
       // The process died without the `result`: the fix will not end.
       if (!_ref.read(sessionManagerProvider).isAlive(sessionId)) return;
-      if (phase == CiFixPhase.fixing) {
+      // Only the fix's own turn: one that started after the message went
+      // (a queued fix waits for the turn before it, which is not its).
+      final since = _ref.read(ciFixerProvider)[sessionId]?.since;
+      final busy = _ref.read(sessionManagerProvider).live[sessionId]?.busySince;
+      if (phase == CiFixPhase.fixing &&
+          since != null &&
+          busy != null &&
+          !busy.isBefore(since)) {
         yield _ref.read(sessionManagerProvider.notifier).turnTokens(sessionId);
       }
       await Future<void>.delayed(poll);
