@@ -24,7 +24,8 @@ import '../sessions/widgets/session_style.dart';
 import '../sessions/widgets/side_panel.dart'
     show CheckVerdictBox, CheckerUnavailableBox, VerdictChip;
 import '../sessions/widgets/tool_expanded_view.dart' show openInCodeProvider;
-import 'checker_settings.dart' show showCheckerRow;
+import 'checker_settings.dart'
+    show codexCheckerSandboxText, codexSandboxWarning, showCheckerRow;
 
 /// Configurações › Permissões (SPEC-118 R10, SPEC-126 R8, R11;
 /// docs/mockups/spec-118/1–3, spec-126/1, 2, 7): the profile and the table
@@ -1475,7 +1476,12 @@ class _CheckerLine extends ConsumerWidget {
             ],
             '$secs s de limite. Falhou ou demorou, vira ASK.',
           ].join(' · ');
-    return Row(
+    // SPEC-126 E2E (N3): the Codex with no sandbox fails every check; the
+    // footer repeats the warning of Modelo e consumo.
+    final sandbox = !off && provider == 'codex'
+        ? codexSandboxWarning(ref)
+        : null;
+    final line = Row(
       key: const ValueKey('perm-checker-line'),
       children: [
         Container(
@@ -1491,7 +1497,7 @@ class _CheckerLine extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Flexible(
+        Expanded(
           child: Text(
             text,
             key: const ValueKey('perm-checker-text'),
@@ -1509,6 +1515,33 @@ class _CheckerLine extends ConsumerWidget {
           // SPEC-126 E2E (B2): the row lives in Modelo e consumo › Provedor
           // por tipo; open the page on it.
           onTap: () => showCheckerRow(ref),
+        ),
+      ],
+    );
+    if (sandbox == null) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        line,
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 14,
+              color: AppColors.amber,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: SelectableText(
+                codexCheckerSandboxText(sandbox),
+                key: const ValueKey('perm-checker-sandbox'),
+                style: const TextStyle(fontSize: 11.5, color: AppColors.amber),
+              ),
+            ),
+          ],
         ),
       ],
     );

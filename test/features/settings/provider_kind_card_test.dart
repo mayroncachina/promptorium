@@ -335,8 +335,20 @@ void main() {
               find.byKey(const ValueKey('kind-checker-sandbox')),
             )
             .data,
-        allOf(contains('sem sandbox'), contains('vira ASK')),
+        allOf(
+          contains('sem sandbox'),
+          contains('vira ASK'),
+          contains('(bwrap: no permissions):'),
+        ),
       );
+    });
+
+    test('the sandbox text drops the period of the Codex message (N2)', () {
+      final t = codexCheckerSandboxText(
+        'bwrap: needs access to create user namespaces.',
+      );
+      expect(t, contains('create user namespaces): o conferente'));
+      expect(t, isNot(contains('.)')));
     });
 
     testWidgets('Conferente no Claude Code ou com sandbox não avisa', (

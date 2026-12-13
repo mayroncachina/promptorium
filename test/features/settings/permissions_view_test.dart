@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/permissions/action_category.dart';
 import 'package:promptorium/core/permissions/permission_level.dart';
@@ -10,6 +11,7 @@ import 'package:promptorium/data/repos/permission_rules_repo.dart';
 import 'package:promptorium/core/permissions/command_checker.dart';
 import 'package:promptorium/core/permissions/permission_log.dart';
 import 'package:promptorium/features/project/project_config.dart';
+import 'package:promptorium/core/providers/provider_availability.dart';
 import 'package:promptorium/core/providers/structured_run.dart';
 import 'package:promptorium/features/settings/checker_settings.dart';
 import 'package:promptorium/features/settings/permissions_view.dart';
@@ -41,6 +43,7 @@ Future<InMemoryPermissionRulesStore> _pump(
   InMemoryPermissionRulesStore? store,
   PermissionsPage page = PermissionsPage.levels,
   AppDatabase? db,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = const Size(1366, 1000);
   tester.view.devicePixelRatio = 1;
@@ -61,6 +64,7 @@ Future<InMemoryPermissionRulesStore> _pump(
         permissionRulesStoreProvider.overrideWithValue(s),
         activeWorkspaceProvider.overrideWithValue(_ws),
         projectConfigProvider.overrideWith((ref, p) async => _config),
+        ...overrides,
       ],
       child: MaterialApp(
         theme: AppTheme.dark(),
@@ -523,6 +527,46 @@ void main() {
     expect(find.text('git push origin HEAD:main'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
+  });
+
+  testWidgets('SPEC-126 E2E (N3): the footer repeats the warning of the '
+      'Codex with no sandbox', (tester) async {
+    await _pump(
+      tester,
+      overrides: [
+        providerAvailabilityProvider.overrideWith(
+          (ref, id) async => ProviderAvailability(
+            ProviderStatus.ready,
+            '',
+            sandboxWarning: id == 'codex' ? 'bwrap: no namespaces.' : null,
+          ),
+        ),
+      ],
+    );
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(PermissionsView)),
+    );
+    expect(find.byKey(const ValueKey('perm-checker-sandbox')), findsNothing);
+    await tester.runAsync(() async {
+      await c
+          .read(appSettingsProvider.notifier)
+          .set(ProviderKind.checker.settingKey, 'codex');
+      // The app probes the Codex at startup; the footer only reads it.
+      await c.read(providerAvailabilityProvider('codex').future);
+    });
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SelectableText>(
+            find.byKey(const ValueKey('perm-checker-sandbox')),
+          )
+          .data,
+      allOf(
+        contains('sem sandbox'),
+        contains('(bwrap: no namespaces):'),
+        contains('vira ASK'),
+      ),
+    );
   });
 }
 

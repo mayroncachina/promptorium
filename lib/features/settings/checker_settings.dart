@@ -261,10 +261,14 @@ class _MiniSelect extends StatelessWidget {
 
 /// Why the Codex cannot be the conferente on this machine (SPEC-126 E2E,
 /// M4): its sandbox does not run, so every check fails and becomes ASK.
-String codexCheckerSandboxText(String warning) =>
-    'O Codex está sem sandbox nesta máquina ($warning): o conferente não '
-    'roda e toda ação CHECKED vira ASK. Para liberar: '
-    '$codexSandboxFixCommand';
+/// The Codex's own message ends in a period ("…user namespaces."); it is
+/// dropped so the sentence does not read "namespaces.):" (E2E, N2).
+String codexCheckerSandboxText(String warning) {
+  final why = warning.trim().replaceFirst(RegExp(r'[.;:\s]+$'), '');
+  return 'O Codex está sem sandbox nesta máquina ($why): o conferente não '
+      'roda e toda ação CHECKED vira ASK. Para liberar: '
+      '$codexSandboxFixCommand';
+}
 
 /// The sandbox warning of the Codex already probed; null when it runs or
 /// was not probed (opening Configurações never starts the probe).
