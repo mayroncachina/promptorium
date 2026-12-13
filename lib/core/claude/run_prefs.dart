@@ -29,7 +29,10 @@ enum RunKind {
   checker(
     'Conferente de comandos',
     'Lê as ações CHECKED antes de rodar (Permissões).',
-  );
+  ),
+
+  /// The judge of the comparison (SPEC-124 R13, D7).
+  judge('Juiz da comparação', 'Parecer cego sobre os dois lados do Comparar.');
 
   const RunKind(this.label, this.hint);
 
@@ -77,6 +80,8 @@ class RunPrefs {
     RunKind.bugFinder: 'opus',
     // SPEC-126 R5, D1: Haiku with low effort, to keep each check cheap.
     RunKind.checker: 'haiku',
+    // SPEC-124 D7: Sonnet with medium effort.
+    RunKind.judge: 'sonnet',
   };
   static const defaultEfforts = {
     RunKind.session: 'medium',
@@ -85,6 +90,7 @@ class RunPrefs {
     RunKind.critique: 'low',
     RunKind.bugFinder: 'high',
     RunKind.checker: 'low',
+    RunKind.judge: 'medium',
   };
   static const defaultAutocompact = '200k';
 

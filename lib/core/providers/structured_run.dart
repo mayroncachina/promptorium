@@ -114,6 +114,13 @@ enum ProviderKind {
     'Conferente de comandos',
     'Lê as ações CHECKED antes de rodar (Permissões)',
     AppFlow.checker,
+  ),
+
+  /// SPEC-124 R13: the judge of the comparison (Prompt and Quadro).
+  judge(
+    'Juiz da comparação',
+    'Parecer cego sobre os dois lados do Comparar (somente leitura)',
+    AppFlow.judge,
   );
 
   const ProviderKind(this.label, this.hint, this.flow);
@@ -130,8 +137,15 @@ enum ProviderKind {
   /// Rows editable in this version: the others show their state (R9).
   /// SPEC-101 R1 releases "Executar spec"; SPEC-115 R4 "Crítica de
   /// abordagem"; SPEC-117 R5 "Bug finder"; SPEC-126 R5 "Conferente de
-  /// comandos".
-  static const editable = {planner, runSpec, critique, bugFinder, checker};
+  /// comandos"; SPEC-124 R13 "Juiz da comparação".
+  static const editable = {
+    planner,
+    runSpec,
+    critique,
+    bugFinder,
+    checker,
+    judge,
+  };
 
   /// Rows that also offer "Desligado" ([providerKindOff]): the conferente
   /// (SPEC-126 R5, D2: off = every CHECKED becomes ASK).
@@ -158,6 +172,7 @@ ProviderKind providerKindOf(AppFlow flow) => switch (flow) {
   AppFlow.critique => ProviderKind.critique,
   AppFlow.bugFinder => ProviderKind.bugFinder,
   AppFlow.checker => ProviderKind.checker,
+  AppFlow.judge => ProviderKind.judge,
   _ => ProviderKind.planner,
 };
 

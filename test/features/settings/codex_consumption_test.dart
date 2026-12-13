@@ -86,7 +86,8 @@ void main() {
     await tester.tap(find.text('gpt-6-luna').last);
     await tester.pumpAndSettle();
     expect(c.read(appSettingsProvider)['codex.model.session'], 'gpt-6-luna');
-    // The conferente's panel (SPEC-126) makes the page taller.
+    // The conferente's panel (SPEC-126) and one more run kind (SPEC-124:
+    // the judge) make the page taller.
     await tester.ensureVisible(
       find.byKey(const ValueKey('codex-effort-session')),
     );

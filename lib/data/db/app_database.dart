@@ -15,7 +15,7 @@ export 'enums.dart';
 part 'app_database.g.dart';
 
 /// Current schema (see the migrations; `drift_schemas/` has v8 onwards).
-const appSchemaVersion = 45;
+const appSchemaVersion = 46;
 
 /// JSON array of strings stored in a TEXT column (`tasks.dependsOn`,
 /// `agent_settings.mcpServers`).
@@ -660,6 +660,10 @@ class SpecDuels extends Table {
   /// `A` / `B` once chosen.
   TextColumn get chosen => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// The judge's verdict (schema v46, SPEC-124 R11): JSON of
+  /// `JudgeVerdict`, null until one is asked.
+  TextColumn get verdict => text().nullable()();
 }
 
 /// Notification shown by the app (schema v12): the history of the
@@ -1968,6 +1972,14 @@ class AppDatabase extends _$AppDatabase {
           // v37: links of the debts and decisions (SPEC-112 R4). Nothing
           // is imported: the files are the source.
           // v39: the interview of the instructions (SPEC-113 R18).
+          // v46: the judge's verdict of a duel (SPEC-124 R11). The rows of
+          // before keep the column null.
+          from45To46: (m, v) async {
+            if (await _hasTable('spec_duels') &&
+                !await _hasColumn('spec_duels', 'verdict')) {
+              await m.addColumn(v.specDuels, v.specDuels.verdict);
+            }
+          },
           // v44: the app's permission rules (SPEC-118 R11). The profile
           // and the adjustments live in app_settings.
           from43To44: (m, v) async {

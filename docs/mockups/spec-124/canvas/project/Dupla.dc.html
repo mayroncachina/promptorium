@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Leitura dupla com empate</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="judge.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="prompt" uso="44%" semana="23%" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<section class="col" style="gap:10px;flex:1">
+<div class="row"><h1 class="h" style="margin:0">Busca lenta de produtos</h1><span class="chip amber" style="padding:3px 9px;margin-left:6px">Comparando · Claude × Claude</span><span class="hint end">Perguntar · 15:20</span></div>
+<div class="card" style="padding:7px 12px;flex-direction:row;align-items:center">Por que a busca por “tênis infantil” demora 3 s no catálogo? Mostre onde está o gargalo.<span class="hint end">Você</span></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<section class="card" style="gap:6px" aria-label="Resposta A">
+<div class="row" style="gap:6px"><span class="side-h">A</span><span class="chip claude">Claude</span><b>Opus</b><span class="muted sm">alto · Perguntar</span><span class="teal sm end">✓ pronta</span><button class="btn pri s">Continuar com esta</button></div>
+<span class="sm" style="line-height:1.5">O <span class="mono">EXPLAIN</span> mostra um seq scan em <span class="mono">produtos</span>: o <span class="mono">ILIKE '%tênis%'</span> não usa o índice B-tree de <span class="mono">nome</span>. 1.212 palavras, com a consulta lenta e o plano.</span>
+</section>
+<section class="card" style="gap:6px" aria-label="Resposta B">
+<div class="row" style="gap:6px"><span class="side-h">B</span><span class="chip claude">Claude</span><b>Sonnet</b><span class="muted sm">médio · Perguntar</span><span class="teal sm end">✓ pronta</span><button class="btn pri s">Continuar com esta</button></div>
+<span class="sm" style="line-height:1.5">O gargalo é o <span class="mono">ILIKE</span> sem índice. Proponho <span class="mono">pg_trgm</span> com índice GIN em <span class="mono">nome</span> e mostro a medição antes e depois. 860 palavras.</span>
+</section>
+</div>
+<div class="jbar" style="align-items:flex-start"><span class="jselo tie" aria-label="Juiz: empate, confiança baixa"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg> Juiz: empate · baixa</span>
+<span style="flex:1;line-height:1.5"><b>As duas leituras discordaram.</b> Com a ordem trocada, o juiz mudou de lado: ele pode estar preferindo a posição, não a resposta. Nenhuma coluna ganha selo; leia os dois lados.<br><span class="hint">Leitura dupla ligada · juiz Codex · gpt-6.2-sol · medium (o provedor que não está nos lados) · 2 leituras · 46,8 mil tokens · 1 min 22 s</span></span>
+<button class="btn s">Pedir de novo</button></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr) 40px minmax(0,1fr);gap:0;align-items:stretch">
+<div class="card" style="gap:8px"><span class="sect">Leitura 1</span><span class="mono sm muted">ordem: 1 = A · 2 = B</span><span><span class="jselo">recomenda A · média</span></span><span class="sm" style="line-height:1.5">“1 mostra o plano da consulta e acha a causa; 2 pula direto para a solução.”</span></div>
+<div class="row" style="justify-content:center;color:#626C7C" aria-hidden="true">+</div>
+<div class="card" style="gap:8px"><span class="sect">Leitura 2 · ordem trocada</span><span class="mono sm muted">ordem: 1 = B · 2 = A</span><span><span class="jselo">recomenda B · média</span></span><span class="sm" style="line-height:1.5">“1 propõe o índice e mede o ganho; 2 explica a causa, mas não resolve.”</span></div>
+<div class="row" style="justify-content:center;color:#626C7C" aria-hidden="true">=</div>
+<div class="card" style="gap:8px;border-color:#5d6573"><span class="sect">Parecer guardado</span><span class="mono sm muted">as duas ordens ficam salvas</span><span><span class="jselo tie">empate · baixa</span></span><span class="sm" style="line-height:1.5">Quando as leituras concordam, vale o lado comum com a menor das duas confianças.</span></div>
+</div>
+<div class="tbl" role="table" aria-label="Critérios em que as leituras discordaram">
+<div class="jt head" role="row" style="grid-template-columns:220px repeat(4,minmax(0,1fr))"><span role="columnheader">Critério</span><span role="columnheader">Leitura 1 · A</span><span role="columnheader">Leitura 1 · B</span><span role="columnheader">Leitura 2 · A</span><span role="columnheader">Leitura 2 · B</span></div>
+<div class="jt" role="row" style="grid-template-columns:220px repeat(4,minmax(0,1fr))"><b role="rowheader">Completude</b><span><span class="vd y">✓ atende</span></span><span><span class="vd u">? não dá p/ saber</span></span><span><span class="vd u">? não dá p/ saber</span></span><span><span class="vd y">✓ atende</span></span></div>
+<div class="jt" role="row" style="grid-template-columns:220px repeat(4,minmax(0,1fr))"><b role="rowheader">Aderência ao pedido</b><span><span class="vd y">✓ atende</span></span><span><span class="vd y">✓ atende</span></span><span><span class="vd y">✓ atende</span></span><span><span class="vd y">✓ atende</span></span></div>
+</div>
+<div class="row" style="margin-top:auto"><span class="hint">B levou 0,6× o tempo · usou 0,7× os tokens</span><span class="amber sm end">Escolha uma resposta para continuar.</span><button class="btn s red">Descartar os dois</button></div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

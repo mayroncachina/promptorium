@@ -45,6 +45,7 @@ import '../settings/orchestrator_history.dart' show historyTokens;
 import 'autopilot.dart';
 import 'board_rules.dart';
 import 'duel_attempt.dart';
+import 'duel_judge.dart';
 import 'spec_run_provider.dart';
 import 'orchestrator/escalation.dart';
 import 'orchestrator/orchestrator_rules.dart';
@@ -1795,6 +1796,14 @@ class SpecRunner {
               '${spec.code}: as duas tentativas terminaram.',
             ),
       );
+      // SPEC-124 R3, D8: with "Pedir parecer sozinho" on, the judge reads
+      // the attempts; the choice stays the person's.
+      unawaited(
+        _ref
+            .read(duelJudgeProvider.notifier)
+            .onDuelReady(duel.id)
+            .catchError((Object e) => debugPrint('juiz do duelo — $e')),
+      );
     }
   }
 
@@ -1842,6 +1851,11 @@ class SpecRunner {
       SpecDuelsCompanion(
         state: const Value('escolhido'),
         chosen: Value(variant),
+        // SPEC-124 R11: whether the choice followed the verdict.
+        verdict: Value(switch (duelVerdictOf(duel)) {
+          final v? => jsonEncode(v.choose(variant).toJson()),
+          null => duel.verdict,
+        }),
       ),
     );
     final steps = parseSessionSteps(duel.steps);

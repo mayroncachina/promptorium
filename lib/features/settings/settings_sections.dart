@@ -12,6 +12,10 @@ import '../../core/update/update_check.dart';
 import '../../data/providers.dart';
 import '../../data/repos/permission_rules_repo.dart';
 import '../board/orchestrator/orchestrator_rules.dart';
+import '../judge/judge_material.dart'
+    show judgeCeilingKey, judgeDefaultCeilingTokens;
+import '../judge/judge_service.dart'
+    show JudgeAuto, judgeAutoKey, judgeDoubleReadKey;
 import '../notifications/agent_alerts.dart' show AlertSettingKeys;
 import '../project/project_config.dart';
 import '../sessions/restore/restore_service.dart' show RestoreSettingKeys;
@@ -275,12 +279,30 @@ bool sectionChanged(
       (h) => h != ManagedHook.secrets && settings[h.settingKey] == '0',
     ),
     SettingsSection.providers =>
-      (settings[AppSettingKeys.acpAgents] ?? '').trim().isNotEmpty,
+      (settings[AppSettingKeys.acpAgents] ?? '').trim().isNotEmpty ||
+          judgeOptionsChanged(settings),
     SettingsSection.aiMemory => false,
     SettingsSection.backups => false,
     SettingsSection.updates => settings[UpdateChecker.enabledKey] == '0',
     SettingsSection.project => config != null && !config.isDefault,
   };
+}
+
+/// Whether an option of the judge (SPEC-124 R3, R12, D5), global or of a
+/// workspace, is off its default. By value, like the other sections.
+bool judgeOptionsChanged(Map<String, String> settings) {
+  for (final MapEntry(:key, :value) in settings.entries) {
+    if (key.startsWith(judgeAutoKey) &&
+        JudgeAuto.fromKey(value) != JudgeAuto.off) {
+      return true;
+    }
+    if (key.startsWith(judgeDoubleReadKey) && value == '1') return true;
+    if (key.startsWith(judgeCeilingKey) &&
+        int.tryParse(value) != judgeDefaultCeilingTokens) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// "A etapa só passa se: ✓ testes · ✓ lint · ✓ commit" from the saved

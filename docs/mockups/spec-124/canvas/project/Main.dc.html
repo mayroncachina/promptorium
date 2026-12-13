@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Prompt › Comparar com o juiz</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="judge.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="prompt" uso="41%" semana="22%" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="body" style="grid-template-columns:232px 1fr">
+<nav class="col br" aria-label="Conversas" style="gap:6px;padding:12px 10px">
+<span class="sect" style="padding:0 6px">Conversas</span>
+<span class="hint" style="padding:4px 6px 0">Hoje</span>
+<button class="item on" style="flex-direction:column;align-items:flex-start;gap:3px"><span>Frete por região</span><span class="row sm muted" style="gap:5px"><span class="chip amber">Comparando</span>Claude × Codex</span></button>
+<button class="item" style="flex-direction:column;align-items:flex-start;gap:3px"><span>Cupons expirados</span><span class="sm muted">Opus · 9 mensagens</span></button>
+<span class="hint" style="padding:4px 6px 0">Ontem</span>
+<button class="item" style="flex-direction:column;align-items:flex-start;gap:3px"><span>Webhook de estorno</span><span class="sm muted">gpt-6.2-sol · 4 mensagens</span></button>
+</nav>
+<section class="col" style="gap:10px">
+<div class="row"><h1 class="h" style="margin:0">Frete por região</h1><span class="row end" style="gap:8px"><button class="btn s">Transformar em spec</button><button class="btn s">Continuar como sessão</button></span></div>
+<div class="row" style="gap:10px"><span class="chip amber" style="padding:4px 9px">Comparando · Claude × Codex</span><div class="card" style="flex:1;padding:7px 12px;flex-direction:row;align-items:center">Planeje a troca do cálculo de frete pela API da Logix, com preço por região e reserva se a API cair.<span class="hint end">Você · 14:02</span></div></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;min-height:0;padding-top:6px">
+<section class="card" style="padding:0;gap:0;position:relative;min-height:0" aria-label="Resposta A">
+<div class="row" style="padding:9px 12px;border-bottom:1px solid #252B35;gap:6px"><span class="side-h">A</span><span class="chip claude">Claude</span><b>Opus</b><span class="muted sm">alto · Planejar</span><span class="teal sm end">✓ pronta</span><button class="btn pri s">Continuar com esta</button></div>
+<pre class="ed" style="border:0;border-radius:0;flex:1;background:transparent"><b>Plano · 1.240 palavras</b>
+1. Criar FreteGateway em lib/frete/frete_gateway.dart
+   com calcular(cep, itens).
+2. Trocar a chamada em CheckoutController
+   .fecharPedido() (l. 212).
+3. Mapear as 5 regiões do contrato no código.
+4. Guardar a cotação por 10 min em FreteCache.
+5. Se a Logix cair, usar FreteService
+   .calcularPorPeso() como reserva.
+6. Testes em test/frete/frete_gateway_test.dart
+   com 3 regiões.</pre>
+<div style="border-top:1px solid #252B35;padding:9px 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px" class="sm">
+<span class="muted">Tempo</span><span class="muted">Tokens</span><span class="muted">Palavras</span>
+<span class="mono">2 min 14 s</span><span class="mono">48,2 mil → 3,1 mil</span><span class="mono">1.240</span>
+<span class="muted" style="grid-column:1/3">Claude · janela de 5 h</span><span class="mono" style="text-align:right">≈ 4,1%</span>
+</div>
+</section>
+<section class="card" style="padding:0;gap:0;position:relative;min-height:0" aria-label="Resposta B">
+<sc-if value="{{pronto}}" hint-placeholder-val="{{ false }}"><span class="jselo" style="position:absolute;left:12px;top:-14px" aria-label="Juiz recomenda a resposta B, confiança alta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg>Juiz recomenda B · alta</span></sc-if>
+<div class="row" style="padding:9px 12px;border-bottom:1px solid #252B35;gap:6px"><span class="side-h">B</span><span class="chip codex">Codex</span><b>gpt-6.2-sol</b><span class="muted sm">medium · Planejar</span><span class="teal sm end">✓ pronta</span><button class="btn pri s">Continuar com esta</button></div>
+<pre class="ed" style="border:0;border-radius:0;flex:1;background:transparent"><b>Plano · 980 palavras</b>
+1. Novo LogixClient em lib/frete/logix_client.dart,
+   timeout de 4 s.
+2. FreteService.calcular() passa a chamar o cliente
+   e mantém a tabela antiga como reserva.
+3. Regiões em config/regioes.yaml, fora do código.
+4. CheckoutController.fecharPedido() só troca
+   o tipo de retorno.
+5. Cache por CEP e peso, 10 min, em memória.
+6. Testes: cliente falso, as 5 regiões e a queda
+   da Logix.</pre>
+<div style="border-top:1px solid #252B35;padding:9px 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px" class="sm">
+<span class="muted">Tempo</span><span class="muted">Tokens</span><span class="muted">Palavras</span>
+<span class="mono">1 min 34 s</span><span class="mono">39,6 mil → 2,4 mil</span><span class="mono">980</span>
+<span class="muted" style="grid-column:1/3">Codex · janela de 5 h</span><span class="mono" style="text-align:right">≈ 2,6%</span>
+</div>
+</section>
+</div>
+<sc-if value="{{antes}}" hint-placeholder-val="{{ true }}">
+<div class="jbar"><svg class="lilac" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg>
+<span style="flex:1;line-height:1.45"><b>Respostas longas e parecidas: o juiz pode ajudar.</b><br><span class="hint">Lê as duas às cegas, como 1 e 2 · Claude Code · Sonnet · médio · somente leitura</span></span>
+<span class="sm muted" style="text-align:right;line-height:1.45">Claude · janela de 5 h <b class="mono" style="color:#E7E9EE">≈ 1,4%</b><br>semana <b class="mono" style="color:#E7E9EE">≈ 0,3%</b></span>
+<button class="btn ai">Pedir parecer · ~22 mil tokens · ~45 s</button>
+</div>
+</sc-if>
+<sc-if value="{{pronto}}" hint-placeholder-val="{{ false }}">
+<div class="jbar"><svg class="lilac" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg>
+<span style="flex:1;line-height:1.45"><b>Juiz recomenda B, confiança alta.</b> B cita só arquivos e funções que existem e cobre a queda da Logix. A conta com <span class="mono">FreteService.calcularPorPeso()</span>, que não existe.<br><span class="hint">Sonnet · médio · 21,4 mil tokens · 41 s · o juiz recomenda, a escolha é sua</span></span>
+<button class="btn ai">Ver parecer</button><button class="btn s">Pedir de novo</button>
+</div>
+</sc-if>
+<div class="card row" style="flex-direction:row;padding:8px 12px"><span>B levou <b>0,7×</b> o tempo · usou <b>0,8×</b> os tokens</span><span class="hint">cotas diferentes: sem razão de peso</span><span class="amber sm end">Escolha uma resposta para continuar.</span><button class="btn s red">Descartar os dois</button></div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"estado":{"editor":"enum","options":["antes","pronto"],"default":"antes"},"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { const e = this.props.estado ?? 'antes'; return { antes: e === 'antes', pronto: e === 'pronto' }; }
+}
+</script>
+</body>
+</html>

@@ -29,6 +29,7 @@ AppFlow flowOfKind(RunKind k) => switch (k) {
   RunKind.critique => AppFlow.critique,
   RunKind.bugFinder => AppFlow.bugFinder,
   RunKind.checker => AppFlow.checker,
+  RunKind.judge => AppFlow.judge,
 };
 
 /// Configurações → Consumo → Codex (SPEC-094 R8, R9): model and effort per
