@@ -46,6 +46,7 @@ void main() {
     expect(labels, [
       'Saúde',
       'Bugs',
+      'Automações',
       'Configuração',
       'Instruções',
       'Memória',

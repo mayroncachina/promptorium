@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
+import '../../features/automations/automations_backend.dart';
+import '../../features/automations/widgets/automation_request_card.dart';
 import '../../features/sessions/session_manager.dart';
 import '../theme/tokens.dart';
 import '../widgets/app_dialog.dart';
@@ -15,6 +17,11 @@ final recentNotificationsProvider =
       ref.onDispose(sub.cancel);
       return repo.recent();
     });
+
+/// The one notice of a recovery (SPEC-120 R8): "2 eventos enquanto o app
+/// estava fechado".
+bool isAutomationRecovery(String title) =>
+    title.endsWith('enquanto o app estava fechado');
 
 /// Bell of the title bar (F13): unread count and the history of the
 /// notifications, each with "Ir para".
@@ -88,6 +95,7 @@ class _NotificationsDialog extends ConsumerWidget {
     final list =
         ref.watch(recentNotificationsProvider).value ??
         const <AppNotification>[];
+    final requests = ref.watch(automationAllRequestsProvider);
     String when(DateTime d) =>
         '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')} '
         '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
@@ -130,6 +138,20 @@ class _NotificationsDialog extends ConsumerWidget {
                 ),
               ),
               const Divider(height: 1),
+              // SPEC-120 R16: the requests of the ask mode, with their
+              // buttons.
+              for (final (ws, r) in requests) ...[
+                Container(
+                  color: const Color(0xFF201A10),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  child: AutomationRequestCard(
+                    workspace: ws,
+                    request: r,
+                    compact: true,
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.border),
+              ],
               Expanded(
                 child: list.isEmpty
                     ? const Center(
@@ -172,7 +194,27 @@ class _NotificationsDialog extends ConsumerWidget {
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                            trailing: section == null
+                            // SPEC-120 R8: the recovery summary opens the
+                            // history of the rules.
+                            trailing: isAutomationRecovery(n.title)
+                                ? TextButton(
+                                    key: ValueKey(
+                                      'notification-history-${n.id}',
+                                    ),
+                                    onPressed: () {
+                                      Navigator.of(context).pop();
+                                      ref
+                                          .read(
+                                            automationsRequestProvider.notifier,
+                                          )
+                                          .open(AutomationsPage.history);
+                                      ref
+                                          .read(navigationProvider.notifier)
+                                          .go(AppSection.project);
+                                    },
+                                    child: const Text('Ver no histórico'),
+                                  )
+                                : section == null
                                 ? null
                                 : TextButton(
                                     key: ValueKey('notification-go-${n.id}'),

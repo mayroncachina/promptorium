@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/providers.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../sessions/widgets/session_style.dart' show SmallButton;
+import '../automation_actions.dart' show AutomationLinks;
 import '../automation_rule.dart';
 import '../automation_store.dart';
 import '../automations_backend.dart';
@@ -29,16 +30,17 @@ String automationResultText(AutomationRunRecord r) {
 String automationProducedText(AutomationRunRecord r, DateTime now) {
   if (r.result == AutomationRunResult.lost) return 'não rodou';
   if (r.result == AutomationRunResult.held) return 'roda depois';
-  final link = r.link;
-  if (link == null || link.isEmpty) return '—';
   final code = r.target?.specCode;
-  return switch (r.action) {
-    AutomationAction.bugFinder =>
+  return switch (AutomationLinks.parse(r.link)?.$1) {
+    'bugs:varredura' =>
       'Varredura de ${automationWhen(r.startedAt, now).split(' ').first}',
-    AutomationAction.critique => code == null ? 'Crítica' : 'Crítica da $code',
-    AutomationAction.review => code == null ? 'Revisão' : 'Revisão da $code',
-    AutomationAction.fixCi || AutomationAction.rerunCi => 'Correção do CI',
-    AutomationAction.notify => 'Aviso no sino',
+    'critica' => code == null ? 'Crítica' : 'Crítica da $code',
+    'revisao' => code == null ? 'Revisão' : 'Revisão da $code',
+    'ci' => 'Correção do CI',
+    _ =>
+      r.action == AutomationAction.notify && r.result == AutomationRunResult.ran
+          ? 'Aviso no sino'
+          : '—',
   };
 }
 
@@ -365,7 +367,9 @@ class _HistoryRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
-                color: r.link == null ? AppColors.textMuted : AppColors.teal,
+                color: automationProducedText(r, now!) == '—'
+                    ? AppColors.textMuted
+                    : AppColors.teal,
               ),
             ),
           ];

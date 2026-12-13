@@ -121,7 +121,7 @@ class _AutomationsTabState extends ConsumerState<AutomationsTab> {
     if (mode == null || !mounted) return;
     await ref
         .read(automationsBackendProvider)
-        .convertLegacy(_ws, view.legacy, fixCiMode: mode);
+        .convertLegacy(_ws, fixCiMode: mode);
     _reload();
   }
 
@@ -349,7 +349,8 @@ class _AutomationsTabState extends ConsumerState<AutomationsTab> {
                   ),
                 ),
                 TextSpan(
-                  text: [for (final i in view.legacy) i.key].join(' e '),
+                  text: [for (final i in view.legacy) automationLegacyKey(i)]
+                      .join(' e '),
                   style: const TextStyle(fontFamily: AppFonts.mono),
                 ),
                 const TextSpan(
@@ -989,9 +990,7 @@ class _Side extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          t.id == automationFixCiId
-                              ? '${t.rule.name} (perguntar)'
-                              : t.rule.name,
+                          t.rule.name,
                           style: const TextStyle(fontSize: 12.5),
                         ),
                       ),
@@ -1214,7 +1213,10 @@ class _ReviewPanel extends StatelessWidget {
         const SizedBox(height: 10),
         Text(automationActionEffect(rule.action), style: muted),
         const SizedBox(height: 18),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
           children: [
             SmallButton(
               key: const ValueKey('automation-review-off'),
@@ -1222,14 +1224,12 @@ class _ReviewPanel extends StatelessWidget {
               height: 34,
               onTap: onOff,
             ),
-            const SizedBox(width: 8),
             SmallButton(
               key: const ValueKey('automation-review-edit'),
               label: 'Editar antes',
               height: 34,
               onTap: onEdit,
             ),
-            const Spacer(),
             AmberButton(
               key: const ValueKey('automation-review-on'),
               label: 'Ligar nesta máquina',

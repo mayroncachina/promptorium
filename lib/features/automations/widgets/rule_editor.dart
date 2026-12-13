@@ -442,7 +442,13 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           child: AutomationLabel('Faça · para ${_event.label}'),
         ),
-        for (final a in AutomationAction.values)
+        // The ones that fit the event first (R4).
+        for (final a in [
+          for (final a in AutomationAction.values)
+            if (a.allows(_event)) a,
+          for (final a in AutomationAction.values)
+            if (!a.allows(_event)) a,
+        ])
           _ActionRow(
             action: a,
             selected: a == _action,

@@ -8,6 +8,7 @@ import '../../bugs/widgets/bug_style.dart' show BugSegmented;
 import '../../sessions/widgets/session_style.dart'
     show AmberButton, SmallButton;
 import '../automation_rule.dart';
+import '../automation_migration.dart';
 import '../automation_templates.dart';
 import 'automation_style.dart';
 
@@ -80,29 +81,30 @@ class _AutomationTemplatesDialogState extends State<AutomationTemplatesDialog> {
                 ],
               ),
               const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, box) {
-                  final cols = box.maxWidth < 700 ? 2 : 3;
-                  final w = (box.maxWidth - 12 * (cols - 1)) / cols;
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final t in automationTemplates)
-                        SizedBox(
-                          width: w,
-                          child: _TemplateCard(
-                            template: t,
-                            selected: t.id == _selected,
-                            onTap: () => setState(() => _selected = t.id),
-                            onUse: () =>
-                                Navigator.of(context)
-                                    .pop(AutomationTemplateChoice(t)),
-                          ),
-                        ),
-                    ],
-                  );
-                },
+              Flexible(
+                child: SingleChildScrollView(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final cols = box.maxWidth < 700 ? 2 : 3;
+                      final w = (box.maxWidth - 12 * (cols - 1)) / cols;
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          for (final t in automationTemplates)
+                            SizedBox(
+                              width: w,
+                              child: _TemplateCard(
+                                template: t,
+                                selected: t.id == _selected,
+                                onTap: () => setState(() => _selected = t.id),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
               const Divider(height: 1, color: AppColors.border),
@@ -155,13 +157,11 @@ class _TemplateCard extends StatelessWidget {
     required this.template,
     required this.selected,
     required this.onTap,
-    required this.onUse,
   });
 
   final AutomationTemplate template;
   final bool selected;
   final VoidCallback onTap;
-  final VoidCallback onUse;
 
   @override
   Widget build(BuildContext context) {
@@ -169,10 +169,9 @@ class _TemplateCard extends StatelessWidget {
     return InkWell(
       key: ValueKey('automation-template-${template.id}'),
       onTap: onTap,
-      onDoubleTap: onUse,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        height: 128,
+        constraints: const BoxConstraints(minHeight: 128),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: selected ? const Color(0xFF201A10) : AppColors.panel,
@@ -206,7 +205,7 @@ class _TemplateCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             AutomationSentence(r, showCap: r.action.usesTokens),
-            const Spacer(),
+            const SizedBox(height: 8),
             Text(
               template.note,
               maxLines: 2,
@@ -225,10 +224,28 @@ class _TemplateCard extends StatelessWidget {
 
 // --- converter -------------------------------------------------------------------------
 
+/// As written in config.yml: `bugs.agendar: apos-merge`.
+String automationLegacyKey(LegacyAutomation l) => switch (l.kind) {
+  LegacyAutomationKind.bugSchedule =>
+    '${l.kind.key}: ${l.rule.event == AutomationEvent.merge ? 'apos-merge' : 'semanal'}',
+  LegacyAutomationKind.ciFix => '${l.kind.key}: automatico',
+};
+
+/// The line under a converted rule.
+String automationLegacyNote(LegacyAutomation l) => switch (l.kind) {
+  LegacyAutomationKind.bugSchedule =>
+    'A caixa “${l.rule.event == AutomationEvent.merge ? 'Depois do merge' : 'Toda semana'}” '
+        'do Rodar sozinho, na aba Bugs, liga esta regra.'
+        '${l.existing ? ' A regra já existe: só a chave antiga sai.' : ''}',
+  LegacyAutomationKind.ciFix =>
+    'Continua com o limite da SPEC-073: uma correção por commit vermelho, e '
+        'para se a correção também ficar vermelha.',
+};
+
 /// "Converter em regras": the mode of the CI rule, or null ("Agora não").
 Future<AutomationMode?> showAutomationConvertDialog(
   BuildContext context,
-  List<AutomationLegacyItem> items,
+  List<LegacyAutomation> items,
 ) => showAppDialog<AutomationMode>(
   context: context,
   barrierColor: AppColors.scrim,
@@ -238,7 +255,7 @@ Future<AutomationMode?> showAutomationConvertDialog(
 class AutomationConvertDialog extends StatefulWidget {
   const AutomationConvertDialog({super.key, required this.items});
 
-  final List<AutomationLegacyItem> items;
+  final List<LegacyAutomation> items;
 
   @override
   State<AutomationConvertDialog> createState() =>
@@ -253,7 +270,7 @@ class _AutomationConvertDialogState extends State<AutomationConvertDialog> {
   Widget build(BuildContext context) {
     const muted = TextStyle(fontSize: 12, color: AppColors.textSecondary);
     final n = widget.items.length;
-    final hasCi = widget.items.any((i) => i.kind == AutomationLegacyKind.fixCi);
+    final hasCi = widget.items.any((i) => i.kind == LegacyAutomationKind.ciFix);
     return Dialog(
       key: const ValueKey('automation-convert'),
       backgroundColor: AppColors.panelSolid,
@@ -373,14 +390,14 @@ class _LegacyCard extends StatelessWidget {
     required this.onCiMode,
   });
 
-  final AutomationLegacyItem item;
+  final LegacyAutomation item;
   final AutomationMode ciMode;
   final ValueChanged<AutomationMode> onCiMode;
 
   @override
   Widget build(BuildContext context) {
     const muted = TextStyle(fontSize: 11.5, color: AppColors.textSecondary);
-    final ci = item.kind == AutomationLegacyKind.fixCi;
+    final ci = item.kind == LegacyAutomationKind.ciFix;
     final rule = ci ? item.rule.copyWith(mode: ciMode) : item.rule;
     return AutomationBox(
       child: Column(
@@ -388,7 +405,10 @@ class _LegacyCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              AutomationBlock(item.key, kind: AutomationBlockKind.condition),
+              AutomationBlock(
+                automationLegacyKey(item),
+                kind: AutomationBlockKind.condition,
+              ),
               const SizedBox(width: 8),
               const Text('→', style: muted),
               const SizedBox(width: 8),
@@ -419,10 +439,12 @@ class _LegacyCard extends StatelessWidget {
           ),
           if (ci) ...[
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text('Modo', style: muted),
-                const SizedBox(width: 10),
                 BugSegmented<AutomationMode>(
                   keyPrefix: 'automation-convert-mode',
                   keyOf: (m) => m.key,
@@ -443,7 +465,7 @@ class _LegacyCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 6),
-          Text(item.note, style: muted),
+          Text(automationLegacyNote(item), style: muted),
         ],
       ),
     );
@@ -453,7 +475,7 @@ class _LegacyCard extends StatelessWidget {
 class _Diff extends StatelessWidget {
   const _Diff({required this.items, required this.ciMode});
 
-  final List<AutomationLegacyItem> items;
+  final List<LegacyAutomation> items;
   final AutomationMode ciMode;
 
   @override
@@ -461,8 +483,14 @@ class _Diff extends StatelessWidget {
     final lines = <(String, int)>[];
     for (final i in items) {
       final (section, key) = switch (i.kind) {
-        AutomationLegacyKind.bugSchedule => ('bugs:', i.key.split('.').last),
-        AutomationLegacyKind.fixCi => ('review:', i.key.split('.').last),
+        LegacyAutomationKind.bugSchedule => (
+          'bugs:',
+          automationLegacyKey(i).split('.').last,
+        ),
+        LegacyAutomationKind.ciFix => (
+          'review:',
+          automationLegacyKey(i).split('.').last,
+        ),
       };
       lines
         ..add((section, 0))
@@ -470,7 +498,7 @@ class _Diff extends StatelessWidget {
     }
     lines.add(('+automacoes:', 1));
     for (final i in items) {
-      final rule = i.kind == AutomationLegacyKind.fixCi
+      final rule = i.kind == LegacyAutomationKind.ciFix
           ? i.rule.copyWith(mode: ciMode)
           : i.rule;
       for (final l in rule.toYamlLines()) {

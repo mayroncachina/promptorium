@@ -8,7 +8,9 @@ import '../../../data/providers.dart';
 import '../../../ui/shell/navigation.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../sessions/widgets/session_style.dart' show SmallButton;
+import '../automation_migration.dart';
 import '../automation_templates.dart';
+import 'automation_dialogs.dart' show automationLegacyKey;
 import '../automations_backend.dart';
 import 'automation_style.dart';
 
@@ -65,7 +67,7 @@ class _BugRunAloneBoxState extends ConsumerState<BugRunAloneBox> {
     final view = ref.watch(automationsViewProvider(widget.workspace)).value;
     final now = widget.now ?? DateTime.now();
     final legacy = view?.legacy
-        .where((i) => i.kind == AutomationLegacyKind.bugSchedule)
+        .where((i) => i.kind == LegacyAutomationKind.bugSchedule)
         .firstOrNull;
     Widget box(AutomationTemplate t, String label) {
       final status = view?.statuses
@@ -157,20 +159,29 @@ class _BugRunAloneBoxState extends ConsumerState<BugRunAloneBox> {
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
               ),
-              Text('cada caixa liga a sua regra', style: muted),
+              Flexible(
+                child: Text(
+                  'cada caixa liga a sua regra',
+                  textAlign: TextAlign.right,
+                  style: muted,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
           box(
-            automationTemplateById(automationAfterMergeId)!,
+            automationTemplateById(AutomationTemplates.bugsAfterMergeId)!,
             'Depois do merge',
           ),
           const SizedBox(height: 8),
-          box(automationTemplateById(automationWeeklyId)!, 'Toda semana'),
+          box(
+            automationTemplateById(AutomationTemplates.bugsWeeklyId)!,
+            'Toda semana',
+          ),
           const SizedBox(height: 10),
           if (legacy != null) ...[
             Text(
-              'O agendamento antigo (${legacy.key}) segue valendo até você '
+              'O agendamento antigo (${automationLegacyKey(legacy)}) segue valendo até você '
               'converter em regra.',
               key: const ValueKey('bug-run-alone-legacy'),
               style: const TextStyle(fontSize: 11.5, color: AppColors.amber),

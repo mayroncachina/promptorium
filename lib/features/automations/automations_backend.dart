@@ -11,65 +11,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../activities/automation_pause.dart';
-import '../bugs/bug_contract.dart' show BugSchedule;
 import '../activities/quota_forecast.dart';
 import '../project/project_config.dart';
+import 'automation_actions.dart' show AutomationLinks;
 import 'automation_engine.dart';
 import 'automation_preview.dart';
 import 'automation_rule.dart';
 import 'automation_store.dart';
 import 'automation_switches.dart';
-import 'automation_templates.dart';
-
-/// T4 · the conversion of `bugs.agendar` and `review.corrigir-ci` into rules
-/// (D7, D10). T4 provides the in-place one (the old keys leave the file,
-/// comments and the order of the rest stay); until then
-/// [ProjectConfigAutomationLegacyConverter] does it with what the
-/// [ProjectConfig] already writes.
-abstract class AutomationLegacyConverter {
-  /// Writes the rules of [items] (the CI one with [fixCiMode], D14) and
-  /// takes the old keys out of the file.
-  Future<void> convert(
-    String workspacePath,
-    List<AutomationLegacyItem> items, {
-    required AutomationMode fixCiMode,
-  });
-}
-
-class ProjectConfigAutomationLegacyConverter
-    implements AutomationLegacyConverter {
-  const ProjectConfigAutomationLegacyConverter();
-
-  @override
-  Future<void> convert(
-    String workspacePath,
-    List<AutomationLegacyItem> items, {
-    required AutomationMode fixCiMode,
-  }) async {
-    for (final i in items) {
-      final rule = i.kind == AutomationLegacyKind.fixCi
-          ? i.rule.copyWith(mode: fixCiMode)
-          : i.rule;
-      await AutomationsFile.writeRule(workspacePath, rule);
-    }
-    final c = ProjectConfig.loadSync(workspacePath);
-    await ProjectConfig.save(
-      workspacePath,
-      c.copyWith(
-        bugs: items.any((i) => i.kind == AutomationLegacyKind.bugSchedule)
-            ? c.bugs.copyWith(schedule: BugSchedule.off)
-            : null,
-        autoFixCi: items.any((i) => i.kind == AutomationLegacyKind.fixCi)
-            ? false
-            : null,
-      ),
-    );
-  }
-}
-
-final automationLegacyConverterProvider = Provider<AutomationLegacyConverter>(
-  (ref) => const ProjectConfigAutomationLegacyConverter(),
-);
+import 'automation_migration.dart';
 
 /// The rules of a workspace as the tab shows them.
 @immutable
@@ -100,7 +50,7 @@ class AutomationsView {
   final List<AutomationWaiting> waiting;
 
   /// The old keys that can become rules (D7, D10).
-  final List<AutomationLegacyItem> legacy;
+  final List<LegacyAutomation> legacy;
 
   /// The 5-hour window, 0..1 (R10); null when unknown.
   final double? quotaUsed;
@@ -138,11 +88,9 @@ abstract class AutomationsBackend {
 
   Future<AutomationPreview> preview(Workspace ws, AutomationRule rule);
 
-  Future<void> convertLegacy(
-    Workspace ws,
-    List<AutomationLegacyItem> items, {
-    required AutomationMode fixCiMode,
-  });
+  /// T4's conversion ([AutomationMigration.convert]); the CI rule keeps
+  /// [fixCiMode] (D14: automatic unless the person picks Perguntar).
+  Future<void> convertLegacy(Workspace ws, {required AutomationMode fixCiMode});
 }
 
 class LiveAutomationsBackend implements AutomationsBackend {
@@ -179,7 +127,7 @@ class LiveAutomationsBackend implements AutomationsBackend {
       spentToday: spent,
       requests: await _engine.pendingRequests(ws),
       waiting: await _engine.waiting(ws),
-      legacy: automationLegacyItems(ProjectConfig.loadSync(ws.path)),
+      legacy: await _ref.read(automationMigrationProvider).pending(ws),
       quotaUsed: samples.isEmpty ? null : samples.last.used,
     );
   }
@@ -239,19 +187,13 @@ class LiveAutomationsBackend implements AutomationsBackend {
 
   @override
   Future<void> convertLegacy(
-    Workspace ws,
-    List<AutomationLegacyItem> items, {
+    Workspace ws, {
     required AutomationMode fixCiMode,
   }) async {
-    await _ref
-        .read(automationLegacyConverterProvider)
-        .convert(ws.path, items, fixCiMode: fixCiMode);
-    // What this machine converted is what it approved (R18b).
-    final config = AutomationsFile.load(ws.path);
-    for (final i in items) {
-      final rule = config.byId(i.rule.id);
-      if (rule != null) {
-        await _switches.setEnabled(ws.id, rule.id, true, rule: rule);
+    final rules = await _ref.read(automationMigrationProvider).convert(ws);
+    for (final r in rules) {
+      if (r.action == AutomationAction.fixCi && r.mode != fixCiMode) {
+        await _rules.save(ws, r.copyWith(mode: fixCiMode));
       }
     }
     _ref.invalidate(projectConfigProvider(ws.path));
@@ -276,18 +218,12 @@ final automationsPausedViewProvider = Provider<bool>(
 /// The automations of every workspace, for the bell and Atividades (R11,
 /// R16). Re-read every minute (the requests expire).
 final automationAllViewsProvider =
-    StreamProvider.autoDispose<List<(Workspace, AutomationsView)>>((
-      ref,
-    ) async* {
+    FutureProvider.autoDispose<List<(Workspace, AutomationsView)>>((ref) async {
+      final timer = Timer(const Duration(minutes: 1), ref.invalidateSelf);
+      ref.onDispose(timer.cancel);
       final backend = ref.watch(automationsBackendProvider);
       final workspaces = ref.watch(workspacesProvider).value ?? const [];
-      Future<List<(Workspace, AutomationsView)>> read() async => [
-        for (final ws in workspaces) (ws, await backend.load(ws)),
-      ];
-      yield await read();
-      await for (final _ in Stream<void>.periodic(const Duration(minutes: 1))) {
-        yield await read();
-      }
+      return [for (final ws in workspaces) (ws, await backend.load(ws))];
     });
 
 /// The pending requests of every workspace (R16): the "precisa de você" of
@@ -295,8 +231,9 @@ final automationAllViewsProvider =
 final automationAllRequestsProvider =
     Provider.autoDispose<List<(Workspace, AutomationRequest)>>(
       (ref) => [
-        for (final (ws, view)
-            in ref.watch(automationAllViewsProvider).value ?? const [])
+        for (final (Workspace ws, AutomationsView view)
+            in ref.watch(automationAllViewsProvider).value ??
+                const <(Workspace, AutomationsView)>[])
           for (final r in view.requests) (ws, r),
       ],
     );
@@ -323,24 +260,20 @@ final automationsRequestProvider =
       AutomationsRequest.new,
     );
 
-/// R16 · "por regra": what each rule started, so Atividades marks the row.
-/// The adapters of the actions (T4) mark the session of a CI fix
-/// ([markSession]) when they start it.
-class AutomationActivityOrigins extends Notifier<Map<String, String>> {
-  @override
-  Map<String, String> build() => const {};
-
-  /// The session [sessionId] runs because of the rule named [ruleName].
-  void markSession(String sessionId, String ruleName) =>
-      state = {...state, sessionId: ruleName};
-
-  void clearSession(String sessionId) {
-    if (!state.containsKey(sessionId)) return;
-    state = {...state}..remove(sessionId);
-  }
-}
-
+/// R16 · "por regra": the sessions a rule's CI fix runs in (the link the
+/// action recorded, [AutomationLinks.ci]), by session id → rule name, so
+/// Atividades marks the row.
 final automationActivityOriginsProvider =
-    NotifierProvider<AutomationActivityOrigins, Map<String, String>>(
-      AutomationActivityOrigins.new,
-    );
+    Provider.autoDispose<Map<String, String>>((ref) {
+      final out = <String, String>{};
+      for (final (Workspace _, AutomationsView view)
+          in ref.watch(automationAllViewsProvider).value ??
+              const <(Workspace, AutomationsView)>[]) {
+        for (final r in view.lastRuns.values) {
+          if (AutomationLinks.parse(r.link) case ('ci', final session)) {
+            out[session] = r.ruleName;
+          }
+        }
+      }
+      return out;
+    });

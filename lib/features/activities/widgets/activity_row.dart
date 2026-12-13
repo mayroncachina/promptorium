@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../ui/providers/provider_logos.dart';
 import '../../../ui/theme/tokens.dart';
+import '../../automations/automations_backend.dart'
+    show automationActivityOriginsProvider;
+import '../../automations/widgets/automation_style.dart'
+    show AutomationByRuleTag;
 import '../activity.dart';
 import '../activity_actions.dart';
 import 'robot_avatar.dart';
@@ -121,6 +125,9 @@ class ActivityRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final a = activity;
+    final byRule = a.sessionId == null
+        ? null
+        : ref.watch(automationActivityOriginsProvider)[a.sessionId];
     final tone = switch (a.tone) {
       ActivityTone.attention => AppColors.amber,
       ActivityTone.error => AppColors.red,
@@ -188,6 +195,11 @@ class ActivityRow extends ConsumerWidget {
                           children: [
                             _Tag(a.kind.tag),
                             const SizedBox(width: 6),
+                            // SPEC-120 R16: started by a rule.
+                            if (byRule != null) ...[
+                              AutomationByRuleTag(byRule),
+                              const SizedBox(width: 6),
+                            ],
                             Flexible(
                               child: Text(
                                 a.title,

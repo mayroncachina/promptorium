@@ -9,6 +9,9 @@ import '../../ui/shell/navigation.dart';
 import '../../ui/theme/tokens.dart';
 import '../sessions/widgets/session_style.dart' show AmberButton, SmallButton;
 import '../resume/resume_state.dart' show resumeProvider;
+import '../automations/automations_backend.dart'
+    show automationAllRequestsProvider;
+import '../automations/widgets/automation_activities.dart';
 import 'activities_state.dart';
 import 'activity.dart';
 import 'activity_actions.dart';
@@ -142,7 +145,14 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
     final snap = ref.watch(activitiesSnapshotProvider);
     final tab = ref.watch(activitiesTabProvider);
     final grouped = ref.watch(activitiesGroupedProvider);
-    final counts = activityTabCounts(snap.items);
+    // SPEC-120 R16: the requests of the rules need you too.
+    final requests = ref.watch(automationAllRequestsProvider).length;
+    final counts = {...activityTabCounts(snap.items)};
+    if (requests > 0) {
+      for (final t in [ActivityTab.all, ActivityTab.needsYou]) {
+        counts[t] = (counts[t] ?? 0) + requests;
+      }
+    }
     final selId = ref.watch(activitiesSelectionProvider);
     final visible = _visible(snap, tab);
     final selected =
@@ -164,6 +174,8 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
                 const SizedBox(height: 14),
                 _Tabs(tab: tab, counts: counts, grouped: grouped),
                 const SizedBox(height: 10),
+                if (tab == ActivityTab.all || tab == ActivityTab.needsYou)
+                  const AutomationActivitiesStrip(),
                 Expanded(
                   child: Focus(
                     focusNode: _listFocus,
@@ -251,10 +263,10 @@ class _Header extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 14),
           child: Tooltip(
             message: paused
-                ? 'O Autopilot e o Corrigir CI automático estão parados. '
-                      'Retomar volta ao normal.'
-                : 'Segura o Autopilot e o Corrigir CI automático. Os turnos '
-                      'em andamento terminam.',
+                ? 'As regras, o Autopilot e o Corrigir CI automático estão '
+                      'parados. Retomar volta ao normal.'
+                : 'Segura as regras, o Autopilot e o Corrigir CI automático. '
+                      'Os turnos em andamento terminam.',
             child: paused
                 ? AmberButton(
                     key: const ValueKey('activities-pause'),
