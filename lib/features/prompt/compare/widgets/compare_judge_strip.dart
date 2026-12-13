@@ -104,9 +104,14 @@ class CompareJudgeStrip extends StatelessWidget {
     this.onAsk,
     this.onCancel,
     this.onOpen,
+    this.compact = false,
   });
 
   final CompareJudgeStripKind kind;
+
+  /// Short panel (B3): the verdict's reason takes two lines, the rest is
+  /// in "Ver parecer".
+  final bool compact;
   final JudgeEstimate? estimate;
 
   /// Why "Pedir parecer" is off (R1).
@@ -212,7 +217,7 @@ class CompareJudgeStrip extends StatelessWidget {
         ],
       ),
       CompareJudgeStripKind.verdict => (
-        _VerdictText(verdict: verdict!),
+        _VerdictText(verdict: verdict!, maxLines: compact ? 2 : 3),
         [
           FocusTraversalOrder(
             order: const NumericFocusOrder(1),
@@ -271,9 +276,10 @@ class CompareJudgeStrip extends StatelessWidget {
 }
 
 class _VerdictText extends StatelessWidget {
-  const _VerdictText({required this.verdict});
+  const _VerdictText({required this.verdict, this.maxLines = 3});
 
   final JudgeVerdict verdict;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -309,7 +315,7 @@ class _VerdictText extends StatelessWidget {
             ],
           ),
           key: const ValueKey('judge-verdict-text'),
-          maxLines: 3,
+          maxLines: maxLines,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 13, color: AppColors.text),
         ),

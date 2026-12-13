@@ -299,46 +299,106 @@ void main() {
 
   group('B3 do E2E: the judge strip never leaves the answer without '
       'height', () {
-    // The Prompt's panel inside a 1492×999 window (sidebar, list and
-    // composer around it), and the window itself.
-    for (final size in const [Size(1050, 540), Size(1492, 999)]) {
-      for (final (name, view) in [
-        ('verdict', CompareView(run: freteRun(verdict: freteVerdict()))),
-        (
-          'reading',
-          CompareView(
-            run: freteRun(),
-            judging: judgingFor(const Duration(seconds: 4)),
-          ),
+    // The Prompt's panel inside a 1492×999 window (sidebar, list, title and
+    // composer around it: 1050×540), and the window itself.
+    const panel = Size(1050, 540);
+    final states = <(String, CompareView Function())>[
+      (
+        'reading',
+        () => CompareView(
+          run: freteRun(),
+          judging: judgingFor(const Duration(seconds: 4)),
         ),
-        ('failure', CompareView(run: freteRun(), judgeError: 'falhou')),
-      ]) {
+      ),
+      ('verdict', () => CompareView(run: freteRun(verdict: freteVerdict()))),
+      ('failure', () => CompareView(run: freteRun(), judgeError: 'falhou')),
+      // A conversation reopened: the verdict back, no live state.
+      (
+        'reopened',
+        () => CompareView(
+          run: CompareRun.fromJson(
+            jsonDecode(freteRun(verdict: freteVerdict()).encode())
+                as Map<String, dynamic>,
+            conversationId: 7,
+            seq: 1,
+          )!,
+        ),
+      ),
+    ];
+
+    /// The answer of [letter] on screen, with no scrolling: its card's
+    /// header whole and at least 200 px of answer.
+    void expectAnswerOnScreen(WidgetTester tester, String letter) {
+      final screen = tester.getRect(find.byType(Scaffold));
+      final answer = tester.getRect(key('compare-timeline-$letter'));
+      expect(answer.height, greaterThanOrEqualTo(200));
+      expect(answer.top, greaterThanOrEqualTo(screen.top));
+      expect(answer.bottom, lessThanOrEqualTo(screen.bottom));
+      for (final k in ['compare-state-$letter', 'compare-choose-$letter']) {
+        final r = tester.getRect(key(k));
+        expect(r.top, greaterThanOrEqualTo(screen.top), reason: k);
+        expect(r.bottom, lessThanOrEqualTo(answer.top), reason: k);
+      }
+    }
+
+    for (final size in const [panel, Size(1492, 999)]) {
+      for (final (name, view) in states) {
         testWidgets('${size.width.toInt()}×${size.height.toInt()} · $name', (
           tester,
         ) async {
-          await pumpJudgePanel(tester, view, size: size);
+          await pumpJudgePanel(tester, view(), size: size);
           await tester.pump(const Duration(milliseconds: 50));
-          final answer = tester.getSize(key('compare-timeline-A'));
-          expect(answer.height, greaterThanOrEqualTo(200));
           expect(tester.takeException(), isNull);
+          // No scrolling around the answer, which scrolls on its own.
+          expect(key('compare-scroll'), findsNothing);
+          expectAnswerOnScreen(tester, 'A');
+          if (key('compare-tab-B').evaluate().isNotEmpty) {
+            await tester.tap(key('compare-tab-B'));
+            await tester.pumpAndSettle();
+          }
+          expectAnswerOnScreen(tester, 'B');
         });
       }
     }
 
-    testWidgets('a short panel keeps the strip and the bar fixed', (
-      tester,
-    ) async {
+    testWidgets('the compact panel: the strip and the bar fixed, the badge '
+        'in the tab and the metrics behind "Métricas"', (tester) async {
       await pumpJudgePanel(
         tester,
         CompareView(run: freteRun(verdict: freteVerdict())),
-        size: const Size(1050, 540),
+        size: panel,
       );
       await tester.pump(const Duration(milliseconds: 50));
-      expect(key('compare-scroll'), findsOneWidget);
       final screen = tester.getRect(find.byType(Scaffold));
       for (final k in ['judge-strip-verdict', 'compare-discard']) {
         expect(screen.contains(tester.getRect(key(k)).center), isTrue);
       }
+      expect(
+        find.descendant(
+          of: key('compare-tab-B'),
+          matching: key('judge-badge-B'),
+        ),
+        findsOneWidget,
+      );
+      expect(key('compare-metrics-B'), findsNothing);
+      await tester.tap(key('compare-metrics-open'));
+      await tester.pumpAndSettle();
+      expect(key('compare-metrics-dialog'), findsOneWidget);
+      for (final l in ['A', 'B']) {
+        expect(key('compare-metrics-$l'), findsOneWidget);
+        expect(key('compare-context-$l'), findsOneWidget);
+      }
+    });
+
+    testWidgets('with room, the metrics stay in place', (tester) async {
+      await pumpJudgePanel(
+        tester,
+        CompareView(run: freteRun(verdict: freteVerdict())),
+        size: const Size(1050, 1000),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(key('compare-metrics-open'), findsNothing);
+      expect(key('compare-metrics-A'), findsOneWidget);
       expect(compareAreaMinHeight(tabs: true), greaterThan(400));
     });
   });
