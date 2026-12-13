@@ -82,7 +82,7 @@ void main() {
     final ws = await c
         .read(workspacesRepoProvider)
         .add(path: tmp.path, name: 'w');
-    return (await c
+    return c
         .read(specsRepoProvider)
         .insert(
           workspaceId: ws.id,
@@ -90,7 +90,7 @@ void main() {
           title: 'Divisão',
           path: 'specs/SPEC-001.md',
           requirements: const [(id: 'R1', text: 'a')],
-        ))!;
+        );
   }
 
   test('o Autopilot / Executar tudo (runAuto) põe a spec na caixa', () async {
