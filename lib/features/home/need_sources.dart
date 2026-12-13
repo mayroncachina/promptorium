@@ -661,7 +661,7 @@ List<NeedItem> needsFromOpenQuestions(NeedsMeWorkspace ws) {
           queued ??
               (spec.stage == SpecStage.running
                   ? 'rodando sem as respostas'
-                  : 'vai rodar agora'),
+                  : 'responda antes de executar'),
         ].join(' · '),
         since: questions.since,
         target: AlertTarget(

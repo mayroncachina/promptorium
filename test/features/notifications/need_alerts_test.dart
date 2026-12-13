@@ -1,6 +1,7 @@
 // E2E B3 · SPEC-123 R16: the new items of the band 2 and the critical
 // findings notify without a robot, once per item, with the rules against
 // spam of SPEC-086.
+import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -182,7 +183,7 @@ void main() {
     late List<NeedItem> box;
     var now = t0;
 
-    setUp(() {
+    setUp(() async {
       notifier = _Notifier();
       box = [];
       now = t0;
@@ -197,6 +198,7 @@ void main() {
       );
       c.read(windowActiveProvider.notifier).set(false);
       c.read(needAlertsProvider);
+      await c.read(appSettingsProvider.notifier).load();
     });
 
     tearDown(() {
@@ -232,6 +234,72 @@ void main() {
       await tick(11);
       expect(notifier.closed, [1]);
     });
+  });
+
+  test('E2E 123b: reabrir o app não avisa de novo o PR que entra depois do '
+      'início', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    var box = <NeedItem>[];
+    var now = t0;
+    NeedAlerts.clock = () => now;
+    addTearDown(() => NeedAlerts.clock = DateTime.now);
+
+    Future<(ProviderContainer, _Notifier)> open() async {
+      final notifier = _Notifier();
+      final c = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          appNotifierProvider.overrideWithValue(notifier),
+          needsMeProvider.overrideWith((ref) => box),
+          alertSettingsProvider.overrideWithValue(const AlertSettings()),
+        ],
+      );
+      // As main.dart: the alerts start before the splash loads the
+      // settings; the window starts in front.
+      c.read(needAlertsProvider);
+      await pumpEventQueue();
+      await c.read(appSettingsProvider.notifier).load();
+      await pumpEventQueue();
+      return (c, notifier);
+    }
+
+    Future<void> tick(ProviderContainer c, int seconds) async {
+      now = at(seconds);
+      c.invalidate(needsMeProvider);
+      c.read(needAlertsProvider.notifier).tick();
+      await pumpEventQueue();
+    }
+
+    // First run: a critical finding at the start, the PR later, minimized.
+    var (c, n) = await open();
+    box = [bug('a', BugSeverity.critical)];
+    await tick(c, 0);
+    c.read(windowActiveProvider.notifier).set(false);
+    box = [bug('a', BugSeverity.critical), pr(28)];
+    await tick(c, 1);
+    await tick(c, 5);
+    expect(n.shown.map((s) => s.title), ['PR #28 · CI falhou em test']);
+    c.dispose();
+
+    // Reopen: the finding is there at once; the PR only after the tick of
+    // the babysitter, with the window minimized.
+    box = [];
+    (c, n) = await open();
+    box = [bug('a', BugSeverity.critical)];
+    await tick(c, 100);
+    c.read(windowActiveProvider.notifier).set(false);
+    await tick(c, 101);
+    box = [bug('a', BugSeverity.critical), pr(28)];
+    await tick(c, 102);
+    await tick(c, 110);
+    expect(n.shown, isEmpty);
+    expect(
+      decodeNeedNotified(c.read(appSettingsProvider)[needAlertsNotifiedKey])
+          .keys,
+      containsAll(['bug:1:a', 'pr:1:28']),
+    );
+    c.dispose();
   });
 }
 

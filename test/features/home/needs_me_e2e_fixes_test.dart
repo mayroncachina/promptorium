@@ -17,6 +17,8 @@ import 'package:promptorium/features/home/widgets/needs_me_list.dart'
     show showNeedToast;
 import 'package:promptorium/features/notifications/alert_target.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
+import 'package:promptorium/features/resume/resume_state.dart'
+    show withoutHiddenNeeds;
 import 'package:promptorium/features/resume/resume_summary.dart';
 import 'package:promptorium/features/resume/widgets/since_last_visit.dart'
     show sinceLastVisitItems;
@@ -175,5 +177,36 @@ void main() {
     expect(para('need-toast-text').didExceedMaxLines, isFalse);
     expect(para('need-toast-note').didExceedMaxLines, isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  test('re-E2E: "Enquanto você esteve fora" esconde o review dispensado', () {
+    ResumeItem r(String key, String session) => ResumeItem(
+      key: key,
+      group: ResumeGroup.waiting,
+      workspaceId: 1,
+      tag: 'SPEC',
+      title: key,
+      line: 'aguardando review',
+      action: ResumeAction.review,
+      sessionId: session,
+    );
+    final niveis = r('req:review:s1', 's1');
+    final other = r('req:review:s2', 's2');
+    final dismissed = NeedItem(
+      key: 'review:s1',
+      kind: NeedKind.review,
+      workspaceId: 1,
+      workspaceName: 'e2e118',
+      ref: 'niveis',
+      title: 'niveis',
+      reason: 'aguardando review',
+      since: DateTime(2026, 12, 13),
+      target: const AlertTarget(workspaceId: 1, kind: AlertKind.review),
+      sessionId: 's1',
+    );
+    final s = ResumeSummary(waiting: [niveis, other]);
+    expect(withoutHiddenNeeds(s, [dismissed]).waiting, [other]);
+    // Nothing hidden (or the box not loaded yet): the card keeps all.
+    expect(identical(withoutHiddenNeeds(s, const []), s), isTrue);
   });
 }

@@ -249,6 +249,12 @@ class NeedAlerts extends Notifier<NeedAlertsMemory> {
     ref.listen(needsMeProvider, (_, _) => _run());
     ref.listen(windowActiveProvider, (_, _) => _run());
     ref.listen(alertSettingsProvider, (_, _) => _run());
+    // The settings load after this starts (splash): what was stored joins
+    // the memory then (E2E 123b: reopening notified the PR again).
+    ref.listen(
+      appSettingsProvider.select((m) => m[needAlertsNotifiedKey]),
+      (_, _) => _run(),
+    );
     ref.onDispose(() {
       _disposed = true;
       _timer?.cancel();
@@ -267,7 +273,21 @@ class NeedAlerts extends Notifier<NeedAlertsMemory> {
   void _run() {
     if (_disposed) return;
     final box = ref.read(needsMeProvider);
-    final before = state.notified;
+    final settings = ref.read(appSettingsProvider.notifier);
+    // What is stored and not in memory yet (the settings loaded late): a
+    // mark is never dropped because its item has not reached the box; it
+    // only expires after [needAlertsMemory].
+    final stored = decodeNeedNotified(
+      ref.read(appSettingsProvider)[needAlertsNotifiedKey],
+    );
+    if (stored.keys.any((k) => !state.notified.containsKey(k))) {
+      state = NeedAlertsMemory(
+        firstSeen: state.firstSeen,
+        notified: {...stored, ...state.notified},
+        open: state.open,
+        summary: state.summary,
+      );
+    }
     final plan = planNeedAlerts(
       state,
       box,
@@ -276,10 +296,10 @@ class NeedAlerts extends Notifier<NeedAlertsMemory> {
       settings: ref.read(alertSettingsProvider),
     );
     state = plan.memory;
-    if (!mapEquals(before, state.notified)) {
+    // Before the settings load, writing would replace what is stored.
+    if (settings.loaded && !mapEquals(stored, state.notified)) {
       unawaited(
-        ref
-            .read(appSettingsProvider.notifier)
+        settings
             .set(needAlertsNotifiedKey, encodeNeedNotified(state.notified))
             .catchError((Object _) {}),
       );
