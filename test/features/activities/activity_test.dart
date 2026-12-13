@@ -484,6 +484,22 @@ void main() {
       startedAt: at ?? DateTime(2026, 11, 15, 10),
     );
 
+    test('E2E M3: o cabeçalho do grupo conta como a aba "Para você" (a '
+        'caixa), não Activity.needsYou', () {
+      final all = [
+        a('pr', 1, needsYou: true),
+        a('gate', 2, needsYou: true),
+        a('ask', 2, needsYou: true),
+      ];
+      // The PR is band 2 and the gate is snoozed: only "ask" is in the tab.
+      final groups = groupActivities(all, ActivityTab.all, forYou: {'ask'});
+      expect({for (final g in groups) g.workspaceId: g.needsYou}, {1: 0, 2: 1});
+      expect(
+        activityTabCounts(all, forYou: {'ask'})[ActivityTab.forYou],
+        groups.fold<int>(0, (n, g) => n + g.needsYou),
+      );
+    });
+
     test('groups with a request or an error go up; inside, needs you first, '
         'then running, review, backlog, oldest first', () {
       final all = [
