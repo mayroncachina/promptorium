@@ -1181,8 +1181,9 @@ class CodexRun implements ManagedAgentRun, RefusalReasonRun {
     _ask(id, method, p);
   }
 
-  /// [levelGate] of one request; ASK (or a failed gate) becomes the
-  /// request to the app, marked as already decided ([providerAskKey]).
+  /// [levelGate] of one request; ASK, CHECKED (the app calls the
+  /// conferente, SPEC-126 R3) or a failed gate becomes the request to the
+  /// app, marked as already decided ([providerAskKey]).
   Future<void> _gate(
     Object id,
     String method,

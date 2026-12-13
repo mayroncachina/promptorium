@@ -13,6 +13,7 @@ import '../../features/project/project_config.dart';
 import '../claude/claude_args.dart';
 import '../claude/managed_hooks.dart';
 import 'action_classifier.dart';
+import 'command_checker.dart';
 import 'permission_level.dart';
 import 'permission_rules_store.dart';
 import 'shell_parse.dart';
@@ -22,7 +23,10 @@ import 'shell_parse.dart';
 /// mode as `niveis` (T3); a session not loaded yet counts as not in it.
 final usesPermissionLevelsProvider = Provider.family<bool, String>(
   (ref, sessionId) =>
-      ref.watch(sessionPermissionsProvider(sessionId)).value?.session
+      ref
+          .watch(sessionPermissionsProvider(sessionId))
+          .value
+          ?.session
           .permissionMode ==
       ClaudePermissionMode.levels.cliValue,
 );
@@ -125,8 +129,9 @@ final sessionPermissionsProvider =
     });
 
 /// The pattern of "Sempre permitir neste projeto" for [decision] (R11,
-/// D5): null when it cannot become one rule (not ASK, or two ASK parts
-/// that would need different rules).
+/// D5): null when it cannot become one rule (not ASK nor CHECKED, a
+/// CHECKED the conferente said dangerous (SPEC-126 D5), or two parts that
+/// would need different rules).
 ///
 /// A shell part gives its first words up to the first flag, path or value,
 /// at most three, and `*` (`flutter build apk --release` →
@@ -134,11 +139,14 @@ final sessionPermissionsProvider =
 /// `curl*`), the whole part instead, without `*`. Another tool gives its
 /// exact text (`mcp__linear__create_issue`).
 String? alwaysAllowPattern(PermissionDecision decision, {bool shell = true}) {
-  if (decision.level != PermissionLevel.ask) return null;
+  final level = decision.level;
+  if (level != PermissionLevel.ask && level != PermissionLevel.checked) {
+    return null;
+  }
+  if (decision.check?.verdict == CheckVerdict.dangerous) return null;
   final patterns = {
     for (final p in decision.parts)
-      if (p.level == PermissionLevel.ask)
-        shell ? commandPattern(p.text) : p.text.trim(),
+      if (p.level == level) shell ? commandPattern(p.text) : p.text.trim(),
   };
   if (patterns.length != 1 || patterns.single.isEmpty) return null;
   return patterns.single;

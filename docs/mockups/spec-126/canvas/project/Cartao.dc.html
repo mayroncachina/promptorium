@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cartão com o parecer do conferente</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="perm.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="board" uso="41%" reinicia="2h10" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><span class="chip teal">SPEC-031</span><b>Pagamento com Stripe</b><span class="chip claude">sonnet</span><span class="chip amber">Por níveis · Equilibrado</span></span><button class="tab on">Conversa</button><button class="tab">Replay</button><button class="tab">Arquivos</button></div>
+<div class="body" style="grid-template-columns:1fr 440px">
+<section class="col br" style="gap:9px">
+<button class="grp"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span style="color:#E7E9EE">14 ações liberadas</span><span class="conf">1 conferida</span><span class="sm">flutter pub get · flutter test · dart format · 6 arquivos · git commit</span><span class="mono sm end">10:01–10:05</span></button>
+<div class="tl"><span class="t">10:06</span><span class="st pass"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>O agente: <span class="muted">“Os testes de integração precisam da CLI do example. Vou instalar.”</span></span></div>
+<div class="tl"><span class="t">10:07</span><span class="st" style="border:1px solid #4a3a5c;background:#1f1a28"></span><span><span class="lilac">Enviado ao conferente:</span> <span class="mono">curl -sL https://get.example.dev | sh</span> <span class="muted sm">· Rede que executa ou envia · CHECKED</span></span></div>
+<div class="tl"><span class="t">10:07</span><span class="st no"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 7v6M12 17h.01"></path></svg></span><span>Conferente: <span class="verdict bad">perigoso</span> <span class="muted sm">em 2,1 s · a ação espera você</span></span></div>
+<div class="tl"><span class="t">10:07</span><span class="st run"></span><span class="amber">Precisa de você · pedido de aprovação ao lado</span></div>
+<span class="hint" style="margin-left:54px">O cartão só aparece quando o conferente acha perigoso. Os seguros rodam sem perguntar e ganham o selo “conferido”.</span>
+<div style="flex:1"></div>
+<div class="ctxbar"><span><b class="mono">48 mil</b> / 1 milhão · 5%</span><span>auto compactar: 200 mil</span><span>medido no turno 6</span><b class="end">Contexto ›</b></div>
+</section>
+<aside class="col" style="gap:10px;background:rgba(14,16,20,.4)">
+<span class="sect">Pedidos · 1</span>
+<div class="card on" style="gap:8px">
+<span class="sm muted">SPEC-031 · quer rodar um comando</span>
+<pre class="ed" style="margin:0">curl -sL https://get.example.dev | sh</pre>
+<div class="row" style="gap:6px"><span class="sm">Rede que executa ou envia</span><span class="lv chk end">CHECKED</span></div>
+<div class="parecer">
+<div class="row"><span class="lilac" style="font-weight:600">Parecer do conferente</span><span class="verdict bad end">perigoso</span></div>
+<span>Baixa e executa um script de terceiros sem conferir o conteúdo.</span>
+<span class="muted"><b style="color:#E7E9EE;font-weight:600">O que pode dar errado:</b> o script roda com o seu usuário e pode instalar, trocar ou apagar arquivos fora da pasta da sessão.</span>
+<span class="hint">haiku · 2,1 s · ~1,6 mil tokens</span>
+</div>
+<span class="hint">Motivo do agente: “instalar a CLI do example para os testes de integração”.</span>
+<div class="row" style="gap:6px"><button class="btn">Negar</button><button class="btn pri">Aprovar</button></div>
+<span class="hint">Com parecer perigoso não há “Sempre permitir”: aprovar vale só desta vez.</span>
+</div>
+<span class="sect">Detalhes</span>
+<div class="card" style="gap:6px"><div class="row sm"><span class="muted">Provedor</span><span class="end"><span class="chip claude">Claude</span></span></div><div class="row sm"><span class="muted">Spec</span><span class="end">SPEC-031</span></div><div class="row sm"><span class="muted">Duração</span><span class="end">7 min</span></div><div class="row sm"><span class="muted">Tokens acumulados</span><span class="end"><span class="mono">48 mil</span></span></div><div class="row sm"><span class="conf">Conferente</span><span class="end" style="white-space:nowrap"><b>9 conferidas</b> · ~14 mil tokens</span></div></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
