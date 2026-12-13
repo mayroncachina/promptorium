@@ -24,10 +24,11 @@
 // - one run of a rule at a time per workspace (R12), and "já em andamento"
 //   when the action is running by another path.
 //
-// The actions are behind [AutomationActionRunner] (T4 implements it); the
-// bell behind [AutomationBell].
+// The actions are behind [AutomationActionRunner] (T4:
+// `automation_actions.dart`); the bell behind [AutomationBell].
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +37,9 @@ import '../../data/providers.dart';
 import '../../data/repos/app_settings_repo.dart';
 import '../activities/automation_pause.dart';
 import '../activities/quota_forecast.dart';
+import '../bugs/bug_schedule.dart'
+    show bugScheduleLegacyPeriod, bugSchedulerProvider;
+import 'automation_actions.dart';
 import 'automation_events.dart';
 import 'automation_occurrence.dart';
 import 'automation_rule.dart';
@@ -119,28 +123,27 @@ abstract class AutomationActionRunner {
   Future<AutomationActionResult> run(AutomationRunRequest request);
 }
 
-/// Until T4: every action fails, saying so.
-class UnavailableAutomationActionRunner implements AutomationActionRunner {
-  const UnavailableAutomationActionRunner();
+// The adapters of the six actions and [automationActionRunnerProvider] are
+// in `automation_actions.dart` (T4).
 
-  @override
-  Future<bool> inProgress(
-    Workspace ws,
-    AutomationRule rule,
-    AutomationTarget target,
-  ) async => false;
+// --- what is not a rule yet (D7) ----------------------------------------------------------
 
-  @override
-  Future<AutomationActionResult> run(AutomationRunRequest request) async =>
-      const AutomationActionResult(
-        result: AutomationRunResult.failed,
-        detail: 'ação ainda não disponível',
-      );
+/// A schedule the engine also ticks, at its own [period]: the
+/// `bugs.agendar` not converted to rules yet (`BugScheduler`, D7), so it
+/// runs only with the app open, from the engine's timer, and held by
+/// "Pausar automáticos" like the rules.
+class AutomationLegacySource {
+  const AutomationLegacySource(this.name, this.period, this.tick);
+
+  final String name;
+  final Duration period;
+  final Future<void> Function() tick;
 }
 
-final automationActionRunnerProvider = Provider<AutomationActionRunner>(
-  (ref) => const UnavailableAutomationActionRunner(),
-);
+/// The value kept under [automationCursorKey]: the cursor of a source with
+/// the event it belongs to (a rule changed to another event starts again).
+String automationCursorValue(AutomationEvent event, String cursor) =>
+    jsonEncode({'quando': event.key, 'cursor': cursor});
 
 // --- the bell ------------------------------------------------------------------------
 
@@ -285,6 +288,7 @@ class AutomationEngine {
     this._period = automationEnginePeriod,
     AutomationRunLog? log,
     AutomationRequestStore? requests,
+    this._legacy = const [],
   }) : _settings = settings,
        log = log ?? AutomationRunLog(settings),
        requests = requests ?? AutomationRequestStore(settings);
@@ -299,6 +303,10 @@ class AutomationEngine {
   final double? Function() _quotaUsed;
   final DateTime Function() _clock;
   final Duration? _period;
+  final List<AutomationLegacySource> _legacy;
+
+  /// [AutomationLegacySource.name] → when it was last ticked.
+  final _legacyPoll = <String, DateTime>{};
 
   final AutomationRunLog log;
   final AutomationRequestStore requests;
@@ -364,7 +372,22 @@ class AutomationEngine {
       _recovering = false;
       await _flushRecovery();
     }
+    await _tickLegacy();
     return out;
+  }
+
+  Future<void> _tickLegacy() async {
+    for (final l in _legacy) {
+      final now = _clock();
+      final last = _legacyPoll[l.name];
+      if (last != null && now.difference(last) < l.period) continue;
+      _legacyPoll[l.name] = now;
+      try {
+        await l.tick();
+      } catch (e) {
+        debugPrint('Automações (${l.name}): $e');
+      }
+    }
   }
 
   /// One check of [rule] in [ws], now (ignores the period of the source).
@@ -1105,7 +1128,7 @@ class AutomationEngine {
   Future<void> _writeCursor(int ws, AutomationRule rule, String cursor) =>
       _settings.set(
         automationCursorKey(ws, rule.id),
-        jsonEncode({'quando': rule.event.key, 'cursor': cursor}),
+        automationCursorValue(rule.event, cursor),
       );
 
   // --- the bell ------------------------------------------------------------------------
@@ -1168,6 +1191,14 @@ class _Group {
   final int count;
 }
 
+/// The engine's timer (null = only when called: the tests, where a periodic
+/// timer would outlive the test).
+final automationEnginePeriodProvider = Provider<Duration?>(
+  (ref) => Platform.environment.containsKey('FLUTTER_TEST')
+      ? null
+      : automationEnginePeriod,
+);
+
 final automationEngineProvider = Provider<AutomationEngine>((ref) {
   final switches = ref.watch(automationSwitchesProvider);
   final engine = AutomationEngine(
@@ -1188,6 +1219,15 @@ final automationEngineProvider = Provider<AutomationEngine>((ref) {
       return last.used;
     },
     clock: ref.watch(automationClockProvider),
+    period: ref.watch(automationEnginePeriodProvider),
+    // D7: the `bugs.agendar` not converted yet, held by the pause too.
+    legacy: [
+      AutomationLegacySource(
+        'bugs.agendar',
+        bugScheduleLegacyPeriod,
+        () => ref.read(bugSchedulerProvider).tick(),
+      ),
+    ],
   );
   ref.onDispose(engine.dispose);
   return engine;

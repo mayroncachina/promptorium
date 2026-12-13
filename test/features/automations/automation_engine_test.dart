@@ -594,4 +594,43 @@ automacoes:
     await settle(await e.tick());
     expect(runner.runs, hasLength(1));
   });
+
+  test(
+    'a agenda antiga (D7) roda no relógio do motor, no seu período',
+    () async {
+      var ticks = 0;
+      final e = AutomationEngine(
+        settings: container.read(appSettingsRepoProvider),
+        sources: {AutomationEvent.merge: merges},
+        runner: runner,
+        bell: bell,
+        workspaces: () async => [ws],
+        rules: (_) async => rules,
+        paused: () => paused,
+        quotaUsed: () => quota,
+        clock: () => now,
+        period: null,
+        legacy: [
+          AutomationLegacySource(
+            'bugs.agendar',
+            const Duration(minutes: 10),
+            () async => ticks++,
+          ),
+          AutomationLegacySource(
+            'quebrada',
+            const Duration(minutes: 10),
+            () async => throw StateError('falhou'),
+          ),
+        ],
+      );
+      await e.tick();
+      expect(ticks, 1);
+      now = now.add(const Duration(minutes: 2));
+      await e.tick();
+      expect(ticks, 1);
+      now = now.add(const Duration(minutes: 8));
+      await e.tick();
+      expect(ticks, 2);
+    },
+  );
 }
