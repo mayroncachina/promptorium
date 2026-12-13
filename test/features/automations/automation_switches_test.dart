@@ -171,4 +171,116 @@ automacoes:
     );
     expect(AutomationsFile.load(dir.path).byId('avisar-tag'), isNotNull);
   });
+
+  group('regra alterada no projeto (R18b)', () {
+    Future<void> writeTeammate(String text) async {
+      await config().create(recursive: true);
+      await config().writeAsString(text);
+    }
+
+    Future<AutomationRuleStatus> review() async =>
+        (await service().load(ws))
+            .firstWhere((s) => s.entry.id == 'revisar-apos-comentario');
+
+    Future<void> turnOn() async {
+      final rule = AutomationsFile.load(dir.path)
+          .byId('revisar-apos-comentario')!;
+      await switches().setEnabled(ws.id, rule.id, true, rule: rule);
+    }
+
+    test('alterada por um colega volta desligada, com o que mudou', () async {
+      await writeTeammate(teammate);
+      await turnOn();
+      expect((await review()).enabledHere, isTrue);
+
+      // A teammate changes the action's cap and the mode, and commits.
+      await writeTeammate(
+        teammate
+            .replaceFirst('teto-tokens: 50000', 'teto-tokens: 90000')
+            .replaceFirst('modo: automatico', 'modo: perguntar'),
+      );
+      final s = await review();
+      expect(s.local, AutomationLocalState.changed);
+      expect(s.isChangedInProject, isTrue);
+      expect(s.enabledHere, isFalse);
+      expect(s.changes, [
+        AutomationRuleChange.mode,
+        AutomationRuleChange.tokenCap,
+      ]);
+      expect(
+        await switches().enabledRules(ws.id, AutomationsFile.load(dir.path)),
+        isEmpty,
+      );
+
+      // "Revisar e ligar": the new version becomes the approved one.
+      await turnOn();
+      final again = await review();
+      expect(again.local, AutomationLocalState.on);
+      expect(again.changes, isEmpty);
+      expect(again.enabledHere, isTrue);
+    });
+
+    test('mudar o evento, as condições ou a ação também desliga', () async {
+      await writeTeammate(teammate);
+      await turnOn();
+      await writeTeammate(
+        teammate.replaceFirst(
+          'se: { autor: nao-eu, pede-mudanca: true }',
+          'se: { autor: nao-eu }',
+        ),
+      );
+      expect((await review()).changes, [AutomationRuleChange.conditions]);
+      await writeTeammate(
+        teammate.replaceFirst('faca: revisar', 'faca: avisar'),
+      );
+      expect((await review()).changes, [AutomationRuleChange.action]);
+    });
+
+    test('só renomear não desliga', () async {
+      await writeTeammate(teammate);
+      await turnOn();
+      await writeTeammate(
+        teammate.replaceFirst(
+          'nome: Revisar quando o PR recebe comentário',
+          'nome: Revisar a cada comentário',
+        ),
+      );
+      final s = await review();
+      expect(s.entry.name, 'Revisar a cada comentário');
+      expect(s.local, AutomationLocalState.on);
+      expect(s.enabledHere, isTrue);
+    });
+
+    test('salvar pelo editor desta máquina não desliga', () async {
+      await writeTeammate(teammate);
+      await turnOn();
+      final rule = AutomationsFile.load(dir.path)
+          .byId('revisar-apos-comentario')!;
+      await service().save(
+        ws,
+        rule.copyWith(mode: AutomationMode.ask, tokenCap: 30000),
+      );
+      final s = await review();
+      expect(s.entry.rule!.mode, AutomationMode.ask);
+      expect(s.local, AutomationLocalState.on);
+      expect(s.enabledHere, isTrue);
+    });
+
+    test('regra ligada antes da impressão adota a atual', () async {
+      await writeTeammate(teammate);
+      // Turned on without the rule (as T1 did): no fingerprint yet.
+      await switches().setEnabled(ws.id, 'revisar-apos-comentario', true);
+      expect((await review()).enabledHere, isTrue);
+      expect(
+        await container
+            .read(appSettingsRepoProvider)
+            .get(automationFingerprintKey(ws.id, 'revisar-apos-comentario')),
+        isNotNull,
+      );
+      await writeTeammate(
+        teammate.replaceFirst('teto-tokens: 50000', 'teto-tokens: 1000'),
+      );
+      expect((await review()).isChangedInProject, isTrue);
+    });
+  });
 }
