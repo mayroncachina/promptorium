@@ -22,7 +22,7 @@ import 'features/activities/quota_forecast.dart';
 import 'features/cost/quota_ruler.dart';
 import 'features/board/autopilot.dart';
 import 'features/board/spec_runner.dart';
-import 'features/bugs/bug_schedule.dart';
+import 'features/automations/automation_engine.dart';
 import 'features/home/tray_radar.dart';
 import 'features/notifications/agent_alerts.dart';
 import 'features/repository/graph/commit_model_badge.dart';
@@ -142,8 +142,10 @@ Future<void> main() async {
     (_) => container.read(prBabysitterProvider.notifier).tick(),
   );
 
-  // SPEC-117 R21: the scheduled bug scans, at start and every 10 minutes.
-  unawaited(container.read(bugSchedulerProvider).start());
+  // SPEC-120 R7: the automations by event, at start (the recovery of what
+  // happened with the app closed, R8) and on a timer. The engine also ticks
+  // the `bugs.agendar` not converted to rules yet (SPEC-117 R21, D7).
+  unawaited(container.read(automationEngineProvider).start());
 
   // Frame timings to a file, only with PROMPTORIUM_QUADROS (SPEC-049 R7).
   FrameMonitor.fromEnvironment();

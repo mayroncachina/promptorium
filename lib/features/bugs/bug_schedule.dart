@@ -12,6 +12,15 @@
 //
 // Always quick, never proves, `scheduled: true`. Rings the bell only for a
 // finding high or critical with confidence medium or high.
+//
+// SPEC-120 D7: the schedule becomes rules ("Bugs depois do merge", "Bugs
+// toda semana"). Until a workspace converts its `bugs.agendar`, this
+// scheduler is a source of the automation engine: the engine ticks it
+// ([bugScheduleLegacyPeriod]) instead of a timer of its own, and "Pausar
+// automáticos" holds it ([BugScheduleAction.paused]: nothing is consumed,
+// the next check after the pause scans what it missed). A workspace whose
+// `automacoes:` already has the bug finder on the same event leaves it to
+// the rule.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -22,6 +31,8 @@ import 'package:yaml/yaml.dart';
 
 import '../../core/git/git_service.dart';
 import '../../data/providers.dart';
+import '../activities/automation_pause.dart';
+import '../automations/automation_rule.dart';
 import '../project/project_config.dart';
 import '../repository/repository_info.dart';
 import 'bug_contract.dart';
@@ -80,12 +91,34 @@ class BugScheduleConfig {
   }
 }
 
+/// The event of the rule that replaces [schedule] (SPEC-120 D7).
+AutomationEvent? bugScheduleRuleEvent(BugSchedule schedule) =>
+    switch (schedule) {
+      BugSchedule.afterMerge => AutomationEvent.merge,
+      BugSchedule.weekly => AutomationEvent.schedule,
+      BugSchedule.off => null,
+    };
+
+/// [config] already has a rule with the bug finder on the event of
+/// [schedule]: the rule runs it, not the old schedule (D7).
+bool bugScheduleHasRule(AutomationsConfig config, BugSchedule schedule) {
+  final event = bugScheduleRuleEvent(schedule);
+  return event != null &&
+      config.rules.any(
+        (r) => r.action == AutomationAction.bugFinder && r.event == event,
+      );
+}
+
 /// The `bugs:` of the workspace at [workspacePath] (defaults when absent).
+/// Off when `automacoes:` already has the rule of the schedule (D7).
 BugScheduleConfig readBugScheduleConfig(String workspacePath) {
   try {
-    final b = ProjectConfig.loadSync(workspacePath).bugs;
+    final config = ProjectConfig.loadSync(workspacePath);
+    final b = config.bugs;
     return BugScheduleConfig(
-      schedule: b.schedule,
+      schedule: bugScheduleHasRule(config.automations, b.schedule)
+          ? BugSchedule.off
+          : b.schedule,
       focuses: b.focuses,
       tokenCap: b.tokenCap,
     );
@@ -264,8 +297,18 @@ final bugScheduleClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
 
-/// How often the schedule is checked with the app open (null = only when
-/// called: the tests, where a periodic timer would outlive the test).
+/// How often the automation engine ticks the schedule (SPEC-120 D7).
+const bugScheduleLegacyPeriod = Duration(minutes: 10);
+
+/// "Pausar automáticos" (SPEC-076 R8, SPEC-120 R11), read at each check.
+final bugSchedulePausedProvider = Provider<bool Function()>(
+  (ref) =>
+      () => automationPaused(ref),
+);
+
+/// How often [BugScheduler.start] checks on its own timer (null = only when
+/// called: the tests, where a periodic timer would outlive the test). The
+/// app does not call it: the automation engine ticks the scheduler.
 final bugSchedulePeriodProvider = Provider<Duration?>(
   (ref) => Platform.environment.containsKey('FLUTTER_TEST')
       ? null
@@ -293,6 +336,9 @@ const bugScheduleLateNotice =
 enum BugScheduleAction {
   /// Schedule off, not due, nothing new.
   none,
+
+  /// "Pausar automáticos" is on: nothing is consumed (SPEC-120 R11).
+  paused,
 
   /// Due, but a scan of the workspace is running: tried again later.
   busy,
@@ -375,6 +421,9 @@ class BugScheduler {
     if (config.schedule == BugSchedule.off) {
       return const BugScheduleOutcome(BugScheduleAction.none);
     }
+    if (_ref.read(bugSchedulePausedProvider)()) {
+      return const BugScheduleOutcome(BugScheduleAction.paused);
+    }
     _busy.add(ws.id);
     var keep = false;
     try {
@@ -406,7 +455,9 @@ class BugScheduler {
     final settings = _ref.read(appSettingsRepoProvider);
     final git = _ref.read(bugScheduleGitProvider);
     final now = _now();
-    final last = _decodeWeekly(await settings.get(bugScheduleWeeklyKey(ws.id)));
+    final last = decodeBugScheduleWeekly(
+      await settings.get(bugScheduleWeeklyKey(ws.id)),
+    );
     final due = last?.at.add(bugScheduleWeek);
     if (due != null && now.isBefore(due)) {
       return const BugScheduleOutcome(BugScheduleAction.none);
@@ -535,7 +586,8 @@ List<BugFinding> notifiableFindings(Iterable<BugFinding> findings) => [
       f,
 ];
 
-({DateTime at, String? sha})? _decodeWeekly(String? raw) {
+/// The last weekly run kept under [bugScheduleWeeklyKey].
+({DateTime at, String? sha})? decodeBugScheduleWeekly(String? raw) {
   if (raw == null || raw.isEmpty) return null;
   try {
     final j = jsonDecode(raw) as Map<String, Object?>;
