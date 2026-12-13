@@ -301,6 +301,15 @@ class DebtService {
     ),
   );
 
+  /// Undoes [discard]: the suggestion is pending again ("Desfazer" of the
+  /// box "Para você", SPEC-123 R11).
+  Future<void> restoreSuggestion(int linkId) => _links.update(
+    linkId,
+    const DebtLinksCompanion(
+      suggestionState: Value(DebtSuggestionState.pending),
+    ),
+  );
+
   /// Whether [rel] has changes not committed in [repoRoot] (P5).
   Future<bool> isDirty(String repoRoot, String rel) async {
     final out = await _git(repoRoot).git(['status', '--porcelain', '--', rel]);

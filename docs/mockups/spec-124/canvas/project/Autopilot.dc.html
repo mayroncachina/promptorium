@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Autopilot parado com o parecer pronto</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="judge.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="board" uso="55%" semana="27%" sessoes="1/3" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><span class="row" style="gap:8px;padding-right:14px"><b>Quadro</b></span><button class="tab">Specs</button><button class="tab on">Autopilot</button></div>
+<div class="body" style="grid-template-columns:minmax(0,1fr) 400px">
+<section class="col" style="gap:10px;padding:14px 16px">
+<div class="row"><b class="h">Autopilot</b><span class="chip teal">rodando 1</span><span class="chip amber">parado 1</span><span class="chip">esperando 1</span><span class="chip lilac end">Pedir parecer sozinho: só no Comparar A/B</span></div>
+<div class="card on" style="gap:8px;position:relative;padding-top:14px">
+<div class="row"><span class="mono sm muted">SPEC-131</span><b>Cupons expirados</b><span class="sm muted">· R3 · Comparar A/B · Claude × Codex</span><span class="chip amber end">parado: falta a sua escolha</span></div>
+<div class="row" style="gap:10px"><span class="jselo" aria-label="Juiz recomenda a tentativa A, confiança média"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg> Juiz recomenda A · média</span><span class="sm" style="flex:1;line-height:1.45">Atende ao critério 3; B resolve com mais código e um índice fora do pedido.</span></div>
+<div class="row" style="gap:8px"><span class="hint">As duas no gate verde · A 4 arquivos +82 −20 · B 6 arquivos +141 −35 · juiz: 37,2 mil tokens</span><button class="btn ai s end">Ver parecer</button><button class="btn pri s">Abrir comparação</button></div>
+</div>
+<div class="card" style="gap:6px">
+<div class="row"><span class="mono sm muted">SPEC-128</span><b>Exportar relatório em CSV</b><span class="sm muted">· R1 · Claude · Opus</span><span class="chip teal end">rodando · 2 min 41 s</span></div>
+<span class="bar"><i style="width:46%"></i></span>
+</div>
+<div class="card" style="gap:6px">
+<div class="row"><span class="mono sm muted">SPEC-133</span><b>Webhook de estorno</b><span class="sm muted">· espera a SPEC-131 chegar em Review</span><span class="chip end">esperando</span></div>
+</div>
+<div class="info" style="margin-top:auto"><b>O Autopilot não escolhe.</b> Com “Pedir parecer sozinho” ligado, ele chama o juiz quando a sugestão aparece e para a etapa. A escolha da tentativa continua sendo sua; as outras specs seguem.</div>
+</section>
+<aside class="col bl" style="gap:10px;padding:14px 16px">
+<span class="sect">SPEC-131 · linha do tempo</span>
+<div class="tl"><span class="t">16:06</span><span>R3 começou em Comparar A/B: A no Claude Opus, B no Codex.</span></div>
+<div class="tl"><span class="t">16:12</span><span>As duas tentativas passaram no gate.</span></div>
+<div class="tl"><span class="t">16:12</span><span class="lilac">Tentativas parecidas: o juiz pode ajudar · ~38 mil tokens.</span></div>
+<div class="tl"><span class="t">16:12</span><span>Pedir parecer sozinho está ligado: juiz chamado, às cegas.</span></div>
+<div class="tl"><span class="t">16:13</span><span>Parecer pronto: <b>recomenda A · média</b>.</span></div>
+<div class="tl"><span class="t">16:13</span><span class="amber">Autopilot parado em R3, esperando a sua escolha.</span></div>
+<div class="tl"><span class="t">16:13</span><span class="muted">Notificação enviada.</span></div>
+</aside>
+</div>
+</main>
+<div class="toast" style="right:24px;bottom:56px;width:370px;border-color:#5C4520;background:#1d1910;color:#FFD08A;align-items:flex-start"><span style="flex:1;line-height:1.45"><b>Autopilot parado</b><br><span class="sm" style="color:#E7E9EE">SPEC-131 · R3 · Cupons expirados: o parecer está pronto (Juiz recomenda A · média). Escolha uma tentativa para continuar.</span></span><button class="btn s">Ir para</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

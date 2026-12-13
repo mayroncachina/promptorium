@@ -25,6 +25,7 @@ import 'features/board/spec_runner.dart';
 import 'features/automations/automation_engine.dart';
 import 'features/home/tray_radar.dart';
 import 'features/notifications/agent_alerts.dart';
+import 'features/notifications/need_alerts.dart';
 import 'features/repository/graph/commit_model_badge.dart';
 import 'features/repository/graph/graph_tab.dart' show graphAuthorBadgeProvider;
 import 'features/review/pr_babysitter.dart';
@@ -112,6 +113,8 @@ Future<void> main() async {
         .set(s == AppLifecycleState.resumed),
   );
   container.listen(agentAlertsProvider, (_, _) {});
+  // SPEC-123 R16: the band 2 and the critical findings, without a robot.
+  container.listen(needAlertsProvider, (_, _) {});
   // SPEC-096 R15: leaving a workspace ends its idle Codex processes.
   container.listen(codexWorkspaceReleaseProvider, (_, _) {});
   // SPEC-076 R7: the readings of the quota feed the forecast from now on.

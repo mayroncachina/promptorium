@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Prompt › Ver parecer</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="judge.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Main" estado="pronto" hint-size="1366px,768px"></dc-import>
+<div class="scrim" style="background:rgba(0,0,0,.45)"></div>
+<aside class="dialog" style="left:80px;top:60px;bottom:44px;width:740px;gap:11px;padding:16px 18px" role="dialog" aria-label="Parecer do juiz">
+<div class="row"><svg class="lilac" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path></svg><b class="h">Parecer do juiz</b><span class="hint">Frete por região · 14:07</span><button class="btn s end" aria-label="Fechar o parecer">Fechar</button></div>
+<div class="card ai" style="flex-direction:row;align-items:flex-start;gap:12px"><span class="jselo" aria-label="Juiz recomenda a resposta B, confiança alta">Juiz recomenda B · alta</span><span style="line-height:1.5;font-size:12.5px">B cita só arquivos e funções que existem e cobre a queda da Logix com teste. A conta com uma reserva que não existe no código. As duas atendem ao pedido.</span></div>
+<div class="tbl" role="table" aria-label="Parecer por critério">
+<div class="jt head" role="row" style="grid-template-columns:128px 120px 104px minmax(0,1fr)"><span role="columnheader">Critério</span><span role="columnheader">A · Claude</span><span role="columnheader">B · Codex</span><span role="columnheader">Motivo</span></div>
+<div class="jt" role="row" style="grid-template-columns:128px 120px 104px minmax(0,1fr)"><b role="rowheader">Aderência ao pedido</b><span><span class="vd y">✓ atende</span></span><span><span class="vd y">✓ atende</span></span><span>As duas trocam o cálculo pela Logix, com preço por região e reserva.</span></div>
+<div class="jt" role="row" style="grid-template-columns:128px 120px 104px minmax(0,1fr)"><b role="rowheader">Correção</b><span><span class="vd n">✕ não atende</span></span><span><span class="vd y">✓ atende</span></span><span>A cita <span class="mono">FreteService.calcularPorPeso()</span>; <span class="mono">lib/frete/frete_service.dart</span> só tem <span class="mono">calcular()</span>.</span></div>
+<div class="jt" role="row" style="grid-template-columns:128px 120px 104px minmax(0,1fr)"><b role="rowheader">Completude do plano</b><span><span class="vd u">? não dá para saber</span></span><span><span class="vd y">✓ atende</span></span><span>A não diz de onde vêm as 5 regiões. B lê de <span class="mono">config/regioes.yaml</span> e testa a queda.</span></div>
+<div class="jt" role="row" style="grid-template-columns:128px 120px 104px minmax(0,1fr)"><b role="rowheader">Clareza</b><span><span class="vd y">✓ atende</span></span><span><span class="vd y">✓ atende</span></span><span>Passos curtos nos dois. A explica melhor o cache.</span></div>
+<div class="jt m" role="row" style="grid-template-columns:128px 120px 104px minmax(0,1fr)"><b role="rowheader">Custo <span class="meas">medida</span></b><span class="mono sm">2 min 14 s<br>48,2 mil</span><span class="mono sm">1 min 34 s<br>39,6 mil</span><span>Medido pelo app. O juiz só comenta: B gastou menos para um plano mais completo.</span></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px" class="sm">
+<div><span class="sect">Ordem sorteada</span><br><span class="mono">1 = B · 2 = A</span></div>
+<div><span class="sect">Juiz</span><br>Claude Code · Sonnet · médio</div>
+<div><span class="sect">Gasto</span><br><span class="mono">21,4 mil tokens · 41 s</span></div>
+<div><span class="sect">Leitura dupla</span><br>desligada</div>
+</div>
+<div class="warn row" style="gap:10px;align-items:flex-start"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18h.01"></path></svg><span><b>O juiz é do mesmo provedor do lado A.</b> Ele não sabe qual é qual, mas pode preferir o estilo da própria família.<br><span style="color:#d9b77a">Em Claude × Codex não há provedor neutro: vale a linha “Juiz da comparação” em Provedores.</span></span></div>
+<span class="hint">O juiz leu o seu prompt, o contexto de partida, os dois planos e os arquivos lidos por cada lado, sem nome de provedor, modelo nem segredos.</span>
+<div class="row" style="margin-top:auto"><button class="btn s">Pedir de novo · sorteia outra ordem</button><span class="hint end">Escolha em “Continuar com esta”, na coluna.</span></div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -307,5 +307,9 @@ void main() {
     expect(key('duel-stats-B'), findsOneWidget);
     expect(key('duel-tokenizers'), findsOneWidget);
     expect(find.textContaining('US\$'), findsNothing);
+    // The dialog follows the duel in the database (SPEC-124 R11): drop
+    // the tree so the stream's timer ends.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
   });
 }

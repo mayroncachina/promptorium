@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/providers.dart';
+import '../../home/need_key.dart' show NeedKey;
+import '../../home/need_snoozes.dart' show needHiddenKeysProvider;
 import '../automations_backend.dart';
 import 'automation_request_card.dart';
 import 'automations_tab.dart' show AutomationWaitingCard;
@@ -23,10 +25,13 @@ class AutomationActivitiesStrip extends ConsumerWidget {
         ref.watch(automationAllViewsProvider).value ??
         const <(Workspace, AutomationsView)>[];
     final paused = ref.watch(automationsPausedViewProvider);
+    // SPEC-123 R10: a request snoozed in "Para você" leaves the list too.
+    final hidden = ref.watch(needHiddenKeysProvider);
     final children = <Widget>[];
     for (final (ws, view) in views) {
       final caps = {for (final r in view.rules) r.id: r.tokenCap};
       for (final r in view.requests) {
+        if (hidden.contains(NeedKey.automation(ws.id, r.id))) continue;
         children.add(
           AutomationRequestCard(
             workspace: ws,

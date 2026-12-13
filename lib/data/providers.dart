@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/git/git_root.dart';
 import '../core/git/repo_setup.dart';
 import '../core/process/process_runner.dart';
+import '../core/permissions/permission_log.dart';
 import 'db/app_database.dart';
 import 'repos/activity_events_repo.dart';
 import 'repos/agent_settings_repo.dart';
@@ -13,6 +14,7 @@ import 'repos/conversations_repo.dart';
 import 'repos/durable_state_repo.dart';
 import 'repos/mcp_tool_rules_repo.dart';
 import 'repos/notifications_repo.dart';
+import 'repos/permission_decisions_repo.dart';
 import 'repos/project_plans_repo.dart';
 import 'repos/spec_drafts_repo.dart';
 import 'repos/review_comments_repo.dart';
@@ -38,6 +40,7 @@ import 'repos/workspaces_repo.dart';
 
 export 'db/app_database.dart';
 export 'repos/app_settings_repo.dart' show AppSettingKeys;
+export '../core/permissions/permission_log.dart' show PermissionLogEntry;
 
 /// The app database. Tests override it with
 /// `AppDatabase(NativeDatabase.memory())`.
@@ -117,6 +120,24 @@ final stepRunsRepoProvider = Provider(
 final runContextsRepoProvider = Provider(
   (ref) => RunContextsRepo(ref.watch(appDatabaseProvider)),
 );
+
+/// The record of the permission decisions (SPEC-126 R11).
+final permissionDecisionsRepoProvider = Provider(
+  (ref) => PermissionDecisionsRepo(ref.watch(appDatabaseProvider)),
+);
+
+/// The decisions of one session (the timeline's seal and grouping).
+final sessionPermissionLogProvider = StreamProvider.autoDispose
+    .family<List<PermissionLogEntry>, String>(
+      (ref, id) => ref.watch(permissionDecisionsRepoProvider).watchSession(id),
+    );
+
+/// The decisions of one conversation (a VIBE).
+final conversationPermissionLogProvider = StreamProvider.autoDispose
+    .family<List<PermissionLogEntry>, int>(
+      (ref, id) =>
+          ref.watch(permissionDecisionsRepoProvider).watchConversation(id),
+    );
 
 /// Sessions a quota divert replaced (SPEC-109 R5), of every workspace.
 final divertedSessionIdsProvider = StreamProvider<Set<String>>(
@@ -283,7 +304,16 @@ class AppSettingsController extends Notifier<Map<String, String>> {
 
   AppSettingsRepo get _repo => ref.read(appSettingsRepoProvider);
 
-  Future<void> load() async => state = await _repo.getAll();
+  bool _loaded = false;
+
+  /// Whether [load] ran: before it the map is empty, not "nothing stored",
+  /// so a reader that merges and writes back waits for it.
+  bool get loaded => _loaded;
+
+  Future<void> load() async {
+    state = await _repo.getAll();
+    _loaded = true;
+  }
 
   String? get(String key) => state[key];
 

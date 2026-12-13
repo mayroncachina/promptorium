@@ -8,6 +8,7 @@ import 'package:promptorium/core/mcp/app_mcp_config.dart';
 import 'package:promptorium/core/mcp/app_mcp_server.dart';
 import 'package:promptorium/core/mcp/app_mcp_tools.dart';
 import 'package:promptorium/data/providers.dart';
+import 'package:promptorium/features/settings/permissions_view.dart';
 import 'package:promptorium/features/settings/settings_screen.dart';
 import 'package:promptorium/features/settings/settings_sections.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
@@ -141,6 +142,43 @@ void main() {
       findsNothing,
     );
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  });
+
+  testWidgets('o item Permissões do menu volta à raiz de uma subpágina '
+      '(SPEC-126 E2E, M7)', (tester) async {
+    tester.view.physicalSize = const Size(1366, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = ProviderContainer(
+      overrides: [
+        databaseOverride(memoryDatabase()),
+        permissionLogCountProvider.overrideWith((ref, p) => Stream.value(0)),
+        permissionLogProvider.overrideWith(
+          (ref, l) => Stream.value(const <PermissionLogEntry>[]),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    await tester.runAsync(() => c.read(appSettingsProvider.notifier).load());
+    c
+        .read(selectedSettingsSectionProvider.notifier)
+        .select(SettingsSection.permissions);
+    c.read(permissionsPageProvider.notifier).go(PermissionsPage.probe);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: const Scaffold(body: SettingsScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('perm-probe-field')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('settings-nav-permissions')));
+    await tester.pumpAndSettle();
+    expect(c.read(permissionsPageProvider), PermissionsPage.levels);
+    expect(find.byKey(const ValueKey('perm-probe-field')), findsNothing);
   });
 
   testWidgets('Execução de specs (SPEC-017 R5): steps in one session, the '

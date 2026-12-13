@@ -10,7 +10,8 @@ import '../../ui/widgets/app_dialog.dart';
 import '../../ui/widgets/app_icon.dart';
 import '../automations/automations_backend.dart';
 import '../automations/widgets/automations_tab.dart';
-import '../bugs/widgets/bug_screen_providers.dart' show bugsOpenScanProvider;
+import '../bugs/widgets/bug_screen_providers.dart'
+    show bugFocusProvider, bugsOpenScanProvider;
 import '../bugs/widgets/bugs_tab.dart';
 import '../instructions/instructions_view.dart';
 import '../sessions/widgets/session_style.dart';
@@ -57,8 +58,10 @@ class ProjectScreen extends ConsumerWidget {
             child: _OnInstructionsRequest(
               onRequest: (ctx) => DefaultTabController.of(ctx).index = 4,
               // SPEC-120 R13: the bell, Atividades and the Bugs tab open
-              // Automações.
+              // Automações; SPEC-123: a finding opened from the box goes to
+              // Bugs.
               child: _OnAutomationsRequest(
+                workspaceId: ws.id,
                 child: Column(
                   children: [
                     const TabBar(
@@ -170,10 +173,12 @@ class ProjectScreen extends ConsumerWidget {
 }
 
 /// Opens Projeto › Automações when asked from outside (SPEC-120): the tab
-/// itself reads which page.
+/// itself reads which page. Also goes to the tab Bugs when the box asks for a
+/// finding of [workspaceId] (SPEC-123); the tab itself opens the finding.
 class _OnAutomationsRequest extends ConsumerStatefulWidget {
-  const _OnAutomationsRequest({required this.child});
+  const _OnAutomationsRequest({required this.workspaceId, required this.child});
 
+  final int workspaceId;
   final Widget child;
 
   @override
@@ -191,7 +196,9 @@ class _OnAutomationsRequestState extends ConsumerState<_OnAutomationsRequest> {
   void _check() {
     if (!mounted) return;
     // R15: "Produziu" of a scan opens the Bugs tab, which opens the scan.
-    if (ref.read(bugsOpenScanProvider) != null) {
+    // SPEC-123: so does a finding of this project opened from the box.
+    if (ref.read(bugsOpenScanProvider) != null ||
+        ref.read(bugFocusProvider)?.workspaceId == widget.workspaceId) {
       DefaultTabController.of(context).index = 1;
       return;
     }
@@ -208,6 +215,11 @@ class _OnAutomationsRequestState extends ConsumerState<_OnAutomationsRequest> {
     });
     ref.listen(bugsOpenScanProvider, (_, asked) {
       if (asked != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+      }
+    });
+    ref.listen(bugFocusProvider, (_, r) {
+      if (r != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _check());
       }
     });

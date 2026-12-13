@@ -48,6 +48,7 @@ void main() {
 
   final settings = {
     'equilibrado': const PermissionSettings(),
+    'cuidadoso': const PermissionSettings(profile: PermissionProfile.cuidadoso),
     'livre': const PermissionSettings(profile: PermissionProfile.livre),
     'ajustado': const PermissionSettings()
         .withLevel(ActionCategory.leitura, PermissionLevel.ask)
@@ -55,7 +56,8 @@ void main() {
           ActionCategory.instalarDependencias,
           PermissionLevel.humanOnly,
         )
-        .withLevel(ActionCategory.publicarFora, PermissionLevel.auto),
+        .withLevel(ActionCategory.publicarFora, PermissionLevel.auto)
+        .withLevel(ActionCategory.segredosDoProjeto, PermissionLevel.checked),
   };
 
   for (final MapEntry(key: name, value: s) in settings.entries) {

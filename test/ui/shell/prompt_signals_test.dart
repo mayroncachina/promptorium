@@ -10,7 +10,9 @@ import 'package:promptorium/core/claude/claude_event.dart';
 import 'package:promptorium/core/process/process_runner.dart';
 import 'package:promptorium/core/providers/agent_provider.dart';
 import 'package:promptorium/data/providers.dart';
-import 'package:promptorium/features/home/home_inbox.dart';
+import 'package:promptorium/features/home/need_readers.dart';
+import 'package:promptorium/features/home/needs_me.dart';
+import 'package:promptorium/features/notifications/alert_target.dart';
 import 'package:promptorium/features/prompt/conversation_manager.dart';
 import 'package:promptorium/features/prompt/prompt_activity.dart';
 import 'package:promptorium/features/sessions/session_manager.dart';
@@ -237,31 +239,53 @@ void main() {
       semantics.dispose();
     });
 
-    test('approvals and plans of Prompt conversations count on the Prompt, '
-        'the ones of sessions on Sessões', () {
-      final groups = buildInbox(
-        sessionApprovals: [approval('s1', 'Bash', 'Sessão 1')],
-        conversationApprovals: {
-          7: [approval('c7', 'Edit', 'Carrinho')],
-          8: [approval('c8', 'ExitPlanMode', 'Cupom')],
-        },
-        specs: const [],
-        stepRows: const [],
-        sessions: const [],
-        reviewQueue: const [],
-        prWatches: const {},
-        isAlive: (_) => false,
-      );
-      final c = ProviderContainer(
-        overrides: [inboxProvider.overrideWithValue(groups)],
-      );
-      addTearDown(c.dispose);
-      expect(c.read(navBadgesProvider), {
-        AppSection.home: 3,
-        AppSection.sessions: 1,
-        AppSection.prompt: 2,
-      });
-    });
+    test(
+      'approvals and plans of Prompt conversations count on the Prompt, '
+      'the ones of sessions on Sessões (read from the box, SPEC-123 R13)',
+      () {
+        NeedItem item(NeedKind kind, String key, {String? s, int? conv}) =>
+            NeedItem(
+              key: key,
+              kind: kind,
+              workspaceId: 1,
+              workspaceName: 'loja',
+              ref: 'Prompt',
+              title: key,
+              reason: '',
+              since: DateTime(2026),
+              target: const AlertTarget(
+                workspaceId: 1,
+                kind: AlertKind.approval,
+              ),
+              sessionId: s,
+              conversationId: conv,
+            );
+        final c = ProviderContainer(
+          overrides: [
+            needsMeProvider.overrideWithValue([
+              item(NeedKind.approval, 'a', s: 's1'),
+              item(NeedKind.approval, 'b', conv: 7),
+              item(NeedKind.plan, 'c', conv: 8),
+            ]),
+            activitiesForYouProvider.overrideWithValue(const {}),
+            activeWorkspaceProvider.overrideWithValue(
+              Workspace(
+                id: 1,
+                path: '/r',
+                name: 'loja',
+                createdAt: DateTime(2026),
+              ),
+            ),
+          ],
+        );
+        addTearDown(c.dispose);
+        expect(c.read(navBadgesProvider), {
+          AppSection.home: 3,
+          AppSection.sessions: 1,
+          AppSection.prompt: 2,
+        });
+      },
+    );
 
     test('promptActivityProvider: the newest busy conversation of the '
         'active workspace, with its title and mode', () async {

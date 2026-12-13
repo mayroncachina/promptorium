@@ -15,7 +15,7 @@ void main() {
       'with version and time; a vanished model shows as unavailable', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1200, 1400);
+    tester.view.physicalSize = const Size(1200, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     var reads = 0;
@@ -74,6 +74,11 @@ void main() {
         .initialValue;
     expect(selected('codex-model-session'), 'gpt-6.2-sol');
     expect(selected('codex-model-conversation'), 'inherit');
+    // The conferente's panel (SPEC-126) makes the page taller.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('codex-model-session')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('codex-model-session')));
     await tester.pumpAndSettle();
     expect(find.text('gpt-6-luna'), findsWidgets);
@@ -81,6 +86,12 @@ void main() {
     await tester.tap(find.text('gpt-6-luna').last);
     await tester.pumpAndSettle();
     expect(c.read(appSettingsProvider)['codex.model.session'], 'gpt-6-luna');
+    // The conferente's panel (SPEC-126) and one more run kind (SPEC-124:
+    // the judge) make the page taller.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('codex-effort-session')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('codex-effort-session')));
     await tester.pumpAndSettle();
     expect(find.text('low'), findsWidgets);
@@ -112,6 +123,10 @@ void main() {
 
     // "Atualizar lista" reads the catalog again (a new detection).
     final before = reads;
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('codex-models-refresh')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('codex-models-refresh')));
     await tester.pumpAndSettle();
     expect(reads, greaterThan(before));

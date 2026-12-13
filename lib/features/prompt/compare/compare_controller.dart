@@ -19,6 +19,10 @@ import '../../../core/providers/quota_source.dart';
 import '../../../data/providers.dart';
 import '../../../data/repos/conversations_repo.dart';
 import '../../../ui/providers/provider_logos.dart' show providerModelLabel;
+import '../../judge/judge_models.dart';
+import '../../judge/judge_provider.dart';
+import '../../judge/judge_service.dart';
+import '../../judge/judge_suggest.dart';
 import '../../mcp/mcp_rules.dart';
 import '../../cost/usage_ledger.dart';
 import '../../sessions/session_manager.dart'
@@ -35,6 +39,7 @@ import '../conversation_manager.dart';
 import '../plan_ready.dart' show planDraftsProvider, planOfRequest;
 import '../prompt_actions.dart' show lastAnswer;
 import 'compare_handoff.dart';
+import 'compare_judge.dart';
 import 'compare_run.dart';
 import 'compare_weight.dart';
 
@@ -81,10 +86,21 @@ class CompareLive {
 /// One comparison waiting for a choice and its live sides.
 @immutable
 class CompareView {
-  const CompareView({required this.run, this.live = const {}});
+  const CompareView({
+    required this.run,
+    this.live = const {},
+    this.judging,
+    this.judgeError,
+  });
 
   final CompareRun run;
   final Map<String, CompareLive> live;
+
+  /// The judge is reading (SPEC-124 R14).
+  final CompareJudging? judging;
+
+  /// Why the last verdict did not come (SPEC-124).
+  final String? judgeError;
 
   CompareLive liveOf(String letter) =>
       live[letter] ?? CompareLive(timeline: run.side(letter).timeline());
@@ -122,6 +138,15 @@ class _Live {
   final Map<String, _Side> sides;
   Timer? saveTimer;
   bool measuring = false;
+
+  /// The conversation's workspace: the judge's options and folder.
+  int? workspaceId;
+  String? root;
+
+  /// The judge's reading (SPEC-124 R14): completing [judgeCancel] cancels.
+  Completer<void>? judgeCancel;
+  CompareJudging? judging;
+  String? judgeError;
 }
 
 class CompareController extends Notifier<Map<int, CompareView>> {
@@ -251,6 +276,9 @@ class CompareController extends Notifier<Map<int, CompareView>> {
     final live = _Live(run, {
       for (final s in run.sides) s.letter: _Side(s.letter, Timeline()),
     });
+    live
+      ..workspaceId = workspace.id
+      ..root = workspace.path;
     _lives[id] = live;
     _publish();
     // R8: the quota of each provider involved, before the sides start.
@@ -708,6 +736,7 @@ class CompareController extends Notifier<Map<int, CompareView>> {
     } finally {
       live.measuring = false;
     }
+    await _autoVerdict(id);
   }
 
   /// Cost of what ran in the 5-hour window (the Atividades rule, R8).
@@ -814,8 +843,10 @@ class CompareController extends Notifier<Map<int, CompareView>> {
         ? null
         : await ref.read(workspacesRepoProvider).getById(conv.workspaceId);
     if (conv == null || ws == null) return;
+    // SPEC-124: the verdict read the side as it was; it no longer holds.
+    _cancelJudge(live);
     live.run = live.run
-        .copyWith(clearAfter: true)
+        .copyWith(clearAfter: true, clearVerdict: true)
         .withSide(
           side.copyWith(state: CompareSideState.starting, clearWeight: true),
         );
@@ -877,7 +908,13 @@ class CompareController extends Notifier<Map<int, CompareView>> {
       provider: chosen.provider,
       effort: chosen.effort,
     );
-    var done = live.run.copyWith(status: CompareStatus.chosen, chosen: letter);
+    _cancelJudge(live);
+    var done = live.run.copyWith(
+      status: CompareStatus.chosen,
+      chosen: letter,
+      // SPEC-124 R11: whether the choice followed the verdict.
+      verdict: live.run.verdict?.choose(letter),
+    );
     for (final s in done.sides) {
       if (s.state.live) {
         done = done.withSide(s.copyWith(state: CompareSideState.stopped));
@@ -928,6 +965,7 @@ class CompareController extends Notifier<Map<int, CompareView>> {
   Future<({String prompt, bool deleted})> discard(int id) async {
     final live = _lives[id];
     if (live == null) return (prompt: '', deleted: false);
+    _cancelJudge(live);
     await stopBoth(id);
     for (final s in live.sides.values) {
       await s.queue;
@@ -956,6 +994,154 @@ class CompareController extends Notifier<Map<int, CompareView>> {
     }
     ref.invalidate(conversationTimelineProvider(id));
     return (prompt: run.prompt, deleted: deleted);
+  }
+
+  // --- judge (SPEC-124) -----------------------------------------------------
+
+  /// The judge's options of the conversation's workspace (R3, R12, D5).
+  JudgeOptions judgeOptions(int id) =>
+      JudgeOptions.of(ref.read(appSettingsProvider), _lives[id]?.workspaceId);
+
+  /// What "Pedir parecer" sends for [id] (R4, R5); null without a
+  /// comparison.
+  JudgeRequest? judgeRequest(int id) {
+    final live = _lives[id];
+    if (live == null) return null;
+    final options = judgeOptions(id);
+    return JudgeRequest(
+      input: compareJudgeInput(
+        live.run,
+        (l) => live.sides[l]?.timeline.items ?? const [],
+        root: live.root,
+      ),
+      cwd: live.root ?? '',
+      workspaceId: live.workspaceId,
+      ceilingTokens: options.ceilingTokens,
+      doubleRead: options.doubleRead,
+      slot: 'compare-judge-$id',
+    );
+  }
+
+  /// The cost of a verdict before running (R12): "~38 mil tokens · ~1 min".
+  JudgeEstimate? estimateVerdict(int id) {
+    final req = judgeRequest(id);
+    return req == null ? null : JudgeService.estimate(req);
+  }
+
+  /// "Pedir parecer" / "Pedir de novo" (R1, R11): the judge reads both
+  /// sides blind and the verdict goes into the `compare` event, replacing
+  /// the one kept (a new order is drawn). It never chooses (D1). Returns
+  /// null when cancelled or failed ([CompareView.judgeError] says why).
+  Future<JudgeVerdict?> requestVerdict(int id) async {
+    final live = _lives[id];
+    if (live == null) {
+      throw const ConversationException('Esta comparação já terminou.');
+    }
+    final ready = compareJudgeReadiness(live.run);
+    if (ready.gate != CompareJudgeGate.ready) {
+      throw ConversationException(
+        ready.reason ?? 'Espere os dois lados terminarem.',
+      );
+    }
+    if (live.judging != null || live.judgeCancel != null) return null;
+    final cancel = Completer<void>();
+    // Taken now, so a second click while the provider resolves is ignored.
+    live.judgeCancel = cancel;
+    // R13 (T4): the workspace's options and "o provedor que não está nos
+    // lados".
+    final JudgeRequest req;
+    final JudgeProviderChoice choice;
+    try {
+      (req, choice) = await prepareJudgeRequest(
+        ref,
+        judgeRequest(id)!,
+        sideA: live.run.a.provider,
+        sideB: live.run.b.provider,
+      );
+    } catch (e) {
+      if (identical(live.judgeCancel, cancel)) live.judgeCancel = null;
+      rethrow;
+    }
+    if (cancel.isCompleted || !identical(_lives[id], live)) return null;
+    final estimate = JudgeService.estimate(req);
+    live
+      ..judgeCancel = cancel
+      ..judgeError = null
+      ..judging = CompareJudging(
+        startedAt: DateTime.now(),
+        tokens: estimate.tokens,
+        duration: estimate.duration,
+      );
+    _publish();
+    try {
+      // B1 do E2E: a neutral provider that fails hands the reading to
+      // another one.
+      final verdict = await judgeWithFallback(
+        ref,
+        req,
+        choice,
+        sideA: live.run.a.provider,
+        sideB: live.run.b.provider,
+        cancelled: cancel.future,
+      );
+      if (!identical(_lives[id], live) || cancel.isCompleted) return null;
+      live.run = live.run.copyWith(verdict: verdict);
+      return verdict;
+    } on JudgeCancelled {
+      return null;
+    } on JudgeFailure catch (e) {
+      if (identical(_lives[id], live) && !cancel.isCompleted) {
+        live.judgeError = e.reason;
+      }
+      return null;
+    } finally {
+      if (identical(live.judgeCancel, cancel)) {
+        live
+          ..judgeCancel = null
+          ..judging = null;
+      }
+      if (identical(_lives[id], live)) {
+        _publish();
+        await _save(id);
+      }
+    }
+  }
+
+  /// "Cancelar" (R14): nothing of the reading is kept.
+  void cancelVerdict(int id) {
+    final live = _lives[id];
+    if (live == null) return;
+    _cancelJudge(live);
+    _publish();
+  }
+
+  void _cancelJudge(_Live live) {
+    final c = live.judgeCancel;
+    if (c != null && !c.isCompleted) c.complete();
+    live
+      ..judgeCancel = null
+      ..judging = null;
+  }
+
+  /// "Pedir parecer sozinho" = "sempre que sugerido" (R3): when both
+  /// sides end and the app suggests the judge. Still only a
+  /// recommendation (D1).
+  Future<void> _autoVerdict(int id) async {
+    final live = _lives[id];
+    if (live == null ||
+        live.run.verdict != null ||
+        live.judging != null ||
+        live.judgeError != null ||
+        judgeOptions(id).auto != JudgeAuto.suggested ||
+        compareJudgeReadiness(live.run).gate != CompareJudgeGate.ready) {
+      return;
+    }
+    final hint = compareJudgeHint(
+      live.run,
+      (l) => live.sides[l]?.timeline.items ?? const [],
+    );
+    if (hint != JudgeHint.suggested) return;
+    await requestVerdict(id);
   }
 
   // --- save / restore (R13) --------------------------------------------------
@@ -1017,9 +1203,19 @@ class CompareController extends Notifier<Map<int, CompareView>> {
         );
       }
     }
-    _lives[id] = _Live(r, {
+    final restored = _Live(r, {
       for (final s in r.sides) s.letter: _Side(s.letter, s.timeline()),
     });
+    final conv = await _repo.getById(id);
+    if (conv != null) {
+      restored
+        ..workspaceId = conv.workspaceId
+        ..root =
+            (await ref.read(workspacesRepoProvider).getById(conv.workspaceId))
+                ?.path;
+    }
+    if (_lives.containsKey(id)) return;
+    _lives[id] = restored;
     _publish();
     if (interrupted) {
       await _save(id);
@@ -1030,6 +1226,9 @@ class CompareController extends Notifier<Map<int, CompareView>> {
   /// App closing: stop every side (see `ConversationManager.shutdown`).
   Future<void> shutdown({Duration timeout = const Duration(seconds: 2)}) async {
     _shuttingDown = true;
+    for (final l in _lives.values) {
+      _cancelJudge(l);
+    }
     await Future.wait([
       for (final l in _lives.values) ...[
         _save(l.run.conversationId),
@@ -1046,6 +1245,8 @@ class CompareController extends Notifier<Map<int, CompareView>> {
       for (final MapEntry(:key, :value) in _lives.entries)
         key: CompareView(
           run: value.run,
+          judging: value.judging,
+          judgeError: value.judgeError,
           live: {
             for (final s in value.sides.values)
               s.letter: CompareLive(

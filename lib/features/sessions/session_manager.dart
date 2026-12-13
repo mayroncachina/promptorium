@@ -39,7 +39,11 @@ import '../../core/mcp/app_mcp_server.dart' show AppMcpServer, McpAccess;
 import '../../core/mcp/app_mcp_tools.dart' show alwaysAllowSuggestions;
 import '../../core/permissions/action_classifier.dart';
 import '../../core/permissions/permission_gate.dart';
+import '../../core/permissions/command_checker.dart';
 import '../../core/permissions/levels_mode.dart' show loadPermissionContext;
+import '../../core/permissions/permission_log.dart';
+import '../../core/permissions/command_checker_run.dart'
+    show commandCheckCacheProvider;
 import '../../core/permissions/permission_rules_store.dart';
 import '../../core/process/shell_runner.dart';
 import '../../core/secrets/secret_guard.dart';
@@ -211,7 +215,10 @@ class PendingApproval {
 
   /// SPEC-118: the level of the request when its session is in "Por
   /// níveis" (its category, level and rule, for the card); null = another
-  /// mode. Always ASK here: AUTO and HUMAN ONLY never become a card.
+  /// mode. ASK or CHECKED here (AUTO only under a rule `ask` of the
+  /// person); HUMAN ONLY never becomes a card. A CHECKED carries the
+  /// conferente's verdict in [PermissionDecision.check] (SPEC-126 R3, R9):
+  /// dangerous (reason and risk) or unavailable.
   final PermissionDecision? levels;
 
   /// SPEC-118 E2E (V1): the project root of a run that is not a session
@@ -346,7 +353,13 @@ class LiveSession {
     this.calls = 0,
     this.files = 0,
     this.lastText,
+    this.conferred = const {},
   });
+
+  /// SPEC-126 R3: actions the conferente said safe and that ran with no
+  /// card ("conferido"), by tool call id (`tool_use_id`, else the request
+  /// id), with the decision and its [PermissionDecision.check].
+  final Map<String, PermissionDecision> conferred;
 
   /// The newest top-level tool call of the turn (null = none yet).
   final LiveTool? tool;
@@ -496,6 +509,11 @@ class _Proc {
   /// SPEC-118: the level of each pending request of a session in "Por
   /// níveis" ([PendingApproval.levels]).
   final Map<String, PermissionDecision> pendingLevels = {};
+
+  /// SPEC-126 R3: the CHECKED requests the conferente said safe (approved
+  /// with no card), by tool call id (`tool_use_id`, else the request id);
+  /// [PermissionDecision.check] has the verdict ([LiveSession.conferred]).
+  final Map<String, PermissionDecision> conferred = {};
   final Set<String> subagents = {};
   bool stopping = false;
 
@@ -1452,6 +1470,7 @@ class SessionManager extends Notifier<SessionManagerState> {
     Map<String, dynamic>? updatedInput,
   }) async {
     final p = _procs[id];
+    final levels = p?.pendingLevels[requestId];
     final req = _take(id, requestId);
     if (p == null || req == null) return;
     // SPEC-052 R4: criar_* only ever "nesta sessão".
@@ -1465,6 +1484,20 @@ class SessionManager extends Notifier<SessionManagerState> {
       updatedPermissions: always && suggestion != null ? [suggestion] : null,
       updatedInput: updatedInput,
     );
+    // SPEC-126 R11: the person decided the card.
+    if (levels != null) {
+      unawaited(
+        _logDecision(
+          id,
+          permissionLogEntry(
+            req,
+            levels,
+            by: DecidedBy.person,
+            outcome: DecisionOutcome.approved,
+          ),
+        ),
+      );
+    }
     await _afterAnswer(id);
   }
 
@@ -1474,9 +1507,23 @@ class SessionManager extends Notifier<SessionManagerState> {
     String message = 'O usuário negou esta ação no Promptorium.',
   }) async {
     final p = _procs[id];
+    final levels = p?.pendingLevels[requestId];
     final req = _take(id, requestId);
     if (p == null || req == null) return;
     await p.process.deny(requestId, message);
+    if (levels != null) {
+      unawaited(
+        _logDecision(
+          id,
+          permissionLogEntry(
+            req,
+            levels,
+            by: DecidedBy.person,
+            outcome: DecisionOutcome.denied,
+          ),
+        ),
+      );
+    }
     await _afterAnswer(id);
   }
 
@@ -2610,6 +2657,8 @@ class SessionManager extends Notifier<SessionManagerState> {
             error: a.error,
             provider: a.provider == 'codex' ? 'codex' : null,
           );
+          // SPEC-126 R11: a HUMAN ONLY the levels hook refused.
+          unawaited(_logDecision(id, refusalLogEntry(a.text)));
         }
         if (a.waived.isNotEmpty) {
           try {
@@ -2686,7 +2735,7 @@ class SessionManager extends Notifier<SessionManagerState> {
       case PermissionRequest():
         // SPEC-118 R8: in "Por níveis", AUTO is approved and HUMAN ONLY
         // refused before any card.
-        final levels = await _levelsOf(id, e);
+        final levels = await _levelsOf(id, p, e);
         if (levels != null && await _answerByLevel(id, p, e, levels)) break;
         p.pending.add(e);
         p.pendingAt[e.requestId] = DateTime.now();
@@ -2966,6 +3015,8 @@ class SessionManager extends Notifier<SessionManagerState> {
     // Only this process: a resume may already have started the next one.
     if (identical(_procs[id], p)) {
       _procs.remove(id);
+      // SPEC-126 R6: the verdicts of the session go with its process.
+      if (ref.mounted) ref.read(commandCheckCacheProvider).forget(id);
       if (p.markedRoot != null && ref.mounted) {
         ref.read(markedSessionsProvider.notifier).remove(id);
         await ref.read(agentGitHooksProvider)?.clearOrigin(id);
@@ -3079,6 +3130,7 @@ class SessionManager extends Notifier<SessionManagerState> {
             calls: value.calls,
             files: value.files.length,
             lastText: value.lastText,
+            conferred: Map.unmodifiable(value.conferred),
             approvals: [
               for (final r in value.pending)
                 PendingApproval(
@@ -3163,19 +3215,35 @@ class SessionManager extends Notifier<SessionManagerState> {
   }
 
   /// The level of [e] when the session is in "Por níveis"; null otherwise
-  /// (or when it cannot be classified: the card, as in Editar).
-  Future<PermissionDecision?> _levelsOf(String id, PermissionRequest e) async {
+  /// (or when it cannot be classified: the card, as in Editar). A CHECKED
+  /// one comes back with the conferente's verdict (SPEC-126 R3, R7).
+  Future<PermissionDecision?> _levelsOf(
+    String id,
+    _Proc p,
+    PermissionRequest e,
+  ) async {
+    final Session row;
+    final PermissionDecision d;
     try {
-      final row = await _repo.getById(id);
-      if (row == null ||
-          row.permissionMode != ClaudePermissionMode.levels.cliValue) {
+      final r = await _repo.getById(id);
+      if (r == null ||
+          r.permissionMode != ClaudePermissionMode.levels.cliValue) {
         return null;
       }
-      return classifyPermissionRequest(await _classifierOf(row), e);
+      row = r;
+      d = classifyPermissionRequest(await _classifierOf(row), e);
     } catch (err) {
       debugPrint('sessão $id: pedido sem nível — $err');
       return null;
     }
+    return checkByLevel(
+      ref.read(commandCheckerProvider),
+      e,
+      d,
+      sessionId: id,
+      cwd: row.worktreePath,
+      stepTitle: row.specId != null ? p.title : null,
+    );
   }
 
   /// R8: AUTO approved, HUMAN ONLY refused with the reason (D10); true =
@@ -3195,7 +3263,39 @@ class SessionManager extends Notifier<SessionManagerState> {
         provider: p.process is CodexRun ? 'codex' : null,
       );
     }
+    if (answer == LevelAnswer.conferred) {
+      // SPEC-126 R3: the seal of the timeline reads it by tool call.
+      p.conferred[e.toolUseId ?? e.requestId] = d;
+      _publish();
+    }
+    // SPEC-126 R11: AUTO and conferido (HUMAN ONLY in [_levelRefused]).
+    unawaited(_logDecision(id, levelAnswerLogEntry(e, d, answer)));
     return answer != LevelAnswer.card;
+  }
+
+  /// SPEC-126 R11: keeps [entry] in the record of the permission
+  /// decisions, with the session, its title and its project. Never fails
+  /// the session: a record that cannot be written is only logged.
+  Future<void> _logDecision(String id, PermissionLogEntry? entry) async {
+    if (entry == null || !ref.mounted) return;
+    try {
+      final row = await _repo.getById(id);
+      if (row == null) return;
+      final ws = await ref
+          .read(workspacesRepoProvider)
+          .getById(row.workspaceId);
+      await ref
+          .read(permissionDecisionsRepoProvider)
+          .add(
+            entry.copyWith(
+              sessionId: id,
+              sessionTitle: _procs[id]?.title ?? sessionTitle(row),
+              projectPath: ws?.path,
+            ),
+          );
+    } catch (err) {
+      debugPrint('sessão $id: decisão não registrada — $err');
+    }
   }
 
   /// The live hook of [id] answers `allow` for AUTO only in "Por níveis"
@@ -3233,6 +3333,8 @@ class SessionManager extends Notifier<SessionManagerState> {
     );
     await _note(id, text, error: true, provider: provider);
     if (ref.mounted) ref.read(hookActivityProvider.notifier).add(a);
+    // SPEC-126 R11: every HUMAN ONLY refusal, whoever declined it.
+    unawaited(_logDecision(id, refusalLogEntry(text)));
   }
 
   Future<void> _secretBlocked(String id, Map<String, Object?> j) async {

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:promptorium/core/permissions/command_checker.dart';
 import 'package:promptorium/core/permissions/levels_mode.dart';
 import 'package:promptorium/core/permissions/permission_level.dart';
 import 'package:promptorium/core/permissions/permission_rules_store.dart';
@@ -19,13 +20,26 @@ void main() {
     );
   });
 
-  test('alwaysAllowPattern: only for ASK, one rule for all the ASK parts; a '
-      'rule with it makes the same command AUTO (R11, D5)', () {
+  test('alwaysAllowPattern: only for ASK or CHECKED, one rule for all the '
+      'parts of that level; a rule with it makes the same command AUTO (R11, '
+      'D5)', () {
     final c = classifier();
     final d = c.classifyCommand('flutter build apk --release');
-    expect(d.level, PermissionLevel.ask);
+    expect(d.level, PermissionLevel.checked);
     final pattern = alwaysAllowPattern(d)!;
     expect(pattern, 'flutter build apk*');
+    // SPEC-126 D5: never for a CHECKED the conferente said dangerous.
+    expect(
+      alwaysAllowPattern(
+        d.withCheck(const CheckResult(verdict: CheckVerdict.dangerous)),
+      ),
+      isNull,
+    );
+    expect(
+      alwaysAllowPattern(d.withCheck(const CheckResult.unavailable())),
+      pattern,
+    );
+    expect(alwaysAllowPattern(c.classifyCommand('git push')), 'git push*');
 
     expect(alwaysAllowPattern(c.classifyCommand('ls')), isNull);
     expect(alwaysAllowPattern(c.classifyCommand('git push origin main')), null);

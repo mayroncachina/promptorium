@@ -9,9 +9,9 @@ import '../../ui/shell/navigation.dart';
 import '../../ui/theme/tokens.dart';
 import '../sessions/widgets/session_style.dart' show AmberButton, SmallButton;
 import '../resume/resume_state.dart' show resumeProvider;
-import '../automations/automations_backend.dart'
-    show automationAllRequestsProvider;
 import '../automations/widgets/automation_activities.dart';
+import '../home/need_readers.dart'
+    show activitiesForYouProvider, activitiesForYouRequestsProvider;
 import 'activities_state.dart';
 import 'activity.dart';
 import 'activity_actions.dart';
@@ -112,10 +112,15 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
             tab,
             order: snap.order,
             labels: snap.labels,
+            forYou: ref.read(activitiesForYouProvider),
           ))
             ...g.items,
         ]
-      : flatActivities(snap.items, tab);
+      : flatActivities(
+          snap.items,
+          tab,
+          forYou: ref.read(activitiesForYouProvider),
+        );
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
@@ -145,11 +150,13 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
     final snap = ref.watch(activitiesSnapshotProvider);
     final tab = ref.watch(activitiesTabProvider);
     final grouped = ref.watch(activitiesGroupedProvider);
-    // SPEC-120 R16: the requests of the rules need you too.
-    final requests = ref.watch(automationAllRequestsProvider).length;
-    final counts = {...activityTabCounts(snap.items)};
+    final forYou = ref.watch(activitiesForYouProvider);
+    // SPEC-120 R16: the requests of the rules are "Para você" too, read
+    // from the same box (snoozed ones out).
+    final requests = ref.watch(activitiesForYouRequestsProvider).length;
+    final counts = {...activityTabCounts(snap.items, forYou: forYou)};
     if (requests > 0) {
-      for (final t in [ActivityTab.all, ActivityTab.needsYou]) {
+      for (final t in [ActivityTab.all, ActivityTab.forYou]) {
         counts[t] = (counts[t] ?? 0) + requests;
       }
     }
@@ -175,7 +182,7 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
                 const _PausedBanner(),
                 _Tabs(tab: tab, counts: counts, grouped: grouped),
                 const SizedBox(height: 10),
-                if (tab == ActivityTab.all || tab == ActivityTab.needsYou)
+                if (tab == ActivityTab.all || tab == ActivityTab.forYou)
                   const AutomationActivitiesStrip(),
                 Expanded(
                   child: Focus(
@@ -192,6 +199,7 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
                           : _List(
                               snap: snap,
                               tab: tab,
+                              forYou: forYou,
                               grouped: grouped,
                               selectedId: selected?.id,
                               now: now,
@@ -489,6 +497,7 @@ class _List extends StatelessWidget {
   const _List({
     required this.snap,
     required this.tab,
+    required this.forYou,
     required this.grouped,
     required this.selectedId,
     required this.now,
@@ -497,6 +506,7 @@ class _List extends StatelessWidget {
 
   final ActivitiesSnapshot snap;
   final ActivityTab tab;
+  final Set<String> forYou;
   final bool grouped;
   final String? selectedId;
   final DateTime now;
@@ -519,13 +529,14 @@ class _List extends StatelessWidget {
         tab,
         order: snap.order,
         labels: snap.labels,
+        forYou: forYou,
       )) {
         children
           ..add(_GroupHeader(group: g))
           ..addAll(g.items.map(row));
       }
     } else {
-      children.addAll(flatActivities(snap.items, tab).map(row));
+      children.addAll(flatActivities(snap.items, tab, forYou: forYou).map(row));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
