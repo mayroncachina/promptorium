@@ -1,0 +1,37 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>SPEC-136 · Uma instância só</title>
+<style>
+body{margin:0;background:#0A0B0E;font-family:'IBM Plex Sans','Segoe UI',sans-serif;color:#E7E9EE}
+*{box-sizing:border-box}.mono{font-family:'JetBrains Mono',Consolas,monospace}
+.wrap{display:flex;gap:40px;padding:40px 60px;align-items:flex-start}
+.cap{font:500 12px 'JetBrains Mono',monospace;color:#A0A8B6;margin-bottom:12px}.cap b{color:#F27A6E;font-weight:500}.cap b.t{color:#4FD1B5}.cap b.a{color:#F2A541}
+.flow{width:560px;border:1px solid #252B35;border-radius:12px;background:#14171D;padding:18px;display:flex;flex-direction:column;gap:10px}
+.st{display:flex;gap:12px;align-items:flex-start;font-size:13px;color:#A0A8B6;line-height:1.5}.st i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid #3A4250;font:12px 'JetBrains Mono';color:#E7E9EE;display:flex;align-items:center;justify-content:center;font-style:normal}
+.st b{color:#E7E9EE;font-weight:600}.st.bad{color:#F27A6E}.st.bad b{color:#F27A6E}
+.dlg{width:460px;border:1px solid #252B35;border-radius:12px;background:#191D24;padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.h{font-size:15px;font-weight:600}.m{font-size:13px;color:#A0A8B6;line-height:1.6}.m code{font-family:'JetBrains Mono',Consolas,monospace;color:#E7E9EE;font-size:12px}
+.act{display:flex;justify-content:flex-end;gap:10px}.b1{padding:7px 14px;font-size:13px;color:#F2A541}.b2{padding:7px 14px;border-radius:6px;font-size:13px;font-weight:600;background:#F2A541;color:#1A1206}
+.toast{width:460px;border:1px solid #2F6B5E;background:#11201D;border-radius:8px;padding:10px 12px;font-size:13px;display:flex;gap:10px;align-items:center}.toast span{color:#4FD1B5}
+.note{font-size:12px;color:#A0A8B6;line-height:1.6;border-left:2px solid #3A4250;padding-left:10px;margin-top:12px;width:560px}
+</style></head><body>
+<div class="wrap">
+ <div>
+  <div class="cap"><b>hoje</b> · Linux e Windows: duas cópias no mesmo banco</div>
+  <div class="flow">
+   <div class="st"><i>1</i><div>A pessoa abre o Promptorium. O <b>Autopilot</b> começa a executar a SPEC-031.</div></div>
+   <div class="st"><i>2</i><div>Clica de novo no atalho (ou no .exe). Abre <b>outra janela</b>, sem aviso, com o mesmo <code class="mono">promptorium.sqlite</code>.</div></div>
+   <div class="st bad"><i>3</i><div><b>As duas</b> rodam a limpeza de órfãos e a retenção. Os dois Autopilots veem a SPEC-031 pronta e podem executá-la duas vezes no mesmo worktree.</div></div>
+  </div>
+  <div class="note">Confirmado no Windows em 11/12/2026: a segunda instância abre normalmente, sem lock nem aviso. No Linux, o código é o mesmo (não há trava em <span class="mono">main.dart</span>).</div>
+ </div>
+ <div>
+  <div class="cap"><b class="t">depois</b> · a segunda abertura traz a janela que já existe</div>
+  <div class="toast"><span>●</span> O Promptorium já estava aberto: trouxe a janela para a frente.</div>
+  <div class="note" style="width:460px">R1–R3 · trava por arquivo na pasta de dados + porta local; a segunda cópia avisa a primeira (mostrar e focar, inclusive se estiver só na bandeja) e fecha. Nenhuma janela nova aparece.</div>
+  <div style="height:28px"></div>
+  <div class="cap"><b class="a">exceção</b> · a primeira não responde em 3 s</div>
+  <div class="dlg"><div class="h">O Promptorium parece travado</div>
+   <div class="m">Outra cópia (pid <code>18244</code>) está com o banco aberto, mas não respondeu. Abrir uma segunda cópia pode executar specs duas vezes.</div>
+   <div class="act"><span class="b1">Cancelar</span><span class="b2">Fechar a outra e abrir</span></div></div>
+  <div class="note" style="width:460px">R4 · "Fechar a outra" usa o encerramento da camada de plataforma (SPEC-128) e só então pega a trava.</div>
+ </div>
+</div></body></html>
