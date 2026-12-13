@@ -2976,6 +2976,13 @@ class SessionManager extends Notifier<SessionManagerState> {
       case SystemOther()
           when e.subtype == 'codex_hook' || e.subtype == 'codex_hook_refused':
         await _codexHookEvent(id, p, e);
+      case SystemOther() when e.subtype == codexLevelAutoSubtype:
+        // SPEC-126 R11: an AUTO the Codex's levels released, once per
+        // action (the record only, nothing in the timeline).
+        if (hookAutoLogEntry(e.json) case final entry?
+            when p.autoLogged.firstTime(entry)) {
+          unawaited(_logDecision(id, entry));
+        }
       case SystemOther() when e.subtype == codexLevelRefusedSubtype:
         // SPEC-118 R12: a HUMAN ONLY the Codex run declined by the levels.
         await _levelRefused(

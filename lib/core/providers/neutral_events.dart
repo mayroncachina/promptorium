@@ -617,7 +617,17 @@ AgentEvent? _parseNeutral(Map<String, dynamic> j) => switch (j['type']) {
   _ => null,
 };
 
-/// Whether [e] goes to `session_events`: live text deltas and the plan
-/// quota (P5) are not stored.
+/// `system` subtype of an action the Codex's levels released as AUTO by
+/// themselves, without a card (SPEC-126 R11): it only feeds the record of
+/// the decisions (`ferramenta`, `comando`, `categoria`, `tool_use_id`, the
+/// fields of the hook's `auto` line), never the timeline.
+const codexLevelAutoSubtype = 'codex_level_auto';
+
+/// Whether [e] goes to `session_events`: live text deltas, the plan quota
+/// (P5) and the Codex's AUTO for the record ([codexLevelAutoSubtype]) are
+/// not stored.
 bool isStoredEvent(AgentEvent e) =>
-    e is! StreamDelta && e is! StreamOther && e is! QuotaEvent;
+    e is! StreamDelta &&
+    e is! StreamOther &&
+    e is! QuotaEvent &&
+    !(e is SystemOther && e.subtype == codexLevelAutoSubtype);
