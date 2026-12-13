@@ -33,12 +33,20 @@ import 'judge_panel.dart';
 /// (R6, P7).
 const compareColumnsMinWidth = 1100.0;
 
-/// Height that the prompt and the columns (or tabs) need so the answer
-/// keeps a useful height (B3 do E2E da SPEC-124: at 1492×999 the judge's
-/// strip left the answer with no height). When the room above the judge's
-/// strip and the bar is shorter, that part scrolls and keeps this height;
-/// the strip and the bar stay fixed at the bottom.
+/// Height that the prompt and the columns (or tabs) need to show the
+/// metrics in place and keep a useful answer (B3 do E2E da SPEC-124).
+/// When the room above the judge's strip and the bar is shorter, the panel
+/// goes compact: the prompt takes one line and the metrics leave for the
+/// "Métricas" button, so the answer keeps its height with no scrolling.
 double compareAreaMinHeight({required bool tabs}) => tabs ? 560 : 480;
+
+/// Height of the columns (or tabs) in the compact panel: the card's header
+/// and about 200 px of answer (ressalva do B3 no re-E2E da SPEC-124).
+double compareCompactAreaHeight({required bool tabs}) => tabs ? 296 : 250;
+
+/// What goes around the area in the panel: margins, the prompt, the
+/// judge's strip and the bar to choose.
+const compareChromeHeight = 300.0;
 
 /// The header state of a side (R6): text and icon, never only the color
 /// (R15).
@@ -163,210 +171,245 @@ class ComparePanel extends ConsumerWidget {
 
     // D9: the badge goes over the recommended column; never on a tie.
     final badgeSide = verdict?.call.side;
-    Widget column(CompareSide s, {bool metrics = true}) => _SideColumn(
-      key: ValueKey('compare-column-${s.letter}'),
-      run: run,
-      side: s,
-      live: view.liveOf(s.letter),
-      root: root,
-      onChoose: () => onChoose(s.letter),
-      onStop: () => ctl.stop(id, s.letter),
-      onResume: () => ctl.resume(id, s.letter),
-      onApprove: (a, {required always, input}) => ctl.approve(
-        id,
-        s.letter,
-        a.requestId,
-        always: always,
-        updatedInput: input,
-      ),
-      onDeny: (a) => ctl.deny(id, s.letter, a.requestId),
-      metrics: metrics,
-      // The tabs carry the badge in their header (metrics on top).
-      badge: metrics && badgeSide == s.letter ? verdict : null,
-    );
+    Widget column(CompareSide s, {bool metrics = true, bool badge = true}) =>
+        _SideColumn(
+          key: ValueKey('compare-column-${s.letter}'),
+          run: run,
+          side: s,
+          live: view.liveOf(s.letter),
+          root: root,
+          onChoose: () => onChoose(s.letter),
+          onStop: () => ctl.stop(id, s.letter),
+          onResume: () => ctl.resume(id, s.letter),
+          onApprove: (a, {required always, input}) => ctl.approve(
+            id,
+            s.letter,
+            a.requestId,
+            always: always,
+            updatedInput: input,
+          ),
+          onDeny: (a) => ctl.deny(id, s.letter, a.requestId),
+          metrics: metrics,
+          // The tabs carry the badge in their header.
+          badge: badge && badgeSide == s.letter ? verdict : null,
+        );
     final h = run.at.toLocal();
     final time =
         '${h.hour.toString().padLeft(2, '0')}:${h.minute.toString().padLeft(2, '0')}';
-    return FocusTraversalGroup(
-      // R15: "Pedir parecer" and "Ver parecer" come right before the
-      // choice buttons in the Tab order.
-      policy: OrderedTraversalPolicy(),
-      child: Padding(
-        key: ValueKey('compare-panel-$id'),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, room) {
-                  final min = compareAreaMinHeight(
-                    tabs: room.maxWidth < compareColumnsMinWidth,
-                  );
-                  // B3: short room scrolls; the area keeps its height.
-                  final scroll =
-                      room.maxHeight.isFinite && room.maxHeight < min;
-                  final prompt = Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        key: const ValueKey('compare-badge'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.amberTint,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: SessionColors.approvalBorder,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.view_column_outlined,
-                              size: 13,
-                              color: AppColors.amber,
+    return LayoutBuilder(
+      builder: (context, panel) {
+        // B3: a short panel goes compact, so the answer keeps its height
+        // with nothing to scroll around it.
+        final compact =
+            panel.maxHeight.isFinite &&
+            panel.maxHeight <
+                compareAreaMinHeight(
+                      tabs: panel.maxWidth - 32 < compareColumnsMinWidth,
+                    ) +
+                    compareChromeHeight;
+        return FocusTraversalGroup(
+          // R15: "Pedir parecer" and "Ver parecer" come right before the
+          // choice buttons in the Tab order.
+          policy: OrderedTraversalPolicy(),
+          child: Padding(
+            key: ValueKey('compare-panel-$id'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, room) {
+                      final tabs = room.maxWidth < compareColumnsMinWidth;
+                      // Only a room too short even for the compact panel
+                      // scrolls; the area keeps its height.
+                      final areaHeight = compact
+                          ? compareCompactAreaHeight(tabs: tabs)
+                          : compareAreaMinHeight(tabs: tabs);
+                      final scroll =
+                          room.maxHeight.isFinite &&
+                          room.maxHeight < areaHeight + (compact ? 48 : 0);
+                      final prompt = Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            key: const ValueKey('compare-badge'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              run.crossProvider
-                                  ? 'Comparando · '
-                                        '${compareProviderLabel(run.a.provider)} × '
-                                        '${compareProviderLabel(run.b.provider)}'
-                                  : 'Comparando',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.amber,
+                            decoration: BoxDecoration(
+                              color: AppColors.amberTint,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: SessionColors.approvalBorder,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: SessionColors.selectedBg,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: SessionColors.selectedBorder,
-                            ),
-                          ),
-                          child: Text.rich(
-                            TextSpan(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                TextSpan(
-                                  text: run.prompt,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.text,
-                                  ),
+                                const Icon(
+                                  Icons.view_column_outlined,
+                                  size: 13,
+                                  color: AppColors.amber,
                                 ),
-                                TextSpan(
-                                  text: '   Você · $time',
+                                const SizedBox(width: 4),
+                                Text(
+                                  run.crossProvider
+                                      ? 'Comparando · '
+                                            '${compareProviderLabel(run.a.provider)} × '
+                                            '${compareProviderLabel(run.b.provider)}'
+                                      : 'Comparando',
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    color: AppColors.textSecondary,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.amber,
                                   ),
                                 ),
                               ],
                             ),
-                            key: const ValueKey('compare-prompt'),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
                           ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: SessionColors.selectedBg,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: SessionColors.selectedBorder,
+                                ),
+                              ),
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: run.prompt,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.text,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: '   Você · $time',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                key: const ValueKey('compare-prompt'),
+                                maxLines: compact ? 1 : 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          if (compact) ...[
+                            const SizedBox(width: 8),
+                            SmallButton(
+                              key: const ValueKey('compare-metrics-open'),
+                              label: 'Métricas',
+                              icon: Icons.insights_outlined,
+                              height: 30,
+                              semanticLabel: 'Ver as métricas dos dois lados',
+                              onTap: () => _showCompareMetrics(context, view),
+                            ),
+                          ],
+                        ],
+                      );
+                      final area = FocusTraversalOrder(
+                        order: const NumericFocusOrder(2),
+                        child: LayoutBuilder(
+                          builder: (context, c) {
+                            if (c.maxWidth >= compareColumnsMinWidth) {
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: column(run.a, metrics: !compact),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: column(run.b, metrics: !compact),
+                                  ),
+                                ],
+                              );
+                            }
+                            return _Tabs(
+                              run: run,
+                              view: view,
+                              column: column,
+                              badgeSide: badgeSide,
+                              verdict: verdict,
+                              compact: compact,
+                            );
+                          },
                         ),
-                      ),
-                    ],
-                  );
-                  final area = FocusTraversalOrder(
-                    order: const NumericFocusOrder(2),
-                    child: LayoutBuilder(
-                      builder: (context, c) {
-                        if (c.maxWidth >= compareColumnsMinWidth) {
-                          return Row(
+                      );
+                      if (!scroll) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            prompt,
+                            const SizedBox(height: 10),
+                            Expanded(child: area),
+                          ],
+                        );
+                      }
+                      return Scrollbar(
+                        child: SingleChildScrollView(
+                          key: const ValueKey('compare-scroll'),
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(child: column(run.a)),
-                              const SizedBox(width: 12),
-                              Expanded(child: column(run.b)),
+                              prompt,
+                              const SizedBox(height: 10),
+                              SizedBox(height: areaHeight, child: area),
                             ],
-                          );
-                        }
-                        return _Tabs(
-                          run: run,
-                          view: view,
-                          column: column,
-                          badgeSide: badgeSide,
-                          verdict: verdict,
-                        );
-                      },
-                    ),
-                  );
-                  if (!scroll) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        prompt,
-                        const SizedBox(height: 10),
-                        Expanded(child: area),
-                      ],
-                    );
-                  }
-                  return Scrollbar(
-                    child: SingleChildScrollView(
-                      key: const ValueKey('compare-scroll'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          prompt,
-                          const SizedBox(height: 10),
-                          SizedBox(height: min, child: area),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                if (stripKind != CompareJudgeStripKind.none) ...[
+                  const SizedBox(height: 10),
+                  CompareJudgeStrip(
+                    kind: stripKind,
+                    estimate: estimate,
+                    reason: readiness.reason,
+                    judging: view.judging,
+                    error: view.judgeError,
+                    verdict: run.verdict,
+                    onAsk: ready ? ask : null,
+                    onCancel: () => ctl.cancelVerdict(id),
+                    onOpen: open,
+                    compact: compact,
+                  ),
+                ],
+                const SizedBox(height: 10),
+                FocusTraversalOrder(
+                  order: const NumericFocusOrder(3),
+                  child: _ChooseBar(
+                    run: run,
+                    onStopBoth: () => ctl.stopBoth(id),
+                    onDiscard: onDiscard,
+                    compact: compact,
+                    // R2: no suggestion, the button stays in the bar.
+                    judge: ready && stripKind == CompareJudgeStripKind.none
+                        ? JudgeAskButton(estimate: estimate, onTap: ask)
+                        : null,
+                  ),
+                ),
+              ],
             ),
-            if (stripKind != CompareJudgeStripKind.none) ...[
-              const SizedBox(height: 10),
-              CompareJudgeStrip(
-                kind: stripKind,
-                estimate: estimate,
-                reason: readiness.reason,
-                judging: view.judging,
-                error: view.judgeError,
-                verdict: run.verdict,
-                onAsk: ready ? ask : null,
-                onCancel: () => ctl.cancelVerdict(id),
-                onOpen: open,
-              ),
-            ],
-            const SizedBox(height: 10),
-            FocusTraversalOrder(
-              order: const NumericFocusOrder(3),
-              child: _ChooseBar(
-                run: run,
-                onStopBoth: () => ctl.stopBoth(id),
-                onDiscard: onDiscard,
-                // R2: no suggestion, the button stays in the bar.
-                judge: ready && stripKind == CompareJudgeStripKind.none
-                    ? JudgeAskButton(estimate: estimate, onTap: ask)
-                    : null,
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -414,15 +457,19 @@ class _Tabs extends StatelessWidget {
     required this.column,
     this.badgeSide,
     this.verdict,
+    this.compact = false,
   });
 
   final CompareRun run;
   final CompareView view;
 
+  /// Short room (B3): no metrics on top, the badge goes in the tab.
+  final bool compact;
+
   /// The side the judge recommends (SPEC-124 R10).
   final String? badgeSide;
   final JudgeVerdict? verdict;
-  final Widget Function(CompareSide, {bool metrics}) column;
+  final Widget Function(CompareSide, {bool metrics, bool badge}) column;
 
   @override
   Widget build(BuildContext context) {
@@ -432,51 +479,52 @@ class _Tabs extends StatelessWidget {
         key: const ValueKey('compare-tabs'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final s in run.sides)
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(left: 14, top: 4),
-                        child: Row(
-                          children: [
-                            CompareLetter(s.letter, size: 16),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                run.crossProvider ? s.fullLabel : s.label,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
+          if (!compact)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final s in run.sides)
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: 14, top: 4),
+                          child: Row(
+                            children: [
+                              CompareLetter(s.letter, size: 16),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  run.crossProvider ? s.fullLabel : s.label,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (badgeSide == s.letter && verdict != null) ...[
-                              const SizedBox(width: 8),
-                              JudgeBadge(
-                                key: ValueKey('judge-badge-${s.letter}'),
-                                verdict: verdict!,
-                              ),
+                              if (badgeSide == s.letter && verdict != null) ...[
+                                const SizedBox(width: 8),
+                                JudgeBadge(
+                                  key: ValueKey('judge-badge-${s.letter}'),
+                                  verdict: verdict!,
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      CompareMetricsView(
-                        run: run,
-                        side: s,
-                        calls: view.liveOf(s.letter).calls,
-                      ),
-                      _SideContext(side: s, live: view.liveOf(s.letter)),
-                    ],
+                        CompareMetricsView(
+                          run: run,
+                          side: s,
+                          calls: view.liveOf(s.letter).calls,
+                        ),
+                        _SideContext(side: s, live: view.liveOf(s.letter)),
+                      ],
+                    ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
           TabBar(
             labelColor: AppColors.amber,
             unselectedLabelColor: AppColors.textSecondary,
@@ -485,18 +533,42 @@ class _Tabs extends StatelessWidget {
               for (final s in run.sides)
                 Tab(
                   key: ValueKey('compare-tab-${s.letter}'),
-                  text: run.crossProvider
-                      ? '${s.letter} · ${compareProviderLabel(s.provider)} · '
-                            '${s.modelLabel}'
-                      : '${s.letter} · ${s.modelLabel}',
+                  height: compact ? 36 : null,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          run.crossProvider
+                              ? '${s.letter} · '
+                                    '${compareProviderLabel(s.provider)} · '
+                                    '${s.modelLabel}'
+                              : '${s.letter} · ${s.modelLabel}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (compact &&
+                          badgeSide == s.letter &&
+                          verdict != null) ...[
+                        const SizedBox(width: 8),
+                        JudgeBadge(
+                          key: ValueKey('judge-badge-${s.letter}'),
+                          verdict: verdict!,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: compact ? 4 : 8),
           Expanded(
             child: TabBarView(
-              // The metrics are on top already.
-              children: [for (final s in run.sides) column(s, metrics: false)],
+              // The metrics are on top already (or behind "Métricas").
+              children: [
+                for (final s in run.sides)
+                  column(s, metrics: false, badge: false),
+              ],
             ),
           ),
         ],
@@ -792,11 +864,15 @@ class _ChooseBar extends StatelessWidget {
     required this.onStopBoth,
     required this.onDiscard,
     this.judge,
+    this.compact = false,
   });
 
   final CompareRun run;
   final VoidCallback onStopBoth;
   final VoidCallback onDiscard;
+
+  /// Short panel (B3): one line; the notes go to the tooltip of the ratio.
+  final bool compact;
 
   /// "Pedir parecer" without a suggestion (SPEC-124 R2).
   final Widget? judge;
@@ -831,18 +907,26 @@ class _ChooseBar extends StatelessWidget {
                 if (ratio == null)
                   const Text(compareBlockedMessage, style: text)
                 else
-                  Text(
-                    ratio,
-                    key: const ValueKey('compare-time-tokens'),
-                    style: text.copyWith(color: AppColors.text),
+                  Tooltip(
+                    message: compact && run.crossProvider
+                        ? [
+                            if (run.allDone) compareNoRatio,
+                            compareTokenizersHint,
+                          ].join('\n')
+                        : '',
+                    child: Text(
+                      ratio,
+                      key: const ValueKey('compare-time-tokens'),
+                      style: text.copyWith(color: AppColors.text),
+                    ),
                   ),
-                if (run.crossProvider && run.allDone)
+                if (!compact && run.crossProvider && run.allDone)
                   Text(
                     compareNoRatio,
                     key: const ValueKey('compare-no-ratio'),
                     style: text.copyWith(fontSize: 11),
                   ),
-                if (run.crossProvider && ratio != null)
+                if (!compact && run.crossProvider && ratio != null)
                   Text(
                     compareTokenizersHint,
                     key: const ValueKey('compare-tokenizers'),
@@ -903,6 +987,61 @@ Future<bool> confirmDiscardCompare(BuildContext context) async =>
       ),
     ) ??
     false;
+
+/// "Métricas" of the compact panel (B3): the metrics and the meter of
+/// each side, as they show in place when there is room.
+Future<void> _showCompareMetrics(BuildContext context, CompareView view) {
+  final run = view.run;
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      key: const ValueKey('compare-metrics-dialog'),
+      title: const Text('Métricas dos dois lados'),
+      content: SizedBox(
+        width: 720,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final s in run.sides) ...[
+                Row(
+                  children: [
+                    CompareLetter(s.letter, size: 16),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        s.fullLabel,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                CompareMetricsView(
+                  run: run,
+                  side: s,
+                  calls: view.liveOf(s.letter).calls,
+                ),
+                _SideContext(side: s, live: view.liveOf(s.letter)),
+                const SizedBox(height: 12),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Fechar'),
+        ),
+      ],
+    ),
+  );
+}
 
 /// The meter of one side (SPEC-087 R11) and its subagents.
 class _SideContext extends StatelessWidget {

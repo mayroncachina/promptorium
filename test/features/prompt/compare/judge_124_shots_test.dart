@@ -58,11 +58,14 @@ void main() {
     CompareView view,
     String name, {
     bool open = false,
+    Size size = _size,
+    String? tap,
   }) async {
-    await pumpJudgePanel(tester, view, size: _size);
+    await pumpJudgePanel(tester, view, size: size);
     await tester.pump(const Duration(milliseconds: 50));
-    if (open) {
-      await tester.tap(find.byKey(const ValueKey('judge-open')));
+    if (open) tap = 'judge-open';
+    if (tap != null) {
+      await tester.tap(find.byKey(ValueKey(tap)));
       await tester.pumpAndSettle();
     }
     await _shot(tester, name);
@@ -102,6 +105,23 @@ void main() {
       CompareView(run: run),
       'prompt-7b-leitura-dupla-parecer',
       open: true,
+    );
+  }, skip: !on);
+
+  // B3 do re-E2E: the Prompt's panel in a 1492×999 window, compact.
+  testWidgets('11 · Parecer na janela 1492×999', (tester) async {
+    await panel(
+      tester,
+      CompareView(run: freteRun(verdict: freteVerdict())),
+      'prompt-11a-parecer-janela-1492x999',
+      size: const Size(1050, 540),
+    );
+    await panel(
+      tester,
+      CompareView(run: freteRun(verdict: freteVerdict())),
+      'prompt-11b-metricas-no-painel-compacto',
+      size: const Size(1050, 540),
+      tap: 'compare-metrics-open',
     );
   }, skip: !on);
 
