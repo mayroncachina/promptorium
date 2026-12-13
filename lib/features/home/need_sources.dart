@@ -57,6 +57,20 @@ NeedKind _approvalKind(String tool) => switch (tool) {
   _ => NeedKind.approval,
 };
 
+/// The key in the box of the request [a] of the session [sessionId] or of
+/// the conversation [conversationId]: the floating card of the request
+/// (`GlobalApprovals`) hides while the box holds it snoozed.
+String approvalNeedKey(
+  PendingApproval a, {
+  String? sessionId,
+  int? conversationId,
+}) => NeedKey.request(
+  _approvalKind(a.request.toolName),
+  conversationId != null
+      ? 'conv:$conversationId:${a.requestId}'
+      : 'session:$sessionId:${a.requestId}',
+);
+
 /// Approvals, questions and plans of the sessions and conversations of
 /// [ws] (`SessionManager.approvals`, `ConversationManager`).
 List<NeedItem> needsFromApprovals(NeedsMeWorkspace ws, NeedsMeLive live) {

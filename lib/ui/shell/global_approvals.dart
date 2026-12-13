@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/home/need_actions.dart' show approveRequest, denyRequest;
+import '../../features/home/need_snoozes.dart' show needHiddenKeysProvider;
+import '../../features/home/need_sources.dart' show approvalNeedKey;
 import '../../features/prompt/conversation_manager.dart';
 import '../../features/sessions/session_manager.dart';
 import '../../features/sessions/widgets/side_panel.dart' show ApprovalCard;
@@ -11,7 +13,9 @@ import 'navigation.dart';
 /// Pending permission requests of sessions and Prompt conversations, shown
 /// on whatever screen the user is, so they do not have to go to the session
 /// to answer. A request is hidden here while the screen already shows it
-/// (the selected session in Sessões, the selected conversation in Prompt).
+/// (the selected session in Sessões, the selected conversation in Prompt),
+/// and while it is snoozed in the box "Para você" (SPEC-123): it comes back
+/// when the snooze ends, if the request is still pending.
 class GlobalApprovals extends ConsumerWidget {
   const GlobalApprovals({super.key, this.maxShown = 3});
 
@@ -27,17 +31,20 @@ class GlobalApprovals extends ConsumerWidget {
       sessionManagerProvider.select((s) => s.approvals),
     );
     final conversations = ref.watch(conversationManagerProvider);
+    final snoozed = ref.watch(needHiddenKeysProvider);
 
     final items = <_Item>[
       for (final a in sessions)
         if (!(section == AppSection.sessions && selectedSession == a.sessionId))
-          _Item(a, sessionId: a.sessionId),
+          if (!snoozed.contains(approvalNeedKey(a, sessionId: a.sessionId)))
+            _Item(a, sessionId: a.sessionId),
       for (final e in conversations.live.entries)
         if (!(section == AppSection.prompt && selectedConversation == e.key))
           for (final a in e.value.approvals)
             // "Plano pronto" is answered on the Prompt screen (U4).
             if (a.request.toolName != 'ExitPlanMode')
-              _Item(a, conversationId: e.key),
+              if (!snoozed.contains(approvalNeedKey(a, conversationId: e.key)))
+                _Item(a, conversationId: e.key),
     ]..sort((a, b) => a.approval.receivedAt.compareTo(b.approval.receivedAt));
     if (items.isEmpty) return const SizedBox.shrink();
 

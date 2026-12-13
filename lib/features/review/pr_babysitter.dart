@@ -456,9 +456,8 @@ class PrBabysitter extends Notifier<Map<String, PrWatch>> {
       await _settings.set(settingKey, w.join(','));
       return;
     }
-    if (status.conflicting && !(previous?.conflicting ?? false)) {
-      _notify('PR com conflito', title, sessionId);
-    }
+    // A conflict has no notification here: the box "Para você" already
+    // warns about it (SPEC-123 R16, band 2), one warning instead of two.
     if (ciPhase == CiFixPhase.stopped) {
       _notify(
         'O CI continua vermelho depois da correção automática',
