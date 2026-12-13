@@ -133,6 +133,8 @@ A caixa **só organiza**. As ações levam ao lugar onde a decisão já existe o
 - D8 · **DPs só de spec em andamento** (P4a).
 - D9 · **O nome é "Para você" em todo lugar** (Início, menu, bandeja, Atividades, paleta); "o que precisa de mim" é só termo de busca na paleta. Validado no canvas em 12/12/2026.
 - D10 · **O Início tem três colunas** (lista, detalhe, Agora) e o "Agora" também respeita o filtro "Só este workspace". Validado no canvas em 12/12/2026.
+- D11 · **Adiar também esconde o cartão flutuante.** Um pedido de aprovação adiado na caixa some do cartão flutuante (`GlobalApprovals`) até o adiamento vencer; depois ele volta, se o pedido continuar pendente. Decidido em 13/12/2026.
+- D12 · **Conflito de PR avisa uma vez só.** O aviso de conflito vem só da caixa "Para você" (R16, faixa 2); o babysitter (`PrBabysitter`) deixa de notificar "PR com conflito". Os outros avisos dele (PR mergeado ou fechado, CI vermelho depois da correção automática) continuam. Decidido em 13/12/2026.
 
 ## Perguntas em aberto
 
