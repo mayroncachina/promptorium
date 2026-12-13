@@ -18,6 +18,7 @@ import '../../../core/permissions/permission_log.dart';
 import '../../../core/permissions/levels_mode.dart';
 import '../../../core/permissions/permission_rules_store.dart';
 import '../../../core/providers/agent_event.dart' show PermissionRequest;
+import '../../../core/secrets/secret_scanner.dart' show maskSecretsInText;
 import '../../../data/providers.dart';
 import '../../../ui/shell/footer_stats.dart' show formatTokens;
 import '../../../ui/shell/navigation.dart';
@@ -118,7 +119,8 @@ String? alwaysAllowLabel(List<Map<String, dynamic>> suggestions) {
               ? '${r['toolName']}(${r['ruleContent']})'
               : '${r['toolName']}',
     ];
-    return 'Sempre permitir ${names.join(', ')}$where';
+    // SPEC-126 E2E (B1): a rule may carry the command with its secret.
+    return maskSecretsInText('Sempre permitir ${names.join(', ')}$where');
   }
   if (s['type'] == 'setMode' && s['mode'] is String) {
     return 'Mudar para o modo ${s['mode']}$where';
@@ -717,7 +719,7 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              pattern,
+              maskSecretsInText(pattern),
               key: ValueKey('always-pattern-${a.requestId}'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -899,7 +901,7 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
           if (r.description != null && r.description!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              r.description!,
+              maskSecretsInText(r.description!),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -1092,7 +1094,7 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
           if (r.description != null && r.description!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              r.description!,
+              maskSecretsInText(r.description!),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

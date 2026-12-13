@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/permissions/action_category.dart';
+import '../../../core/permissions/command_checker.dart' show CheckVerdict;
 import '../../../core/permissions/permission_level.dart';
 import '../../../core/permissions/permission_log.dart';
 import '../../../core/permissions/shell_parse.dart';
@@ -138,6 +139,21 @@ String autoGroupSummary(Iterable<ToolItem> tools) {
     parts.add(files.length == 1 ? '1 arquivo' : '${files.length} arquivos');
   }
   return maskedLogCommand(parts.join(' · '));
+}
+
+/// The state of a denied tool call (canvas 6): "Você negou · parecer:
+/// perigoso" when the person denied what the conferente found dangerous,
+/// "Você negou" for another card, "Negada, não aplicada" with no record.
+String deniedToolText(PermissionLogEntry? e) {
+  if (e == null || e.outcome != DecisionOutcome.denied) {
+    return 'Negada, não aplicada';
+  }
+  final verdict = switch (e.verdict) {
+    CheckVerdict.dangerous => ' · parecer: perigoso',
+    CheckVerdict.unavailable => ' · conferente indisponível',
+    _ => '',
+  };
+  return 'Você negou$verdict';
 }
 
 /// "10:01–10:05" (one time when equal).

@@ -439,11 +439,15 @@ SecretScan scanSecrets(
   return SecretScan(findings: findings, waived: waived, partial: partial);
 }
 
+/// The patterns of [maskSecretsInText], compiled once: the screens mask
+/// every command they draw (SPEC-126 E2E, B1).
+final _maskRegExps = <(String, bool), RegExp>{};
+
 /// [text] with every secret value masked as [maskSecret] does (R8), line
 /// by line and with the same rules, placeholders and entropy as
 /// [scanSecrets]; nothing is cut. A private key masks the rest of the text
-/// from its `BEGIN` line. Used where a command leaves the app: the
-/// conferente's input (SPEC-126 R4).
+/// from its `BEGIN` line. Used where a command leaves the app (the
+/// conferente's input, SPEC-126 R4) and where a screen shows one (R10).
 String maskSecretsInText(
   String text, {
   List<SecretRule> rules = defaultSecretRules,
@@ -459,7 +463,10 @@ String maskSecretsInText(
     final hits = <(int, int, String)>[];
     var block = false;
     for (final r in on) {
-      final re = RegExp(r.pattern!, caseSensitive: !r.caseInsensitive);
+      final re = _maskRegExps.putIfAbsent((
+        r.pattern!,
+        r.caseInsensitive,
+      ), () => RegExp(r.pattern!, caseSensitive: !r.caseInsensitive));
       for (final m in re.allMatches(line)) {
         final value = m.group(r.valueGroup);
         if (value == null || value.isEmpty) continue;

@@ -4,6 +4,7 @@ import '../../core/claude/claude_event.dart';
 import '../../core/claude/claude_args.dart';
 import '../../core/claude/managed_hooks.dart' show secretBlockTitle;
 import '../../core/providers/context_events.dart';
+import '../../core/permissions/shell_parse.dart' show unwrapShellCommand;
 import '../../core/providers/permission_policy.dart';
 import '../../core/secrets/secret_scanner.dart';
 import '../context/context_tracker.dart';
@@ -1063,7 +1064,9 @@ class Timeline {
 
 // --- presentation helpers (pure, shared by the timeline and approvals) -------
 
-/// Main argument of a tool call (file path, command, pattern…).
+/// Main argument of a tool call (file path, command, pattern…). Shown on
+/// screen, so every secret value comes masked and a command loses the
+/// Codex's `zsh -lc '…'` (SPEC-126 E2E, B1 and M5).
 String toolTarget(String name, Map<String, dynamic> input, {String? root}) {
   String rel(String p) {
     if (root != null && root.isNotEmpty && p.startsWith('$root/')) {
@@ -1091,7 +1094,9 @@ String toolTarget(String name, Map<String, dynamic> input, {String? root}) {
     'skill',
   ]) {
     final v = input[k];
-    if (v is String && v.isNotEmpty) return _oneLine(v);
+    if (v is String && v.isNotEmpty) {
+      return _oneLine(k == 'command' ? unwrapShellCommand(v) : v);
+    }
   }
   for (final v in input.values) {
     if (v is String && v.isNotEmpty) return _oneLine(v);
@@ -1100,7 +1105,7 @@ String toolTarget(String name, Map<String, dynamic> input, {String? root}) {
 }
 
 String _oneLine(String s) {
-  final line = s.trim().split('\n').first;
+  final line = maskSecretsInText(s.trim().split('\n').first);
   return line.length > 200 ? '${line.substring(0, 200)}…' : line;
 }
 
