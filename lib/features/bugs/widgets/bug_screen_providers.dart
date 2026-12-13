@@ -145,3 +145,22 @@ class MemoryBugScheduleSetting implements BugScheduleSetting {
 final bugScheduleSettingProvider = Provider<BugScheduleSetting>(
   (ref) => const ConfigBugScheduleSetting(),
 );
+
+/// A scan asked from outside (SPEC-120 R15: "Produziu" in the history of the
+/// rules): Projeto opens the Bugs tab and the tab opens the scan.
+class BugsOpenScan extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void open(int scanId) => state = scanId;
+
+  int? consume() {
+    final id = state;
+    if (id != null) state = null;
+    return id;
+  }
+}
+
+final bugsOpenScanProvider = NotifierProvider<BugsOpenScan, int?>(
+  BugsOpenScan.new,
+);

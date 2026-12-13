@@ -68,6 +68,19 @@ abstract final class AutomationLinks {
 
 // --- the runner -----------------------------------------------------------------------
 
+/// R16: tells the engine that [request] started [link] (see
+/// [AutomationRunRequest.started]); a failure here never stops the action.
+Future<void> automationMarkStarted(
+  AutomationRunRequest request,
+  String link,
+) async {
+  try {
+    await request.started?.call(link);
+  } catch (e) {
+    debugPrint('Automações (${request.rule.id}): origem de $link — $e');
+  }
+}
+
 /// One action (R4).
 abstract class AutomationActionAdapter {
   AutomationAction get action;
@@ -243,6 +256,7 @@ class BugFinderAutomationAction implements AutomationActionAdapter {
       );
     }
     final id = await _api.start(ws, scanRequest(request, scope));
+    await automationMarkStarted(request, AutomationLinks.bugScan(id));
     try {
       await _api.progress(id).drain<void>();
     } catch (e) {
@@ -411,6 +425,7 @@ class CritiqueAutomationAction implements AutomationActionAdapter {
           detail: '${spec.code} não tem decisões para criticar',
         );
       }
+      await automationMarkStarted(request, link);
       var spent = 0;
       var done = 0;
       final failures = <String>[];
@@ -536,6 +551,7 @@ class ReviewAutomationAction implements AutomationActionAdapter {
       );
     }
     final started = _clock();
+    await automationMarkStarted(request, AutomationLinks.review(specId));
     await _port.review(specId);
     return AutomationActionResult(
       tokens: await _port.tokensSince(specId, started),
@@ -669,6 +685,7 @@ class CiFixAutomationAction implements AutomationActionAdapter {
       final failure = await _port.failure(id);
       if (failure.blockReason case final reason?) return _failed(reason);
       // SPEC-073 P5: an intermittent failure runs again once first.
+      await automationMarkStarted(request, link);
       if (auto && failure.flaky && rec.rerunSha != head) {
         await _port.rerun(id, auto: true);
         return AutomationActionResult(
@@ -720,6 +737,7 @@ class CiRerunAutomationAction implements AutomationActionAdapter {
       return _skipped('este commit já rodou de novo');
     }
     try {
+      await automationMarkStarted(request, AutomationLinks.ci(id));
       await _port.rerun(id, auto: auto);
     } on CiFixException catch (e) {
       return _failed(e.message);

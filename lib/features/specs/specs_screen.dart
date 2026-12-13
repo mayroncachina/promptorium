@@ -1,3 +1,5 @@
+import '../automations/widgets/automation_spec_origin.dart';
+
 import 'dart:async';
 
 import '../../ui/widgets/run_provider_line.dart';
@@ -2181,6 +2183,13 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
                   issueNotice: spec?.issueNumber == null
                       ? null
                       : SpecIssueNotice(spec: spec!),
+                  // SPEC-120 R16: a rule ran its review or critique.
+                  automationOrigin: spec?.id == null
+                      ? null
+                      : AutomationSpecOrigin(
+                          workspaceId: ws.id,
+                          specId: spec!.id,
+                        ),
                   planned:
                       spec != null &&
                       specIsPlanned(

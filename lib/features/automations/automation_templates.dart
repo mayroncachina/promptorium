@@ -1,0 +1,96 @@
+// SPEC-120 T5 · Os modelos do diálogo "Nova regra" (R13).
+//
+// The three templates of the tab are T4's ([AutomationTemplates]: "Bugs
+// depois do merge", "Bugs toda semana", "CI falhou → corrigir"); the dialog
+// adds three more, one per action that reads (critique, review, notice). The
+// two bug finder templates are also the rules of the "Rodar sozinho" boxes
+// of the Bugs tab (D15).
+import 'automation_migration.dart' show AutomationTemplates;
+import 'automation_rule.dart';
+
+/// A ready rule (R13): the rule and a line under it.
+class AutomationTemplate {
+  const AutomationTemplate({required this.rule, required this.note});
+
+  final AutomationRule rule;
+
+  /// "Era o “Após merge na main” do Rodar sozinho."
+  final String note;
+
+  /// Stable: the id of the rule it creates.
+  String get id => rule.id;
+}
+
+/// R13 · every template, the three of the side first.
+final automationTemplates = [
+  AutomationTemplate(
+    rule: AutomationTemplates.bugsAfterMerge(),
+    note: 'Era o “Após merge na main” do Rodar sozinho.',
+  ),
+  AutomationTemplate(
+    rule: AutomationTemplates.bugsWeekly(),
+    note: 'Era o “Toda semana” do Rodar sozinho.',
+  ),
+  AutomationTemplate(
+    rule: AutomationTemplates.ciFix(),
+    note:
+        'Uma correção por commit vermelho. Para se a correção também ficar '
+        'vermelha.',
+  ),
+  AutomationTemplate(
+    rule: AutomationRule.create(
+      id: 'critica-ao-criar-spec',
+      name: 'Crítica ao criar spec',
+      event: AutomationEvent.specCreated,
+      action: AutomationAction.critique,
+      tokenCap: 40000,
+    ),
+    note: 'A crítica fica pronta antes de você abrir a spec.',
+  ),
+  AutomationTemplate(
+    rule: AutomationRule.create(
+      id: 'revisar-apos-comentario',
+      name: 'Revisar após comentário',
+      event: AutomationEvent.prComment,
+      action: AutomationAction.review,
+      tokenCap: 50000,
+    ),
+    note: 'Só PRs de specs e sessões que o app conhece.',
+  ),
+  AutomationTemplate(
+    rule: AutomationRule.create(
+      id: 'avisar-nova-tag',
+      name: 'Avisar nova tag',
+      event: AutomationEvent.newTag,
+      action: AutomationAction.notify,
+      conditions: const AutomationConditions(tagPattern: 'v*'),
+    ),
+    note: 'Só o sino, sem agente.',
+  ),
+];
+
+/// The three of the side of the tab (R13).
+List<AutomationTemplate> get automationSideTemplates =>
+    automationTemplates.take(3).toList();
+
+AutomationTemplate? automationTemplateById(String id) {
+  for (final t in automationTemplates) {
+    if (t.id == id) return t;
+  }
+  return null;
+}
+
+/// A template already in the file: a rule with its id, or one that does the
+/// same (same event and action).
+bool automationTemplateInUse(
+  AutomationTemplate t,
+  Iterable<AutomationRule> rules,
+) => rules.any(
+  (r) => r.id == t.id || (r.event == t.rule.event && r.action == t.rule.action),
+);
+
+/// [t]'s rule with an id free in [taken] (the template's own id when free).
+AutomationRule automationRuleFromTemplate(
+  AutomationTemplate t,
+  Iterable<String> taken,
+) => t.rule.copyWith(id: AutomationRule.idFor(t.rule.id, taken));

@@ -8,6 +8,9 @@ import '../../data/providers.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/app_dialog.dart';
 import '../../ui/widgets/app_icon.dart';
+import '../automations/automations_backend.dart';
+import '../automations/widgets/automations_tab.dart';
+import '../bugs/widgets/bug_screen_providers.dart' show bugsOpenScanProvider;
 import '../bugs/widgets/bugs_tab.dart';
 import '../instructions/instructions_view.dart';
 import '../sessions/widgets/session_style.dart';
@@ -48,56 +51,75 @@ class ProjectScreen extends ConsumerWidget {
         AsyncData(value: null)
             when ref.watch(hasExistingCodeProvider(ws.path)).value ?? false =>
           DefaultTabController(
-            length: 6,
+            length: 7,
             // SPEC-113 R7: Ferramentas › Instruções and the palette open the
             // tab.
             child: _OnInstructionsRequest(
-              onRequest: (ctx) => DefaultTabController.of(ctx).index = 3,
-              child: Column(
-                children: [
-                  const TabBar(
-                    key: ValueKey('project-tabs'),
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    tabs: [
-                      Tab(key: ValueKey('project-tab-health'), text: 'Saúde'),
-                      // SPEC-117 R1: the bug finder, right after Saúde.
-                      Tab(key: ValueKey('project-tab-bugs'), text: 'Bugs'),
-                      Tab(text: 'Configuração'),
-                      Tab(
-                        key: ValueKey('project-tab-instructions'),
-                        text: 'Instruções',
-                      ),
-                      Tab(key: ValueKey('project-tab-memory'), text: 'Memória'),
-                      Tab(
-                        key: ValueKey('project-tab-metrics'),
-                        text: 'Métricas',
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        ProjectHealthView(workspace: ws),
-                        BugsTab(key: ValueKey('bugs-${ws.id}'), workspace: ws),
-                        ProjectConfigView(
-                          key: ValueKey('project-config-${ws.id}'),
-                          workspace: ws,
-                          intro:
-                              'Este repositório já tem código: não é preciso '
-                              'planejar do zero. Ajuste como o Promptorium '
-                              'trabalha nele; as specs você cria na tela Specs.',
-                          onPlan: () => ref
-                              .read(projectPlannerProvider.notifier)
-                              .start(ws),
+              onRequest: (ctx) => DefaultTabController.of(ctx).index = 4,
+              // SPEC-120 R13: the bell, Atividades and the Bugs tab open
+              // Automações.
+              child: _OnAutomationsRequest(
+                child: Column(
+                  children: [
+                    const TabBar(
+                      key: ValueKey('project-tabs'),
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      tabs: [
+                        Tab(key: ValueKey('project-tab-health'), text: 'Saúde'),
+                        // SPEC-117 R1: the bug finder, right after Saúde.
+                        Tab(key: ValueKey('project-tab-bugs'), text: 'Bugs'),
+                        // SPEC-120 R13, D13: the rules, right after Bugs.
+                        Tab(
+                          key: ValueKey('project-tab-automations'),
+                          text: 'Automações',
                         ),
-                        const InstructionsView(),
-                        ProjectMemoryView(workspace: ws),
-                        SpecMetricsView(workspace: ws),
+                        Tab(text: 'Configuração'),
+                        Tab(
+                          key: ValueKey('project-tab-instructions'),
+                          text: 'Instruções',
+                        ),
+                        Tab(
+                          key: ValueKey('project-tab-memory'),
+                          text: 'Memória',
+                        ),
+                        Tab(
+                          key: ValueKey('project-tab-metrics'),
+                          text: 'Métricas',
+                        ),
                       ],
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          ProjectHealthView(workspace: ws),
+                          BugsTab(
+                            key: ValueKey('bugs-${ws.id}'),
+                            workspace: ws,
+                          ),
+                          AutomationsTab(
+                            key: ValueKey('automations-${ws.id}'),
+                            workspace: ws,
+                          ),
+                          ProjectConfigView(
+                            key: ValueKey('project-config-${ws.id}'),
+                            workspace: ws,
+                            intro:
+                                'Este repositório já tem código: não é preciso '
+                                'planejar do zero. Ajuste como o Promptorium '
+                                'trabalha nele; as specs você cria na tela Specs.',
+                            onPlan: () => ref
+                                .read(projectPlannerProvider.notifier)
+                                .start(ws),
+                          ),
+                          const InstructionsView(),
+                          ProjectMemoryView(workspace: ws),
+                          SpecMetricsView(workspace: ws),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -144,6 +166,52 @@ class ProjectScreen extends ConsumerWidget {
         _ => const SizedBox.shrink(),
       },
     );
+  }
+}
+
+/// Opens Projeto › Automações when asked from outside (SPEC-120): the tab
+/// itself reads which page.
+class _OnAutomationsRequest extends ConsumerStatefulWidget {
+  const _OnAutomationsRequest({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_OnAutomationsRequest> createState() =>
+      _OnAutomationsRequestState();
+}
+
+class _OnAutomationsRequestState extends ConsumerState<_OnAutomationsRequest> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  void _check() {
+    if (!mounted) return;
+    // R15: "Produziu" of a scan opens the Bugs tab, which opens the scan.
+    if (ref.read(bugsOpenScanProvider) != null) {
+      DefaultTabController.of(context).index = 1;
+      return;
+    }
+    if (ref.read(automationsRequestProvider) == null) return;
+    DefaultTabController.of(context).index = 2;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(automationsRequestProvider, (_, asked) {
+      if (asked != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+      }
+    });
+    ref.listen(bugsOpenScanProvider, (_, asked) {
+      if (asked != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+      }
+    });
+    return widget.child;
   }
 }
 
