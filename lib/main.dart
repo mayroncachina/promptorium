@@ -7,6 +7,8 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app.dart';
+import 'core/app_instance.dart';
+import 'data/db/app_database.dart' show databaseDirectory;
 import 'core/app_shutdown.dart';
 import 'core/claude/usage_poller.dart';
 import 'core/providers/quota_source.dart';
@@ -37,12 +39,22 @@ import 'ui/theme/tokens.dart';
 /// Kept for the app's lifetime: the native icon goes away with its wrapper.
 TrayService? _tray;
 
-Future<void> main() async {
+/// The lock of the data folder, held while the app runs (SPEC-136).
+AppInstance? appInstance;
+
+Future<void> main([List<String> args = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // window_manager 0.5 quick start:
   // ~/.pub-cache/hosted/pub.dev/window_manager-0.5.2/README.md ("Usage").
   await windowManager.ensureInitialized();
+
+  // SPEC-136: one copy per data folder. Checked before the window shows
+  // (a second window would flash) and before the database and the startup
+  // steps — their cleanup of orphan processes would end the live sessions
+  // of the copy already open.
+  final (:open, :instance) = await _singleInstance(args);
+  if (!open) exit(0);
 
   // The window must fit the screen's usable area, also on Windows with a
   // small screen or a high scale, where 1440×900 / 1100×700 overflow it and
@@ -86,6 +98,27 @@ Future<void> main() async {
   await windowManager.setPreventClose(true);
   final closeHandler = _CloseHandler(container);
   windowManager.addListener(closeHandler);
+  // A second copy asked for the window (SPEC-136 R2): bring it to the
+  // front, also from the tray, with a notice.
+  void showRequested(List<String> requestArgs) {
+    unawaited(() async {
+      if (await windowManager.isMinimized()) await windowManager.restore();
+      await windowManager.show();
+      await windowManager.focus();
+      container.read(secondLaunchNoticeProvider.notifier).bump();
+      if (requestArgs.isNotEmpty) {
+        debugPrint('segunda abertura com argumentos: $requestArgs');
+      }
+    }());
+  }
+
+  appInstance = instance;
+  if (instance != null) {
+    instance.onShowRequest = showRequested;
+    for (List<String>? r; (r = instance.takePending()) != null;) {
+      showRequested(r!);
+    }
+  }
   // Tray icon on Linux (SPEC-020): show/hide the window; "Sair" takes the
   // same path as closing it. Without a tray it only logs (R7).
   _tray = TrayService(
@@ -159,6 +192,98 @@ Future<void> main() async {
       child: const PromptoriumApp(),
     ),
   );
+}
+
+/// Whether this copy opens, with the lock of the data folder; it closes
+/// when another copy answered or the person cancelled (SPEC-136 R1–R4).
+Future<({bool open, AppInstance? instance})> _singleInstance(
+  List<String> args,
+) async {
+  const close = (open: false, instance: null);
+  final Directory dir;
+  final AppInstance? first;
+  try {
+    dir = await databaseDirectory();
+    first = await AppInstance.tryAcquire(dir);
+  } catch (e) {
+    // No data folder or no lock: the startup shows the folder's error.
+    debugPrint('trava de instância indisponível — $e');
+    return (open: true, instance: null);
+  }
+  if (first != null) return (open: true, instance: first);
+  final asked = await askFirstInstance(dir, args);
+  if (asked.result == SecondInstance.shown) return close;
+  // R4: the other copy holds the lock but does not answer.
+  final closeOther = await _askFrozen();
+  if (!closeOther || asked.pid == null || asked.pid == pid) return close;
+  Process.killPid(asked.pid!, ProcessSignal.sigkill);
+  for (var i = 0; i < 10; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final again = await AppInstance.tryAcquire(dir);
+    if (again != null) return (open: true, instance: again);
+  }
+  return close;
+}
+
+/// "O Promptorium parece travado" (SPEC-136 R4): true = close the other
+/// copy and open this one.
+Future<bool> _askFrozen() async {
+  final answer = Completer<bool>();
+  await windowManager.waitUntilReadyToShow(
+    const WindowOptions(
+      size: Size(460, 220),
+      center: true,
+      backgroundColor: AppColors.backgroundSolid,
+      title: 'Promptorium',
+    ),
+    () async {
+      await windowManager.show();
+      await windowManager.focus();
+    },
+  );
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark(),
+      home: Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'O Promptorium parece travado',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Outra cópia está aberta e não respondeu. Fechar a outra '
+                'encerra as sessões dela.',
+              ),
+              const Spacer(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => answer.complete(false),
+                    child: const Text('Cancelar'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () => answer.complete(true),
+                    child: const Text('Fechar a outra e abrir'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  final close = await answer.future;
+  if (close) await windowManager.hide();
+  return close;
 }
 
 /// The window's close button goes through [AppShutdown], like the tray's

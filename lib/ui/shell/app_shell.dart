@@ -43,6 +43,7 @@ import '../../core/update/update_check.dart';
 import '../../data/providers.dart';
 import '../theme/glass.dart';
 import '../theme/tokens.dart';
+import '../../core/app_instance.dart' show secondLaunchNoticeProvider;
 import '../widgets/app_toast.dart';
 import 'command_palette.dart';
 import 'editor_zoom.dart';
@@ -349,6 +350,18 @@ class _AppShellState extends ConsumerState<AppShell> {
     // result stays cached until "Verificar de novo".
     ref.listen(aiMemoryDetectionProvider, (_, _) {});
     // SPEC-086 R7: the request of a notification was already answered.
+    // SPEC-136 R2: a second launch brought this window to the front.
+    ref.listen(secondLaunchNoticeProvider, (_, _) {
+      ScaffoldMessenger.maybeOf(context)?.showAppToast(
+        const SnackBar(
+          key: ValueKey('second-launch'),
+          duration: Duration(seconds: 3),
+          content: Text(
+            'O Promptorium já estava aberto: trouxe a janela para a frente.',
+          ),
+        ),
+      );
+    });
     ref.listen(alertNoticeProvider, (_, notice) {
       if (notice == null) return;
       ScaffoldMessenger.maybeOf(context)
