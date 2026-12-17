@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/memory/ai_memory_cli.dart';
 import 'package:promptorium/core/memory/ai_memory_state.dart';
 
+import '../../helpers/platform_tools.dart';
 import 'fake_ai_memory.dart';
 
 /// SPEC-098 T1: detection (R1, R2), the 5 s limit (R14) and the log (R13),
@@ -75,8 +76,11 @@ void main() {
     test('a file without the execute bit or a missing one is "não '
         'instalado"', () async {
       final f = await fake();
-      await Process.run('chmod', ['-x', f.executable]);
-      expect(findAiMemory(f.environment()), isNull);
+      // Windows has no execute bit: only the missing case applies there.
+      if (!Platform.isWindows) {
+        await chmod('-x', f.executable);
+        expect(findAiMemory(f.environment()), isNull);
+      }
       expect(findAiMemory({'PATH': '/usr/bin:/bin', 'HOME': f.home}), isNull);
     });
   });
