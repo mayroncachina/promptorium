@@ -26,9 +26,11 @@ const narrowThumbnailSize = (width: 1100, height: 700);
 typedef ThumbSize = ({int width, int height});
 
 /// How to install a browser (R5), shown once.
-const headlessInstallHint =
-    'Sem navegador headless: instale o Google Chrome ou o Chromium '
-    '(ex.: sudo apt install chromium) para ver as miniaturas das telas.';
+final headlessInstallHint = Platform.isWindows
+    ? 'Sem navegador headless: instale o Google Chrome ou o Microsoft Edge '
+          'para ver as miniaturas das telas.'
+    : 'Sem navegador headless: instale o Google Chrome ou o Chromium '
+          '(ex.: sudo apt install chromium) para ver as miniaturas das telas.';
 
 /// Folder of the PNG thumbnails: outside the repository
 /// (`$XDG_CACHE_HOME` or `~/.cache`, then `promptorium/mockups`).
@@ -64,15 +66,12 @@ class PrototypeThumbnails {
 
   Future<String?>? _browser;
 
-  /// First of [headlessBrowsers] found by `which` (looked up once).
+  /// First of [headlessBrowsers] found by `which`; Chrome or Edge on
+  /// Windows (looked up once).
   Future<String?> findBrowser() => _browser ??= () async {
+    // Windows: Chrome or Edge, no `which` (SPEC-139 R1).
+    if (Platform.isWindows) return findWindowsBrowser();
     for (final b in headlessBrowsers) {
-      if (Platform.isWindows) {
-        // No `which` (SPEC-128 R1).
-        final found = findExecutable(b);
-        if (found != null) return found;
-        continue;
-      }
       try {
         final r = await run('which', [b]);
         final path = '${r.stdout}'.trim().split('\n').first.trim();

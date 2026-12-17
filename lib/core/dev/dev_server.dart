@@ -195,13 +195,8 @@ class PortProbe {
     } catch (_) {
       // No `ss`: bind below.
     }
-    try {
-      final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
-      await s.close();
-      return null;
-    } catch (_) {
-      return const PortOwner();
-    }
+    // 127.0.0.1 and ::1 (SPEC-139 R3).
+    return await loopbackPortFree(port) ? null : const PortOwner();
   }
 
   /// The listener of [port] in the output of `ss -ltnp` (null = none).
@@ -237,6 +232,13 @@ class PortProbe {
 
   /// A port nobody listens on now (P4: `dev:` without `porta-base`).
   static Future<int> freePort() async {
+    for (var i = 0; i < 5; i++) {
+      final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = s.port;
+      await s.close();
+      // Free on ::1 too (SPEC-139 R3).
+      if (await loopbackPortFree(port)) return port;
+    }
     final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final port = s.port;
     await s.close();
