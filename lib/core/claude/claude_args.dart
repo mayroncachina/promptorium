@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 /// Permission modes accepted by the app (plano, Fase 0.2).
@@ -190,6 +194,33 @@ class ClaudeOptions {
   /// Command-line arguments (without the executable).
   ///
   /// Throws [ArgumentError] for contradictory options.
+  /// Above this many characters the appended system prompt goes by a file
+  /// (SPEC-137): Windows refuses a command line over 32,767 characters
+  /// (measured: 32,000 opens, 33,000 fails with error 206), and the
+  /// instructions of a project easily pass that.
+  static const longArgLimit = 8000;
+
+  /// `--append-system-prompt` with the text, or `--append-system-prompt-file`
+  /// with a file when [text] is longer than [longArgLimit]. The file is named
+  /// by the hash of its content (the same text, the same file: a run never
+  /// sees it change) in [dir] (default: the system temp folder).
+  static List<String> appendSystemPromptArgs(String text, {String? dir}) {
+    if (text.length <= longArgLimit) return ['--append-system-prompt', text];
+    final base = Directory(
+      dir ??
+          '${Directory.systemTemp.path}${Platform.pathSeparator}promptorium-args',
+    );
+    final hash = sha1.convert(utf8.encode(text)).toString().substring(0, 16);
+    final file = File('${base.path}${Platform.pathSeparator}prompt-$hash.txt');
+    if (!file.existsSync()) {
+      base.createSync(recursive: true);
+      final tmp = File('${file.path}.tmp-$pid');
+      tmp.writeAsStringSync(text, flush: true);
+      tmp.renameSync(file.path);
+    }
+    return ['--append-system-prompt-file', file.path];
+  }
+
   List<String> toArgs() {
     if (sessionId != null && resumeId != null && !forkSession) {
       throw ArgumentError(
@@ -225,10 +256,8 @@ class ClaudeOptions {
         '--permission-mode',
         permissionMode!.cliFlag,
       ],
-      if (appendSystemPrompt != null && appendSystemPrompt!.isNotEmpty) ...[
-        '--append-system-prompt',
-        appendSystemPrompt!,
-      ],
+      if (appendSystemPrompt != null && appendSystemPrompt!.isNotEmpty)
+        ...appendSystemPromptArgs(appendSystemPrompt!),
       for (final c in mcpConfigs) ...['--mcp-config', c],
       if (strictMcpConfig) '--strict-mcp-config',
       if (agentsJson != null && agentsJson!.isNotEmpty) ...[
