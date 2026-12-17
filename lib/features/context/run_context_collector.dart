@@ -12,6 +12,7 @@ import '../mcp/mcp_rules.dart' show McpRuleArgs;
 import '../project/project_memory.dart';
 import '../skills/skill_repository.dart';
 import 'run_context.dart';
+import '../../core/fs/user_home.dart';
 
 /// A configured MCP server as the run sees it (R6). Never the URL, the
 /// environment or the headers.
@@ -349,9 +350,8 @@ Future<RunContext> collectRunContextAt(
 
     String map(String path) {
       if (_same(path, top)) return export;
-      if (path.startsWith('$top/')) {
-        return '$export/${path.substring(top.length + 1)}';
-      }
+      final rel = relativeWithin(top, path);
+      if (rel != null) return '$export/$rel';
       return path;
     }
 
@@ -385,7 +385,7 @@ Future<RunContext> collectRunContextAt(
     );
     return await collectRunContext(
       at,
-      git: (dir, args) => dir == export || dir.startsWith('$export/')
+      git: (dir, args) => samePath(dir, export) || pathWithin(export, dir)
           ? scratch(dir, args)
           : _git(dir, args),
     );

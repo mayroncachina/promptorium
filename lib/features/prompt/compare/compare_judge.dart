@@ -9,6 +9,7 @@ import '../../judge/judge_models.dart';
 import '../../judge/judge_suggest.dart';
 import '../../sessions/timeline.dart';
 import 'compare_run.dart';
+import '../../../core/fs/user_home.dart';
 
 /// Below the reason of a disabled "Pedir parecer" (R1).
 const compareJudgeOnlyReady =
@@ -67,11 +68,7 @@ List<String> compareSideFilesRead(List<TimelineItem> items, {String? root}) {
     if (i is! ToolItem || i.isFileChange) continue;
     final p = i.filePath;
     if (p == null) continue;
-    out.add(
-      root != null && root.isNotEmpty && p.startsWith('$root/')
-          ? p.substring(root.length + 1)
-          : p,
-    );
+    out.add(relativeOrSelf(root, p));
   }
   return out.toList();
 }

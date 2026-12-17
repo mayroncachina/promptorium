@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/project/project_config.dart' show DevServerConfig;
 import '../claude/claude_process.dart' show ProcessStarter;
 import '../process/process_runner.dart';
+import '../fs/user_home.dart';
 
 /// Development server of a worktree (SPEC-051): the app starts the `dev:`
 /// command in its own process group, follows the log, knows when it is up
@@ -824,7 +825,7 @@ class DevServerRegistry {
 
 /// `~/.promptorium/run/dev` (R5).
 final devServerRunDirProvider = Provider<String>(
-  (ref) => '${Platform.environment['HOME'] ?? ''}/.promptorium/run/dev',
+  (ref) => localPath().join(userHome(), '.promptorium', 'run', 'dev'),
 );
 
 final devServerRegistryProvider = Provider<DevServerRegistry>(

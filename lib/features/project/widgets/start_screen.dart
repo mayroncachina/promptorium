@@ -23,6 +23,7 @@ import '../project_templates.dart';
 import 'custom_stack_dialog.dart';
 import 'environment_panel.dart';
 import 'usage_block.dart';
+import '../../../core/fs/user_home.dart';
 
 /// "Começar" (UX v2, U7; docs/mockups/v2/NovoProjeto.dc.html): the three
 /// ways a workspace comes in (an existing folder, a new project, a clone),
@@ -274,9 +275,7 @@ class _StartScreenState extends ConsumerState<StartScreen> {
   Future<void> _browse(TextEditingController into) async {
     final start = expandHome(into.text.trim());
     final picked = await ref.read(directoryPickerProvider)(
-      initialDirectory: Directory(start).existsSync()
-          ? start
-          : Platform.environment['HOME'],
+      initialDirectory: Directory(start).existsSync() ? start : homeDirOrNull(),
     );
     if (picked != null && mounted) {
       into.text = tildePath(picked);

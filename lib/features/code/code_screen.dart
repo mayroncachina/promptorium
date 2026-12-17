@@ -23,6 +23,7 @@ import 'widgets/code_dialogs.dart';
 import 'widgets/file_tree.dart';
 import 'worktree_files.dart';
 import 'worktree_terminal.dart';
+import '../../core/fs/user_home.dart';
 
 /// Code screen (plano, Fase 10; docs/mockups/Codigo.dc.html): worktree
 /// selector, file tree with git marks, editor in tabs (re_editor, zoom key
@@ -287,7 +288,7 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
     final active = sessions
         .where(
           (s) =>
-              s.worktreePath == selected.path &&
+              samePath(s.worktreePath, selected.path) &&
               isActiveStatus(s.status) &&
               alive(s.id),
         )

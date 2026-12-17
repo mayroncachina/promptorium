@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/git/diff_parser.dart';
 import '../../core/git/git_service.dart';
+import '../../core/fs/user_home.dart';
 
 /// User-facing failure of a file operation of the Code screen.
 class CodeFileException implements Exception {
@@ -214,7 +215,9 @@ class WorktreeFiles {
   static String normalizeRelative(String input) {
     final p = input.trim();
     if (p.isEmpty) throw const CodeFileException('Informe um nome.');
-    if (p.startsWith('/') || p.startsWith('~')) {
+    if (p.startsWith('/') ||
+        p.startsWith('~') ||
+        RegExp(r'^[A-Za-z]:').hasMatch(p)) {
       throw const CodeFileException('Use um caminho relativo ao worktree.');
     }
     if (p.contains('\x00') || p.contains('\\')) {
@@ -255,7 +258,7 @@ class WorktreeFiles {
     var probe = abs;
     while (FileSystemEntity.typeSync(probe, followLinks: false) ==
         FileSystemEntityType.notFound) {
-      final i = probe.lastIndexOf('/');
+      final i = probe.lastIndexOf(RegExp(r'[/\\]'));
       if (i <= 0) break;
       probe = probe.substring(0, i);
     }
@@ -265,7 +268,7 @@ class WorktreeFiles {
     } on FileSystemException {
       throw const CodeFileException('Caminho fora do worktree.');
     }
-    if (real != realRoot && !real.startsWith('$realRoot/')) {
+    if (!samePath(real, realRoot) && !pathWithin(realRoot, real)) {
       throw const CodeFileException('Caminho fora do worktree.');
     }
     return abs;

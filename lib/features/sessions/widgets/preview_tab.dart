@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../session_dev.dart';
 import 'session_style.dart';
+import '../../../core/fs/project_paths.dart';
 
 /// Lines of the log sent by "Mandar erro para a sessão" (R4).
 const errorTailLines = 60;
@@ -564,10 +564,7 @@ class _PortTakenCard extends StatelessWidget {
 
 String? _home(String? path) {
   if (path == null) return null;
-  final home = Platform.environment['HOME'] ?? '';
-  return home.isNotEmpty && path.startsWith(home)
-      ? '~${path.substring(home.length)}'
-      : path;
+  return tildePath(path);
 }
 
 class _LeftoverBanner extends StatelessWidget {

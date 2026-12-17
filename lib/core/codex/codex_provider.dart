@@ -17,6 +17,7 @@ import 'codex_mcp_overrides.dart';
 import 'codex_neutral.dart';
 import 'codex_quota.dart' show codexRateLimitUpdates;
 import 'codex_rpc.dart';
+import '../fs/user_home.dart';
 
 class CodexModel {
   const CodexModel(this.id, this.efforts, this.modalities);
@@ -105,8 +106,7 @@ class CodexProvider implements AgentProvider {
       skillRoots: capabilities.supports(ProviderCapability.skillsExtraRoots)
           ? codexSkillRoots(
               options.workingDirectory,
-              home:
-                  options.environment?['HOME'] ?? Platform.environment['HOME'],
+              home: options.environment?['HOME'] ?? homeDirOrNull(),
             )
           : const [],
     );
@@ -231,6 +231,9 @@ List<String> codexSkillRoots(String? cwd, {String? home}) => [
 /// `packages/api/AGENTS.md`); others stay absolute.
 List<String> relativeInstructionSources(List<String> sources, String? cwd) {
   if (cwd == null || cwd.isEmpty) return sources;
+  if (localPath().isAbsolute(cwd) && !cwd.startsWith('/')) {
+    return [for (final s in sources) relativeOrSelf(cwd, s)];
+  }
   final base = cwd.endsWith('/') ? cwd : '$cwd/';
   return [
     for (final s in sources) s.startsWith(base) ? s.substring(base.length) : s,

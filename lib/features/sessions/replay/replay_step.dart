@@ -2,6 +2,7 @@ import '../../../core/claude/claude_event.dart'
     show CommandAction, CommandEvent, FileChangeKind;
 import '../edit_diff.dart';
 import '../timeline.dart';
+import '../../../core/fs/user_home.dart';
 
 /// Kind of a replay step (SPEC-082 R2).
 enum ReplayKind {
@@ -547,15 +548,12 @@ bool stepTouches(ReplayStep step, String path, {String? root}) {
 
 /// Path of [path] relative to [root], for display.
 String relativePath(String path, String? root) {
-  if (root != null && root.isNotEmpty && path.startsWith('$root/')) {
-    return path.substring(root.length + 1);
-  }
-  return path;
+  return relativeOrSelf(root, path);
 }
 
 /// Last segment of a path.
 String baseName(String path) {
-  final i = path.lastIndexOf('/');
+  final i = path.lastIndexOf(RegExp(r'[/\\]'));
   return i < 0 ? path : path.substring(i + 1);
 }
 

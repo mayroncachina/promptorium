@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert' show jsonEncode, jsonDecode;
-import 'dart:io' show Directory, File, Platform;
+import 'dart:io' show Directory, File;
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
@@ -79,6 +79,7 @@ import '../mcp/mcp_state.dart' show mcpListProvider;
 import 'run_context_capture.dart';
 import 'timeline.dart';
 import 'timeline_provider.dart';
+import '../../core/fs/user_home.dart';
 
 export '../../core/claude/claude_cli.dart' show claudeProcessStarterProvider;
 
@@ -2571,9 +2572,9 @@ class SessionManager extends Notifier<SessionManagerState> {
     final done = <String>[];
     String? failed;
     for (final f in files) {
-      final full = f.startsWith('/') ? f : '$cwd/$f';
+      final full = localPath().isAbsolute(f) ? f : localPath().join(cwd, f);
       if (!File(full).existsSync()) continue;
-      final rel = full.startsWith('$cwd/') ? full.substring(cwd.length + 1) : f;
+      final rel = relativeWithin(cwd, full) ?? f;
       final r = await ref.read(shellRunnerProvider)(
         command.replaceAll('{arquivo}', _shellQuote(full)),
         cwd: cwd,
@@ -3562,7 +3563,7 @@ class SessionManager extends Notifier<SessionManagerState> {
         root: cwd,
         // R4: the memory the step prompt read (the workspace root's).
         memoryRoot: root,
-        home: Platform.environment['HOME'],
+        home: homeDirOrNull(),
         provider: provider,
         model: session.model,
         // Only when already read (the probe is not started for this).

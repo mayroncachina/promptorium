@@ -22,6 +22,7 @@ import 'mcp_config.dart';
 import 'mcp_rules.dart';
 import 'mcp_state.dart';
 import 'widgets/copy_to_codex_dialog.dart';
+import '../../core/fs/project_paths.dart';
 
 part 'codex_mcp_view.dart';
 
@@ -1177,9 +1178,7 @@ class _ConfigCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final home = ref.watch(agentHomeProvider);
     var path = config.sourcePath;
-    if (home != null && path.startsWith('$home/')) {
-      path = '~${path.substring(home.length)}';
-    }
+    if (home != null) path = tildePath(path, home: home);
     return _Card(
       title: 'Configuração',
       trailing: Flexible(

@@ -59,6 +59,7 @@ import 'step_gate.dart';
 import 'test_count.dart';
 import 'widgets/step_attempts_list.dart' show gateAttemptsOf, lastStepExecution;
 import '../activities/automation_pause.dart';
+import '../../core/fs/user_home.dart';
 
 class SpecRunException implements Exception {
   const SpecRunException(this.message);
@@ -1995,7 +1996,9 @@ class SpecRunner {
     final git = _ref.read(gitServiceFactoryProvider)(ws.path);
     if (spec.worktreePath != null && spec.branch != null) {
       final known = await git.listWorktrees();
-      if (known.any((w) => w.path == spec.worktreePath && !w.prunable) &&
+      if (known.any(
+            (w) => samePath(w.path, spec.worktreePath!) && !w.prunable,
+          ) &&
           await Directory(spec.worktreePath!).exists()) {
         return (
           path: spec.worktreePath!,
@@ -4148,7 +4151,7 @@ class SpecRunner {
     if (session != null &&
         row?.startSha != null &&
         spec.worktreePath != null &&
-        session.worktreePath == spec.worktreePath) {
+        samePath(session.worktreePath, spec.worktreePath!)) {
       final ws = await _ref
           .read(workspacesRepoProvider)
           .getById(spec.workspaceId);

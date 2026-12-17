@@ -9,6 +9,7 @@ import '../../core/providers/permission_policy.dart';
 import '../../core/secrets/secret_scanner.dart';
 import '../context/context_tracker.dart';
 import 'conversation_events.dart';
+import '../../core/fs/user_home.dart';
 
 /// Event types written by the app itself into `session_events` (they never
 /// come from the CLI; `ClaudeEvent.fromJson` turns them into [UnknownEvent]).
@@ -367,10 +368,7 @@ class CompareItem extends NoticeItem {
 /// [NoticeItem] for every view that does not know it: its text is the note.
 class ConversationItem extends NoticeItem {
   ConversationItem(this.data, {super.at})
-    : super(
-        data.note,
-        level: data.ok ? NoticeLevel.info : NoticeLevel.error,
-      );
+    : super(data.note, level: data.ok ? NoticeLevel.info : NoticeLevel.error);
 
   final ConversationRevert data;
 
@@ -1069,10 +1067,7 @@ class Timeline {
 /// Codex's `zsh -lc '…'` (SPEC-126 E2E, B1 and M5).
 String toolTarget(String name, Map<String, dynamic> input, {String? root}) {
   String rel(String p) {
-    if (root != null && root.isNotEmpty && p.startsWith('$root/')) {
-      return p.substring(root.length + 1);
-    }
-    return p;
+    return relativeOrSelf(root, p);
   }
 
   for (final k in const ['file_path', 'notebook_path', 'path']) {

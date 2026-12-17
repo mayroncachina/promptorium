@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../fs/user_home.dart';
+
 /// Read-only access to the transcript Claude Code keeps of a session
 /// (`~/.claude/projects/<encoded cwd>/<session id>.jsonl`), used by the
 /// replay only for the file text before each edit (SPEC-082 R10). Never
@@ -17,7 +19,7 @@ class TranscriptReader {
     final env = Platform.environment;
     final custom = env['CLAUDE_CONFIG_DIR'];
     if (custom != null && custom.isNotEmpty) return custom;
-    return '${env['HOME'] ?? ''}/.claude';
+    return localPath().join(userHome(env: env), '.claude');
   }
 
   /// Folder name Claude Code gives the project at [cwd]: every character

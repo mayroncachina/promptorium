@@ -9,6 +9,7 @@ import '../cost/usage_ledger.dart';
 import '../../core/providers/structured_run.dart';
 import '../../data/providers.dart';
 import 'spec_service.dart';
+import '../../core/fs/user_home.dart';
 
 String specDigest(String text) => sha256.convert(utf8.encode(text)).toString();
 
@@ -328,7 +329,7 @@ class SpecVerifier {
         try {
           final resolved = await file.resolveSymbolicLinks();
           final root = await Directory(ws.path).resolveSymbolicLinks();
-          if (!resolved.startsWith('$root/') ||
+          if (!pathWithin(root, resolved) ||
               !(await file.readAsString()).contains(
                 evidence['quote'] as String,
               )) {

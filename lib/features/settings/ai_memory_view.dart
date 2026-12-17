@@ -9,6 +9,8 @@ import '../../core/memory/ai_memory_state.dart';
 import '../../ui/theme/tokens.dart';
 import '../sessions/widgets/session_style.dart';
 import 'ai_memory_links.dart';
+import '../../core/fs/user_home.dart';
+import '../../core/fs/project_paths.dart';
 
 /// Opens a URL or a folder outside the app (`xdg-open`). Tests replace it.
 typedef AiMemoryOpener = Future<void> Function(String target);
@@ -96,11 +98,8 @@ Future<void> copyAiMemoryText(BuildContext context, String text) async {
 
 /// "~/.local/bin/ai-memory" for paths under HOME.
 String aiMemoryTildePath(String path, Map<String, String> env) {
-  final home = env['HOME'];
-  if (home != null && home.isNotEmpty && path.startsWith('$home/')) {
-    return '~${path.substring(home.length)}';
-  }
-  return path;
+  final home = homeDirOrNull(env: env);
+  return home == null ? path : tildePath(path, home: home);
 }
 
 /// Configurações → Memória (ai-memory) (SPEC-098 P8, mock 2).

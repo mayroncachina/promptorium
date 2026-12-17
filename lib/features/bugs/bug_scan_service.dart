@@ -29,6 +29,7 @@ import 'bug_issue.dart' show bugTitleSimilarity;
 import 'bug_scan_schema.dart';
 import 'bug_scope_files.dart';
 import 'bug_store.dart';
+import '../../core/fs/user_home.dart';
 
 /// Suspicions per refuting pass: the cap can stop between two batches and
 /// keep what was already verified (R8).
@@ -108,7 +109,7 @@ List<String> bugActivityOf(ClaudeEvent e, String repoRoot) {
   if (e is! AssistantMessage) return const [];
   String rel(Object? p) {
     final s = '${p ?? ''}';
-    return s.startsWith('$repoRoot/') ? s.substring(repoRoot.length + 1) : s;
+    return relativeOrSelf(repoRoot, s);
   }
 
   String cut(String s, int n) {
@@ -301,14 +302,16 @@ class BugCandidate {
     }
 
     final title = s('title');
-    var file = s('file').replaceAll('\\', '/');
-    if (file.startsWith('$repoRoot/')) {
-      file = file.substring(repoRoot.length + 1);
-    }
+    var file = relativeOrSelf(repoRoot, s('file')).replaceAll('\\', '/');
     while (file.startsWith('./')) {
       file = file.substring(2);
     }
-    if (title.isEmpty || file.isEmpty || file.startsWith('/')) return null;
+    if (title.isEmpty ||
+        file.isEmpty ||
+        file.startsWith('/') ||
+        RegExp(r'^[A-Za-z]:').hasMatch(file)) {
+      return null;
+    }
     if (file.split('/').contains('..')) return null;
     final focus = BugFocus.fromKey(s('focus'));
     final start = n('startLine') < 1 ? 1 : n('startLine');

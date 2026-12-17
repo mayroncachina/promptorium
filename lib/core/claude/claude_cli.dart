@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../process/process_runner.dart';
 import 'claude_process.dart' show ProcessStarter;
+import '../fs/user_home.dart';
 
 /// Result of locating the Claude Code CLI.
 class ClaudeCliInfo {
@@ -29,10 +30,11 @@ class ClaudeCliNotFound implements Exception {
 /// Candidate executables, in order. Desktop launchers often lack
 /// `~/.local/bin` on PATH, so the default install location is tried too.
 final claudeExecutableCandidatesProvider = Provider<List<String>>((ref) {
-  final home = Platform.environment['HOME'];
+  final home = homeDirOrNull();
   return [
     'claude',
-    if (home != null && home.isNotEmpty) '$home/.local/bin/claude',
+    if (home != null && home.isNotEmpty)
+      localPath().join(home, '.local', 'bin', 'claude'),
   ];
 });
 

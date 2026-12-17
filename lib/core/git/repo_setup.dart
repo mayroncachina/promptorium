@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../process/process_runner.dart';
 import 'git_root.dart';
 import 'git_service.dart';
+import '../fs/user_home.dart';
 
 /// Turns a plain folder into a workspace repository: `git init` (with a first
 /// commit and, optionally, an `origin` remote) or `git clone` into it.
@@ -123,7 +124,7 @@ class RepoSetup {
     if (n.isEmpty || e.isEmpty) {
       throw const InvalidWorkspaceFolder('Informe o nome e o e-mail.');
     }
-    final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
+    final home = homeDirOrNull() ?? Directory.systemTemp.path;
     final git = GitService(home, run: _run);
     await git.git(['config', '--global', 'user.name', n]);
     await git.git(['config', '--global', 'user.email', e]);
@@ -154,7 +155,7 @@ class RepoSetup {
         case '.promptorium' when e is Directory:
           final inside = e.listSync();
           if (inside.any(
-            (f) => f is! File || !f.path.endsWith('/config.yml'),
+            (f) => f is! File || localPath().basename(f.path) != 'config.yml',
           )) {
             return false;
           }

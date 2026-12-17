@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../process/process_runner.dart';
+import '../fs/user_home.dart';
 
 /// Optional integration with ai-memory (SPEC-098, decision 13 of #332):
 /// the app finds it, wires its hooks and MCP through ai-memory's own
@@ -84,7 +85,7 @@ Future<int?> defaultAiMemoryHttpProbe(Uri url, Duration timeout) async {
 String? findAiMemory(Map<String, String> env) {
   final dirs = <String>[
     ...(env['PATH'] ?? '').split(':').where((d) => d.isNotEmpty),
-    if (env['HOME'] case final home?) p.join(home, '.local', 'bin'),
+    if (homeDirOrNull(env: env) case final home?) p.join(home, '.local', 'bin'),
   ];
   for (final dir in dirs) {
     final file = File(p.join(dir, 'ai-memory'));

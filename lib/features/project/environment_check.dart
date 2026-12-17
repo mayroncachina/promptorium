@@ -14,6 +14,7 @@ import '../review/review_host.dart';
 import '../review/review_service.dart' show commandRunnerProvider;
 import 'project_config.dart';
 import 'project_service.dart' show projectNamePattern;
+import '../../core/fs/user_home.dart';
 
 /// "Ambiente" of the Começar screen (SPEC-072 R1–R4, R20–R22): what is
 /// checked before "Criar" — git, Claude Code, the hosting CLI and the
@@ -339,7 +340,7 @@ String gitCwd(String parent) {
   if (p.isNotEmpty && Directory(p).isAbsolute && Directory(p).existsSync()) {
     return p;
   }
-  return Platform.environment['HOME'] ?? Directory.systemTemp.path;
+  return homeDirOrNull() ?? Directory.systemTemp.path;
 }
 
 /// The Git item (R1, R3).

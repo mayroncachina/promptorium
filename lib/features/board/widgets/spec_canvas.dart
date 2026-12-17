@@ -24,6 +24,7 @@ import 'wave_graph.dart';
 import '../sprint_rules.dart';
 import '../sprint_state.dart';
 import '../../../ui/theme/ambient.dart';
+import '../../../core/fs/user_home.dart';
 
 /// Node size, wave spacing and reference rows (Quadro-Canvas.dc.html).
 const _cardSize = Size(250, 116);
@@ -2107,7 +2108,7 @@ final _referenceDetailsProvider = FutureProvider.autoDispose
     .family<_RefInfo, (String, String)>((ref, key) async {
       final (name, kind) = key;
       final ws = ref.watch(activeWorkspaceProvider);
-      final home = Platform.environment['HOME'];
+      final home = homeDirOrNull();
       for (final (root, scope, shown) in [
         if (ws != null) (ws.path, 'Projeto', ''),
         if (home != null) (home, 'Global', '~/'),

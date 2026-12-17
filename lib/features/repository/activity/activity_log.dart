@@ -9,6 +9,7 @@ import '../../../core/git/agent_trailer.dart' show agentTrailerKey;
 import '../../../core/git/git_service.dart';
 import '../graph/commit_log.dart' show ChangedFile, parseNumstat;
 import '../graph/lane_layout.dart';
+import '../../../core/fs/user_home.dart';
 
 /// One commit read by the Atividade (SPEC-046 R6): `git log --numstat` of
 /// the default branch and of the `spec/*` branches.
@@ -445,7 +446,5 @@ class ActivityLogReader {
 /// tests (memory only), which override it with a temporary folder.
 final activityCacheDirProvider = Provider<String?>((ref) {
   if (Platform.environment['FLUTTER_TEST'] == 'true') return null;
-  final home =
-      Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';
-  return '$home/.promptorium/atividade';
+  return localPath().join(userHome(), '.promptorium', 'atividade');
 });

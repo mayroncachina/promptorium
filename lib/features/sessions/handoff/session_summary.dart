@@ -1,6 +1,7 @@
 import '../../../core/claude/claude_event.dart';
 import '../../prompt/prompt_actions.dart' show lastAnswer, lastUserMessage;
 import '../timeline.dart';
+import '../../../core/fs/user_home.dart';
 
 /// The "Resumo do app" of a session (SPEC-099 R7, R10): built by the app
 /// from the timeline, without calling a model, the way the "Nova conversa
@@ -76,10 +77,7 @@ Iterable<ToolItem> _tools(List<TimelineItem> items) sync* {
 /// duplicates), relative to [root].
 List<String> changedFiles(List<TimelineItem> items, {String? root}) {
   String rel(String p) {
-    if (root != null && root.isNotEmpty && p.startsWith('$root/')) {
-      return p.substring(root.length + 1);
-    }
-    return p;
+    return relativeOrSelf(root, p);
   }
 
   final out = <String>[];

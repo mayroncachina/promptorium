@@ -4,6 +4,8 @@ import 'package:path/path.dart' as p;
 
 import 'ai_memory_cli.dart';
 import 'ai_memory_state.dart';
+import '../fs/user_home.dart';
+import '../fs/project_paths.dart';
 
 /// State of one piece (hooks or MCP) of ai-memory in one agent (R3).
 enum AiMemoryLink {
@@ -159,11 +161,12 @@ Set<AiMemoryAgent> agentsInRemovalPlan(String out, Map<String, String> env) {
   final found = <AiMemoryAgent>{};
   for (final line in out.split('\n')) {
     for (final m in RegExp(
-      r'''(?:^|[\s(])((?:/|~/)[^\s,'"`)]+)''',
+      r'''(?:^|[\s(])((?:/|~[/\\]|[A-Za-z]:[/\\])[^\s,'"`)]+)''',
     ).allMatches(line)) {
       var path = m[1]!;
-      if (path.startsWith('~/') && env['HOME'] != null) {
-        path = p.join(env['HOME']!, path.substring(2));
+      if ((path.startsWith('~/') || path.startsWith('~\\')) &&
+          homeDirOrNull(env: env) != null) {
+        path = p.join(homeDirOrNull(env: env)!, path.substring(2));
       }
       final a = agentOfPath(path, env);
       if (a != null) found.add(a);
@@ -302,9 +305,8 @@ List<(String, String)> aiMemoryFilesFor(
   required Map<String, String> env,
   String? dataDir,
 }) {
-  final home = env['HOME'] ?? '~';
-  String tilde(String path) =>
-      path.startsWith('$home/') ? '~${path.substring(home.length)}' : path;
+  final home = homeDirOrNull(env: env) ?? '~';
+  String tilde(String path) => home == '~' ? path : tildePath(path, home: home);
   final data = dataDir ?? p.join(home, '.local', 'share', 'ai-memory');
   switch (agent) {
     case AiMemoryAgent.claude:

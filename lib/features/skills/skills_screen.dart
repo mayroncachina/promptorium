@@ -16,6 +16,7 @@ import 'widgets/catalog_view.dart';
 import 'widgets/installed_view.dart';
 import 'widgets/provider_badge.dart';
 import 'widgets/skill_dialogs.dart';
+import '../../core/fs/user_home.dart';
 
 /// Skills: the installed ones (project / global, editable; plugins and
 /// built-in ones read-only) and the catalogs on GitHub (read-only: install
@@ -252,9 +253,7 @@ class _InstalledListState extends ConsumerState<_InstalledList> {
       CodexSkillsReady(:final inventory) => [
         for (final err in inventory.errors)
           if (!widget.entries.any(
-                (e) =>
-                    err.path == e.skillMdPath ||
-                    err.path.startsWith('${e.dir}/'),
+                (e) => err.path == e.skillMdPath || pathWithin(e.dir, err.path),
               ) &&
               err.path.contains('/'))
             err,

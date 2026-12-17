@@ -12,6 +12,7 @@ import '../claude/claude_process.dart' show ProcessStarter;
 import 'dev_server.dart' show DevServer, PortProbe;
 import 'picked_element.dart';
 import 'picker_script.dart';
+import '../fs/user_home.dart';
 
 /// The preview's Chromium (SPEC-051 R6, R7, R9, R10): one window per
 /// worktree, with its own profile and the DevTools protocol (CDP) only on
@@ -577,10 +578,7 @@ class PreviewBrowser {
 /// `$XDG_CACHE_HOME` or `~/.cache`, then `promptorium/preview` (R6).
 final previewProfileBaseProvider = Provider<String>((ref) {
   final env = Platform.environment;
-  final base = env['XDG_CACHE_HOME']?.isNotEmpty == true
-      ? env['XDG_CACHE_HOME']!
-      : '${env['HOME'] ?? Directory.systemTemp.path}/.cache';
-  return '$base/promptorium/preview';
+  return localPath().join(userCacheDir(env: env), 'promptorium', 'preview');
 });
 
 /// Same search as the thumbnails of SPEC-022 (R9).

@@ -12,6 +12,7 @@ import '../theme/tokens.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_icon.dart';
 import 'navigation.dart';
+import '../../core/fs/user_home.dart';
 
 /// Workspace selector opened from the title bar: lists the registered
 /// workspaces, selects one, removes one or adds a git folder (typed path or
@@ -133,7 +134,7 @@ class _WorkspacePickerState extends ConsumerState<WorkspacePicker> {
     final typed = expandHome(_path.text.trim());
     final start = typed.isNotEmpty && Directory(typed).existsSync()
         ? typed
-        : Platform.environment['HOME'];
+        : homeDirOrNull();
     final String? picked;
     try {
       picked = await ref.read(directoryPickerProvider)(initialDirectory: start);

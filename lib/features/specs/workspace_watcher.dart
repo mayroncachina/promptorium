@@ -14,6 +14,7 @@ import '../project/project_memory.dart';
 import '../sessions/agent_names.dart';
 import '../skills/skill_repository.dart';
 import 'spec_service.dart';
+import '../../core/fs/user_home.dart';
 
 /// Watches the active workspace's specs folder, `.claude/agents`,
 /// `.claude/skills` and `.promptorium` (F11; no polling): the lists reload
@@ -89,7 +90,7 @@ class WorkspaceWatcher extends Notifier<Set<int>> {
     if (!ref.mounted || _ws?.id != ws.id) return;
     final root = ws.path;
     final specsDir = '$root/${ProjectConfig.loadSync(root).specsDir}';
-    bool under(String dir) => paths.any((p) => p.startsWith('$dir/'));
+    bool under(String dir) => paths.any((p) => pathWithin(dir, p));
     // Folders created after the start (e.g. the first agent).
     _watcher?.update(_dirs(ws));
     if (under('$root/.claude/agents') || under('$root/.claude')) {

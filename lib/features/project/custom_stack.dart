@@ -9,6 +9,7 @@ import '../../core/providers/structured_run.dart';
 import '../../core/git/git_root.dart' show expandHome;
 import 'project_planner.dart';
 import 'project_templates.dart';
+import '../../core/fs/user_home.dart';
 
 /// "Definir a stack com o Claude" (SPEC-072 R16–R19): the conversation of
 /// the "Outro…" modal. It lives while the Começar screen is open (P9), so
@@ -172,5 +173,5 @@ class _Cancelled implements Exception {
 String customStackCwd(String parent) {
   final p = expandHome(parent.trim());
   if (p.isNotEmpty && Directory(p).existsSync()) return p;
-  return Platform.environment['HOME'] ?? Directory.systemTemp.path;
+  return homeDirOrNull() ?? Directory.systemTemp.path;
 }

@@ -11,6 +11,7 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/code_editor/app_code_editor.dart';
 import '../sessions/session_manager.dart';
 import 'worktree_files.dart';
+import '../../core/fs/user_home.dart';
 
 // --- worktrees ------------------------------------------------------------------
 
@@ -50,7 +51,7 @@ List<WorktreeOption> buildWorktreeOptions({
   required List<Session> sessions,
 }) {
   Session? sessionAt(String path) {
-    final here = sessions.where((s) => s.worktreePath == path).toList();
+    final here = sessions.where((s) => samePath(s.worktreePath, path)).toList();
     if (here.isEmpty) return null;
     return here.firstWhere(
       (s) => isActiveStatus(s.status),
@@ -67,7 +68,7 @@ List<WorktreeOption> buildWorktreeOptions({
     ),
   ];
   for (final w in worktrees) {
-    if (w.path == root || w.bare || w.prunable) continue;
+    if (samePath(w.path, root) || w.bare || w.prunable) continue;
     out.add(
       WorktreeOption(
         path: w.path,

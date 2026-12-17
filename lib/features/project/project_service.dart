@@ -18,6 +18,7 @@ import 'project_plan.dart';
 import 'project_templates.dart';
 import 'spec_auto_planner.dart';
 import 'stack_commands.dart';
+import '../../core/fs/user_home.dart';
 
 class ProjectException implements Exception {
   const ProjectException(this.message);
@@ -30,6 +31,16 @@ class ProjectException implements Exception {
 
 /// Folder names accepted by "Novo projeto" (no separators, no leading dot).
 final projectNamePattern = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9._-]*$');
+
+/// Names the Windows refuses (or changes) for a folder: `con`, `prn`,
+/// `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9` (with or without an
+/// extension) and names ending in `.`. Refused on Linux too, so a project
+/// opens on both systems (SPEC-127 R7a).
+bool isReservedFolderName(String name) {
+  if (name.endsWith('.')) return true;
+  final stem = name.split('.').first.toLowerCase();
+  return RegExp(r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])$').hasMatch(stem);
+}
 
 /// Commit message of the plan files.
 const planCommitMessage = 'Plano inicial do projeto';
@@ -84,6 +95,12 @@ class ProjectService {
     if (!projectNamePattern.hasMatch(n)) {
       throw const ProjectException(
         'Use só letras, números, ponto, hífen e sublinhado no nome da pasta.',
+      );
+    }
+    if (isReservedFolderName(n)) {
+      throw ProjectException(
+        '"$n" é um nome reservado no Windows ou termina em ponto; '
+        'escolha outro para o projeto abrir nos dois sistemas.',
       );
     }
     final base = expandHome(parent.trim());
@@ -183,7 +200,9 @@ class ProjectService {
       sessions: sessions.length,
       tasks: tasks.length,
       specs: specs.length,
-      worktrees: sessions.where((s) => s.worktreePath != ws.path).length,
+      worktrees: sessions
+          .where((s) => !samePath(s.worktreePath, ws.path))
+          .length,
     );
   }
 
@@ -216,13 +235,13 @@ class ProjectService {
     final git = _ref.read(gitServiceFactoryProvider)(ws.path);
     for (final s in sessions) {
       final wt = s.worktreePath;
-      if (wt == ws.path || !await Directory(wt).exists()) continue;
+      if (samePath(wt, ws.path) || !await Directory(wt).exists()) continue;
       try {
         await git.removeWorktree(wt, force: true);
       } catch (_) {
         // Not a worktree of this repository any more: delete only folders
         // the app created (under its worktrees base).
-        if (wt.startsWith('${git.worktreesBase}/')) {
+        if (pathWithin(git.worktreesBase, wt)) {
           await Directory(wt).delete(recursive: true);
         }
       }
@@ -420,17 +439,32 @@ final trashFolderProvider = Provider<TrashFolder>((ref) => _gioTrash);
 
 /// Folders "Apagar projeto" refuses to trash: `/`, the home folder and its
 /// parents, and relative paths.
-bool isUnsafeProjectPath(String path, {String? home}) {
-  final p = path.endsWith('/') && path.length > 1
-      ? path.substring(0, path.length - 1)
-      : path;
-  if (!p.startsWith('/') || p == '/') return true;
-  final h = home ?? Platform.environment['HOME'];
-  if (h != null && h.isNotEmpty) {
-    if (p == h || h.startsWith('$p/')) return true;
+bool isUnsafeProjectPath(String path, {String? home, bool? windows}) {
+  final ctx = localPath(windows: windows);
+  if (path.isEmpty) return true;
+  final root = ctx.rootPrefix(path);
+  // Relative, or a Windows path without a drive (`\x`): refuse.
+  if (root.isEmpty ||
+      ((windows ?? Platform.isWindows) && !_hasDriveOrUnc(root))) {
+    return true;
   }
-  return p.split('/').where((x) => x.isNotEmpty).length < 2;
+  final norm = ctx.normalize(path);
+  if (ctx.equals(norm, ctx.rootPrefix(norm))) return true;
+  final h = home ?? homeDirOrNull(windows: windows);
+  if (h != null && h.isNotEmpty) {
+    if (samePath(norm, h, windows: windows) ||
+        pathWithin(norm, h, windows: windows)) {
+      return true;
+    }
+  }
+  final parts = ctx.split(norm).skip(1).where((x) => x.isNotEmpty);
+  return parts.length < 2;
 }
+
+bool _hasDriveOrUnc(String root) =>
+    RegExp(r'^[A-Za-z]:[\\/]').hasMatch(root) ||
+    root.startsWith(r'\\') ||
+    root.startsWith('//');
 
 /// What "Apagar projeto" removes (shown in the confirmation).
 typedef DeleteSummary = ({int sessions, int tasks, int specs, int worktrees});

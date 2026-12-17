@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../process/process_runner.dart';
+import '../fs/user_home.dart';
 
 /// A folder that cannot be used as a workspace.
 class InvalidWorkspaceFolder implements Exception {
@@ -25,10 +26,12 @@ class NotAGitRepository extends InvalidWorkspaceFolder {
 
 /// Expands a leading `~` with `$HOME`.
 String expandHome(String path, {String? home}) {
-  final h = home ?? Platform.environment['HOME'];
+  final h = home ?? homeDirOrNull();
   if (h == null) return path;
   if (path == '~') return h;
-  if (path.startsWith('~/')) return '$h${path.substring(1)}';
+  if (path.startsWith('~/') || path.startsWith(r'~\')) {
+    return localPath().join(h, path.substring(2));
+  }
   return path;
 }
 
@@ -45,8 +48,10 @@ Future<String> resolveGitRoot(
     throw const InvalidWorkspaceFolder('Informe o caminho da pasta.');
   }
   if (!Directory(path).isAbsolute) {
-    throw const InvalidWorkspaceFolder(
-      'Use um caminho absoluto (ex.: /home/voce/projeto ou ~/projeto).',
+    throw InvalidWorkspaceFolder(
+      Platform.isWindows
+          ? r'Use um caminho absoluto (ex.: C:\Users\voce\projeto ou ~\projeto).'
+          : 'Use um caminho absoluto (ex.: /home/voce/projeto ou ~/projeto).',
     );
   }
   if (!await Directory(path).exists()) {
@@ -62,11 +67,11 @@ Future<String> resolveGitRoot(
   if (result.exitCode != 0 || out.isEmpty) {
     throw NotAGitRepository(path, details: '${result.stderr}'.trim());
   }
-  return out;
+  return nativePath(out);
 }
 
 /// Last path segment (workspace display name).
 String folderName(String path) {
-  final parts = path.split('/').where((p) => p.isNotEmpty);
+  final parts = path.split(RegExp(r'[/\\]')).where((p) => p.isNotEmpty);
   return parts.isEmpty ? path : parts.last;
 }
