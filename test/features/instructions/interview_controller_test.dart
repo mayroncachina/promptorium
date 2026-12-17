@@ -128,6 +128,7 @@ void main() {
     File('$repo/AGENTS.md').writeAsStringSync('# app\n\n## Regras\n- PT-BR.\n');
     File('$repo/CLAUDE.md').writeAsStringSync('@AGENTS.md\n');
     git(repo, ['init', '-q']);
+    git(repo, ['config', 'core.autocrlf', 'false']);
     git(repo, ['add', '.']);
     git(repo, [
       '-c',

@@ -74,6 +74,7 @@ void main() {
     expect(s.files, 0);
     final empty = Directory('${tmp.path}/vazio')..createSync();
     await gitIn(empty.path, ['init', '-q']);
+    await gitIn(empty.path, ['config', 'core.autocrlf', 'false']);
     expect(
       () => GitService(empty.path).captureState(),
       throwsA(isA<GitException>()),

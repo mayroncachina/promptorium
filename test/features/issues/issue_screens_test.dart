@@ -464,6 +464,7 @@ void main() {
       final bare = '${tmp.path}/remote.git';
       await Process.run('git', ['init', '-q', '--bare', bare]);
       await g(['init', '-q', '-b', 'main']);
+      await g(['config', 'core.autocrlf', 'false']);
       await g(['config', 'user.email', 't@t']);
       await g(['config', 'user.name', 't']);
       await g(['config', 'commit.gpgsign', 'false']);

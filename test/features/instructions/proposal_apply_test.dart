@@ -40,6 +40,7 @@ Future<String> repo(Directory tmp) async {
   }
 
   await git(['init', '-q', '-b', 'main']);
+  await git(['config', 'core.autocrlf', 'false']);
   await git(['config', 'user.email', 'teste@example.com']);
   await git(['config', 'user.name', 'Teste']);
   await git(['config', 'commit.gpgsign', 'false']);

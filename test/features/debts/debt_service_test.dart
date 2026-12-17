@@ -29,6 +29,7 @@ void main() {
     root = '${dir.path}/repo';
     Directory(root).createSync();
     await git(['init', '-q', '-b', 'main']);
+    await git(['config', 'core.autocrlf', 'false']);
     await git(['config', 'user.email', 't@t']);
     await git(['config', 'user.name', 't']);
     await git(['config', 'commit.gpgsign', 'false']);

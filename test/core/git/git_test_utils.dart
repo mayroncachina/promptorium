@@ -1,8 +1,18 @@
 import 'dart:io';
 
+/// Git options of every test call (SPEC-130 R1): no line-ending conversion
+/// (Git for Windows comes with `core.autocrlf=true`, and the tests compare
+/// text with `\n`).
+const testGitOptions = [
+  '-c',
+  'core.autocrlf=false',
+  '-c',
+  'core.safecrlf=false',
+];
+
 /// Runs git in [dir] and fails loudly.
 Future<String> gitIn(String dir, List<String> args) async {
-  final r = await Process.run('git', ['-C', dir, ...args]);
+  final r = await Process.run('git', [...testGitOptions, '-C', dir, ...args]);
   if (r.exitCode != 0) {
     throw StateError('git ${args.join(' ')} falhou: ${r.stderr}');
   }
@@ -16,6 +26,9 @@ Future<String> createRepo(Directory parent, {String name = 'repo'}) async {
   await gitIn(dir.path, ['config', 'user.name', 'Teste']);
   await gitIn(dir.path, ['config', 'user.email', 'teste@example.com']);
   await gitIn(dir.path, ['config', 'commit.gpgsign', 'false']);
+  // The app's own git calls in this repo (and its worktrees) too.
+  await gitIn(dir.path, ['config', 'core.autocrlf', 'false']);
+  await gitIn(dir.path, ['config', 'core.safecrlf', 'false']);
   File('${dir.path}/a.txt').writeAsStringSync(
     '${[for (var i = 1; i <= 30; i++) 'linha $i'].join('\n')}\n',
   );

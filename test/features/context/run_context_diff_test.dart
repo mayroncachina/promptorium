@@ -188,6 +188,7 @@ void main() {
     setUp(() async {
       dir = await Directory.systemTemp.createTemp('rcdiff');
       await sh(['init', '-q']);
+      await sh(['config', 'core.autocrlf', 'false']);
       final f = File('${dir.path}/AGENTS.md');
       await f.writeAsString(
         'rode flutter analyze antes de commitar\nuse logs\n',

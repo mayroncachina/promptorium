@@ -27,6 +27,7 @@ void main() {
 
   Future<void> initRepo() async {
     await run(['init', '-q', '-b', 'main']);
+    await run(['config', 'core.autocrlf', 'false']);
     await run(['config', 'user.email', 't@t']);
     await run(['config', 'user.name', 't']);
     await run(['add', '.']);

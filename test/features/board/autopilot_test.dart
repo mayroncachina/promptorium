@@ -40,6 +40,7 @@ void main() {
     repo = '${tmp.path}/repo';
     Directory('$repo/specs').createSync(recursive: true);
     await gitIn(repo, ['init', '-q', '-b', 'main']);
+    await gitIn(repo, ['config', 'core.autocrlf', 'false']);
     await gitIn(repo, ['config', 'user.email', 't@t']);
     await gitIn(repo, ['config', 'user.name', 't']);
     for (final (code, deps) in [
