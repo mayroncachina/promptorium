@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/fs/trash.dart';
 import '../../core/git/git_root.dart';
 import '../../core/git/git_service.dart';
 import '../../core/git/repo_setup.dart';
@@ -415,27 +416,19 @@ ProjectConfig initialConfig(
   return c;
 }
 
-/// Moves a folder to the desktop trash (recoverable). Overridden in tests.
+/// Moves a folder to the system trash (recoverable; SPEC-133). Overridden
+/// in tests.
 typedef TrashFolder = Future<void> Function(String path);
 
-Future<void> _gioTrash(String path) async {
-  final ProcessResult r;
+Future<void> _systemTrash(String path) async {
   try {
-    r = await Process.run('gio', ['trash', '--', path]);
-  } on ProcessException catch (e) {
-    throw ProjectException(
-      'Não foi possível mover para a lixeira (gio não encontrado): '
-      '${e.message}',
-    );
-  }
-  if (r.exitCode != 0) {
-    throw ProjectException(
-      'Não foi possível mover para a lixeira: ${'${r.stderr}'.trim()}',
-    );
+    await moveToTrash(path);
+  } on TrashException catch (e) {
+    throw ProjectException(e.message);
   }
 }
 
-final trashFolderProvider = Provider<TrashFolder>((ref) => _gioTrash);
+final trashFolderProvider = Provider<TrashFolder>((ref) => _systemTrash);
 
 /// Folders "Apagar projeto" refuses to trash: `/`, the home folder and its
 /// parents, and relative paths.

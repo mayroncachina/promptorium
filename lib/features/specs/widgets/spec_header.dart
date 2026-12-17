@@ -10,6 +10,7 @@ import '../../sessions/widgets/session_style.dart';
 import '../spec_file.dart' show plannedLabel, specStatusLabel;
 import 'agent_origin.dart' show AgentCreatedChip;
 import 'spec_action_banner.dart' show ActionSpinner;
+import '../../../core/fs/trash.dart';
 
 /// Editor modes of the spec (SPEC-024 R2) and the prototype of the screens
 /// (SPEC-022 R1).
@@ -267,7 +268,9 @@ List<SpecAction> _specHeaderActions(SpecHeaderState s) {
         label: 'Excluir…',
         icon: Icons.delete_outline,
         emphasis: SpecActionEmphasis.menu,
-        tooltip: 'Manda o arquivo da spec para a lixeira (pede confirmação).',
+        tooltip:
+            'Manda o arquivo da spec para a ${trashName()} (pede '
+            'confirmação).',
         onTap: s.onDelete,
         destructive: true,
       ),
