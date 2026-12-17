@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/claude/claude_cli.dart' show claudeExecutableProvider;
+import '../../core/claude/managed_hooks.dart' show foundPython, pythonAvailable;
 import '../../core/clipboard/clipboard_image.dart';
 import '../../core/fs/project_paths.dart';
 import '../../core/git/git_root.dart' show InvalidWorkspaceFolder, expandHome;
@@ -23,7 +25,7 @@ import '../../core/process/platform_process.dart';
 
 /// The items of the panel, in display order. [clipboard] is optional: it
 /// never blocks (SPEC-083 R2).
-enum EnvKind { git, claude, host, folder, clipboard }
+enum EnvKind { git, claude, host, folder, shell, python, clipboard }
 
 /// The mark of an item. Red blocks, amber only warns (R1, R15).
 enum EnvState {
@@ -55,6 +57,12 @@ enum EnvProblem {
 
   /// No `wl-paste` / `xclip`: images cannot be pasted (SPEC-083 R2).
   clipboardMissing,
+
+  /// Windows without Git Bash: the commands run in `cmd` (SPEC-132 R1).
+  shellFallback,
+
+  /// No Python 3: the app's hooks stay off (SPEC-132 R2).
+  pythonMissing,
   timeout,
 }
 
@@ -163,6 +171,8 @@ String envTitle(EnvKind kind, [Hosting hosting = Hosting.github]) =>
       EnvKind.host =>
         hosting == Hosting.gitlab ? 'GitLab (glab)' : 'GitHub (gh)',
       EnvKind.folder => 'Pasta',
+      EnvKind.shell => 'Shell dos comandos',
+      EnvKind.python => 'Python 3 (hooks)',
       EnvKind.clipboard => 'Colar imagens (opcional)',
     };
 
@@ -264,6 +274,12 @@ abstract class EnvironmentProbe {
   /// `wl-paste` (Wayland) or `xclip` (X11), to paste images in "Nova
   /// spec" (SPEC-083 R2). Optional: amber at most.
   Future<EnvItem> clipboard();
+
+  /// The shell of gates, tests and scripts (SPEC-132 R1).
+  Future<EnvItem> shell();
+
+  /// The Python 3 of the hooks (SPEC-132 R2).
+  Future<EnvItem> python();
 }
 
 /// The real probe: git through [RepoSetup], Claude through
@@ -283,7 +299,12 @@ class SystemEnvironmentProbe implements EnvironmentProbe {
   Future<EnvItem> claude({bool refresh = false}) async {
     final p = providerAvailabilityProvider('claude');
     if (refresh) _ref.invalidate(p);
-    return claudeItem(await _ref.read(p.future));
+    final a = await _ref.read(p.future);
+    String? path;
+    try {
+      path = findExecutable(_ref.read(claudeExecutableProvider));
+    } catch (_) {}
+    return claudeItem(a, origin: claudeOrigin(path));
   }
 
   @override
@@ -307,6 +328,87 @@ class SystemEnvironmentProbe implements EnvironmentProbe {
   @override
   Future<EnvItem> clipboard() =>
       checkClipboard(_ref.read(clipboardImageReaderProvider));
+
+  @override
+  Future<EnvItem> shell() async => shellItem(platformShell());
+
+  @override
+  Future<EnvItem> python() => checkPython();
+}
+
+/// The "Shell dos comandos" item (SPEC-132 R1): bash on Linux; Git Bash on
+/// Windows, or `cmd` with a warning and the Git for Windows command.
+EnvItem shellItem(PlatformShell shell, {bool? windows}) {
+  const title = 'Shell dos comandos';
+  final win = windows ?? Platform.isWindows;
+  if (!win || shell.label == 'Git Bash') {
+    return EnvItem(
+      EnvKind.shell,
+      EnvState.ok,
+      title: title,
+      line: win ? '${shell.label} · ${shell.executable}' : shell.label,
+    );
+  }
+  return EnvItem(
+    EnvKind.shell,
+    EnvState.warning,
+    title: title,
+    line:
+        'Sem Git Bash: gates e scripts rodam no cmd, e comandos escritos '
+        'para bash podem falhar.',
+    problem: EnvProblem.shellFallback,
+    command: installCommand('git', windows: win),
+  );
+}
+
+/// The "Python 3 (hooks)" item (SPEC-132 R2): a warning, never a block. On
+/// Windows the Store shortcut does not count (SPEC-128 R9a).
+Future<EnvItem> checkPython({
+  Future<bool> Function()? available,
+  String? Function()? found,
+  bool? windows,
+}) async {
+  const title = 'Python 3 (hooks)';
+  final ok = await (available ?? pythonAvailable)();
+  if (ok) {
+    final path = (found ?? () => foundPython)();
+    return EnvItem(
+      EnvKind.python,
+      EnvState.ok,
+      title: title,
+      line: path == null ? 'python3 encontrado' : '$path encontrado',
+    );
+  }
+  return EnvItem(
+    EnvKind.python,
+    EnvState.warning,
+    title: title,
+    line:
+        'Não encontrado: os hooks do app (Vigia de segredos e permissões '
+        'por níveis) ficam desligados.',
+    problem: EnvProblem.pythonMissing,
+    command: installCommand('python', windows: windows),
+  );
+}
+
+/// Where the Claude Code at [path] was installed from (SPEC-132 R4), so the
+/// person knows how to update it. Null when it is not clear.
+String? claudeOrigin(String? path) {
+  if (path == null) return null;
+  final x = path.replaceAll(r'\', '/').toLowerCase();
+  if (x.contains('/winget/')) return 'winget';
+  if (x.contains('/npm/') ||
+      x.contains('node_modules') ||
+      x.endsWith('.cmd') ||
+      x.contains('/nvm/') ||
+      x.contains('/.npm-global/')) {
+    return 'npm';
+  }
+  if (x.contains('homebrew') || x.contains('linuxbrew')) return 'Homebrew';
+  if (x.contains('/.local/bin/') || x.contains('/.claude/local/')) {
+    return 'instalador nativo';
+  }
+  return null;
 }
 
 /// The optional clipboard item (SPEC-083 R2).
@@ -375,7 +477,7 @@ Future<EnvItem> checkGit(RepoSetup setup, String folder) async {
 }
 
 /// The Claude Code item from the provider check (R1, R3, R8).
-EnvItem claudeItem(ProviderAvailability a) {
+EnvItem claudeItem(ProviderAvailability a, {String? origin}) {
   const title = 'Claude Code';
   switch (a.status) {
     case ProviderStatus.ready:
@@ -388,6 +490,7 @@ EnvItem claudeItem(ProviderAvailability a) {
           ?a.version,
           'logado',
           plan == null ? 'chave de API' : 'plano ${planLabel(plan)}',
+          if (origin != null) 'via $origin',
         ].join(' · '),
         subscriptionType: plan,
       );
@@ -541,7 +644,7 @@ Future<EnvItem> checkFolder(
       EnvProblem.folderBadName,
     );
   }
-  final path = base == '/' ? '/$n' : '$base/$n';
+  final path = base == '/' ? '/$n' : localPath().join(base, n);
   final kind = await FileSystemEntity.type(path);
   if (kind == FileSystemEntityType.notFound) {
     return EnvItem(
@@ -549,6 +652,7 @@ Future<EnvItem> checkFolder(
       EnvState.ok,
       title: 'Pasta',
       line: '$shown é gravável · $n ainda não existe',
+      note: longPathNote(path),
     );
   }
   if (kind != FileSystemEntityType.directory) {
@@ -564,6 +668,14 @@ Future<EnvItem> checkFolder(
   }
   return red('$n já existe e tem arquivos.', EnvProblem.folderBusy);
 }
+
+/// Windows: past ~200 characters, files of the project (and of its
+/// worktrees) can pass the 260 limit (SPEC-132 R6). Null elsewhere.
+String? longPathNote(String path, {bool? windows}) =>
+    (windows ?? Platform.isWindows) && path.length > 200
+    ? 'Caminho longo (${path.length} caracteres): arquivos do projeto podem '
+          'passar do limite de 260 do Windows. Prefira uma pasta mais curta.'
+    : null;
 
 /// What the panel checks: the form's folder, name and remote.
 @immutable
@@ -603,9 +715,14 @@ class EnvironmentChecker extends ChangeNotifier {
     this.probe, {
     this.limit = const Duration(seconds: 5),
     this.debounce = const Duration(milliseconds: 300),
-  });
+    bool? windows,
+  }) : windows = windows ?? Platform.isWindows;
 
   final EnvironmentProbe probe;
+
+  /// Windows has no "Colar imagens" item: the clipboard is read without an
+  /// external tool there (SPEC-132 R5).
+  final bool windows;
   final Duration limit;
   final Duration debounce;
 
@@ -632,7 +749,9 @@ class EnvironmentChecker extends ChangeNotifier {
     _run(EnvKind.claude, refreshClaude: refreshClaude);
     _syncHost(run: true);
     _run(EnvKind.folder);
-    _run(EnvKind.clipboard);
+    _run(EnvKind.shell);
+    _run(EnvKind.python);
+    if (!windows) _run(EnvKind.clipboard);
   }
 
   /// The form changed: Pasta and the hosting run again after [debounce].
@@ -702,6 +821,8 @@ class EnvironmentChecker extends ChangeNotifier {
       EnvKind.claude => probe.claude(refresh: refreshClaude),
       EnvKind.host => probe.host(i.hosting, i.hostname!, gitCwd(i.parent)),
       EnvKind.folder => probe.folder(i.parent, i.name),
+      EnvKind.shell => probe.shell(),
+      EnvKind.python => probe.python(),
       EnvKind.clipboard => probe.clipboard(),
     };
     EnvItem unverified(String line) => EnvItem(

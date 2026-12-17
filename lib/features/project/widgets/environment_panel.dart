@@ -161,8 +161,8 @@ class _EnvironmentPanelState extends ConsumerState<EnvironmentPanel> {
         children.add(_identityFix());
       case EnvProblem.gitMissing:
         children.add(
-          const _Hint(
-            'Instale o git (sudo apt install git) e verifique de '
+          _Hint(
+            'Instale o git (${installCommand('git')}) e verifique de '
             'novo.',
           ),
         );
@@ -185,6 +185,7 @@ class _EnvironmentPanelState extends ConsumerState<EnvironmentPanel> {
                 : () => _open(item.installUrl!),
           ),
         );
+        if (installCommand(cli) case final c?) children.add(_Hint('Ou: $c'));
       case EnvProblem.claudeLogin || EnvProblem.hostLogin:
         final command = item.command!;
         final short = command.split(' --').first;
@@ -219,6 +220,10 @@ class _EnvironmentPanelState extends ConsumerState<EnvironmentPanel> {
         }
       case EnvProblem.clipboardMissing:
         children.add(_Hint('Para colar imagens, instale: ${item.command}'));
+      case EnvProblem.shellFallback || EnvProblem.pythonMissing:
+        if (item.command case final c?) {
+          children.add(_Hint('Para instalar: $c'));
+        }
       case EnvProblem.timeout || null:
         break;
     }
