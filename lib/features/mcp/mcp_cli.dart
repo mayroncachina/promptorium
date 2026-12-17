@@ -386,8 +386,12 @@ Future<ProcessResult> _defaultRunner(
     arguments,
     workingDirectory: workingDirectory,
   );
-  final out = p.stdout.transform(utf8.decoder).join();
-  final err = p.stderr.transform(utf8.decoder).join();
+  final out = p.stdout
+      .transform(const Utf8Decoder(allowMalformed: true))
+      .join();
+  final err = p.stderr
+      .transform(const Utf8Decoder(allowMalformed: true))
+      .join();
   final int code;
   try {
     code = timeout == null

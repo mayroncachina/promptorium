@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/dev/preview_browser.dart';
 import 'session_manager.dart';
+import '../../core/process/process_runner.dart' show lenientUtf8;
 
 /// Marks the preview page: any change of its DOM (a hot reload) sets the
 /// flag. A full reload clears the mark.
@@ -73,13 +74,18 @@ class PreviewReloader {
 
 /// `git status --porcelain` and HEAD of [worktree].
 Future<String> worktreeSnapshot(String worktree) async {
-  final status = await Process.run('git', [
-    '-C',
-    worktree,
-    'status',
-    '--porcelain',
-  ]);
-  final head = await Process.run('git', ['-C', worktree, 'rev-parse', 'HEAD']);
+  final status = await Process.run(
+    'git',
+    ['-C', worktree, 'status', '--porcelain'],
+    stdoutEncoding: lenientUtf8,
+    stderrEncoding: lenientUtf8,
+  );
+  final head = await Process.run(
+    'git',
+    ['-C', worktree, 'rev-parse', 'HEAD'],
+    stdoutEncoding: lenientUtf8,
+    stderrEncoding: lenientUtf8,
+  );
   return '${head.stdout}\n${status.stdout}';
 }
 

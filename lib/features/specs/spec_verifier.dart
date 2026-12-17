@@ -10,6 +10,7 @@ import '../../core/providers/structured_run.dart';
 import '../../data/providers.dart';
 import 'spec_service.dart';
 import '../../core/fs/user_home.dart';
+import '../../core/process/process_runner.dart' show lenientUtf8;
 
 String specDigest(String text) => sha256.convert(utf8.encode(text)).toString();
 
@@ -143,7 +144,13 @@ Future<String> repositoryFingerprint(Workspace ws) async =>
 
 Future<RepositoryState> repositoryState(Workspace ws) async {
   Future<String> git(List<String> args) async {
-    final r = await Process.run('git', args, workingDirectory: ws.path);
+    final r = await Process.run(
+      'git',
+      args,
+      workingDirectory: ws.path,
+      stdoutEncoding: lenientUtf8,
+      stderrEncoding: lenientUtf8,
+    );
     if (r.exitCode != 0) {
       throw const SpecException(
         'Não foi possível registrar o estado do repositório.',
