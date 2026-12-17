@@ -271,9 +271,27 @@ List<String> buildMcpAddArgs(McpAddRequest r) {
     ],
     '--',
     r.name,
-    target,
-    if (stdio) ...r.args,
+    ...(stdio ? windowsMcpCommand(target, r.args) : [target]),
   ];
+}
+
+/// The node launchers of Windows (`npx`, `npm`…) are `.cmd` files, which a
+/// server started without a shell cannot run: Claude Code and Codex need
+/// `cmd /c npx …` there (SPEC-138). Elsewhere, or when the command already
+/// goes through `cmd`, [command] and [args] are returned as they are.
+List<String> windowsMcpCommand(
+  String command,
+  List<String> args, {
+  bool? windows,
+}) {
+  if (!(windows ?? Platform.isWindows)) return [command, ...args];
+  final base = command.split(RegExp(r'[/\\]')).last.toLowerCase();
+  if (base == 'cmd' || base == 'cmd.exe') return [command, ...args];
+  final name = base.replaceFirst(RegExp(r'\.(cmd|bat)$'), '');
+  const launchers = {'npx', 'npm', 'pnpm', 'pnpx', 'yarn', 'bunx'};
+  final batch = base.endsWith('.cmd') || base.endsWith('.bat');
+  if (!batch && !launchers.contains(name)) return [command, ...args];
+  return ['cmd', '/c', command, ...args];
 }
 
 /// `claude mcp remove <name> -s <scope>`.
@@ -309,8 +327,13 @@ Map<String, String> parseKeyValues(String text, {bool header = false}) {
 }
 
 /// Splits a command line (`npx -y "my pkg"`) into words: whitespace
-/// separates, single / double quotes group, backslash escapes.
-List<String> splitCommandLine(String text) {
+/// separates, single / double quotes group, backslash escapes. On Windows
+/// a backslash is a folder separator (`C:\\Users\\me\\srv.exe`) and only
+/// escapes a `"` (SPEC-138).
+List<String> splitCommandLine(String text, {bool? windows}) {
+  final win = windows ?? Platform.isWindows;
+  bool escapes(int i) =>
+      i + 1 < text.length && (!win || text[i + 1] == '"');
   final out = <String>[];
   final cur = StringBuffer();
   var inWord = false;
@@ -320,7 +343,7 @@ List<String> splitCommandLine(String text) {
     if (quote != null) {
       if (ch == quote) {
         quote = null;
-      } else if (ch == r'\' && quote == '"' && i + 1 < text.length) {
+      } else if (ch == r'\' && quote == '"' && escapes(i)) {
         cur.write(text[++i]);
       } else {
         cur.write(ch);
@@ -328,7 +351,7 @@ List<String> splitCommandLine(String text) {
     } else if (ch == '"' || ch == "'") {
       quote = ch;
       inWord = true;
-    } else if (ch == r'\' && i + 1 < text.length) {
+    } else if (ch == r'\' && escapes(i)) {
       cur.write(text[++i]);
       inWord = true;
     } else if (ch.trim().isEmpty) {

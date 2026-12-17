@@ -756,6 +756,27 @@ Future<String> linkSkillForCodex(String root, String name) async {
     throw InstructionsException('Já existe $codexRepoSkillsDir/$name.');
   }
   await link.parent.create(recursive: true);
+  if (Platform.isWindows) {
+    // Dart makes a junction for a folder on Windows, with an absolute
+    // target that the repository would carry. A real relative symlink
+    // (`mklink /D`) needs the Developer Mode (SPEC-138 R7).
+    final r = await Process.run('cmd.exe', [
+      '/d',
+      '/c',
+      'mklink',
+      '/D',
+      link.path.replaceAll('/', r'\'),
+      r'..\..\.claude\skills\' + name,
+    ]);
+    if (r.exitCode != 0) {
+      throw InstructionsException(
+        'O Windows não deixou criar o link simbólico. Ative o Modo de '
+        'Desenvolvedor (Configurações › Sistema › Para desenvolvedores) e '
+        'tente de novo.',
+      );
+    }
+    return link.path;
+  }
   await link.create('../../.claude/skills/$name');
   return link.path;
 }
@@ -769,7 +790,7 @@ String? linkedSkillDir(String root, String name) {
     final target = link.resolveSymbolicLinksSync();
     final source = Directory('$root/.claude/skills/$name')
         .resolveSymbolicLinksSync();
-    return target == source ? link.path : null;
+    return samePath(target, source) ? link.path : null;
   } catch (_) {
     return null;
   }
