@@ -185,7 +185,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('knowledge-create-dir')));
     await tester.pumpAndSettle();
     expect(
-      files.files['$_root/docs/arquitetura/README.md'],
+      await files.read('$_root/docs/arquitetura/README.md'),
       projectKnowledgeReadme,
     );
     expect(find.byKey(const ValueKey('knowledge-create-dir')), findsNothing);

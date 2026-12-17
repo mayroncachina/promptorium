@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+
+import '../../helpers/temp_dir.dart';
 import 'package:promptorium/core/process/platform_process.dart'
     show gitBashPath;
 
@@ -124,7 +126,7 @@ class FakeAiMemory {
           'HOME': home,
         };
 
-  Future<void> dispose() => root.delete(recursive: true);
+  Future<void> dispose() async => deleteTempDir(root);
 
   static String _quote(String s) => "'${s.replaceAll("'", "'\\''")}'";
 }
