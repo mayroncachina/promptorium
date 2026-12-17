@@ -247,10 +247,12 @@ void main() {
       );
       expect(byName['wt/sujo']!.protection, isNotNull);
       expect(byName['feat/mergeada']!.protection, isNull);
-      final sujo = r.worktrees.firstWhere((w) => w.path == f.wt('wt-sujo'));
+      final sujo = r.worktrees.firstWhere(
+        (w) => samePath(w.path, f.wt('wt-sujo')),
+      );
       expect(sujo.protection?.reason, 'alterações não commitadas');
       final fechado = r.worktrees.firstWhere(
-        (w) => w.path == f.wt('wt-fechado'),
+        (w) => samePath(w.path, f.wt('wt-fechado')),
       );
       expect(fechado.protection, isNull);
     });

@@ -17,6 +17,7 @@ import '../skill_repository.dart';
 import '../skills_state.dart';
 import 'skill_dialogs.dart';
 import '../../../ui/widgets/markdown/app_markdown.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// Instaladas: editor of the selected skill's SKILL.md (center) and its
 /// files, origin, usage and actions (right).
@@ -220,8 +221,8 @@ class _InstalledSkillViewState extends ConsumerState<InstalledSkillView> {
     };
     final ignored = codexIgnoredFields(e.file.keys);
     final where = e.isProject
-        ? '.claude/skills/${e.dir.split('/').last}'
-        : '~/.claude/skills/${e.dir.split('/').last}';
+        ? '.claude/skills/${pathlib.basename(e.dir)}'
+        : '~/.claude/skills/${pathlib.basename(e.dir)}';
     Widget card(String title, Widget badge, List<Widget> lines, {Key? key}) =>
         Container(
           key: key,

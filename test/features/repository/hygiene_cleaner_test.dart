@@ -156,7 +156,8 @@ void main() {
     final u = await c.undo(o);
     expect(u.errors, isEmpty);
     expect(u.branches, containsAll(['wt/fechado', 'feat/squash']));
-    expect(u.worktrees, [f.wt('wt-fechado')]);
+    expect(u.worktrees, hasLength(1));
+    expect(samePath(u.worktrees.single, f.wt('wt-fechado')), isTrue);
     expect(
       await GitService(f.repo).resolveRef('refs/heads/feat/squash'),
       squashSha,

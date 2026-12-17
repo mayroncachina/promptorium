@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../agents/agent_file.dart';
 import '../agents/agent_repository.dart' show agentHomeProvider;
 import 'skill_repository.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// Skill catalogs: GitHub repositories with one folder per skill
 /// (`<name>/SKILL.md` or `skills/<name>/SKILL.md`, + support files). Each one is cloned to
@@ -275,7 +276,7 @@ class SkillCatalog {
       if (!await root.exists()) continue;
       await for (final d in root.list()) {
         if (d is! Directory) continue;
-        final name = d.path.split('/').last;
+        final name = pathlib.basename(d.path);
         if (name.startsWith('.') || (base.isEmpty && name == 'skills')) {
           continue;
         }

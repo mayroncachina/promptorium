@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +36,12 @@ InstructionProposalHunk hunk(
 Future<String> repo(Directory tmp) async {
   final root = tmp.path;
   Future<void> git(List<String> args) async {
-    final r = await Process.run('git', ['-C', root, ...args]);
+    final r = await Process.run(
+      'git',
+      ['-C', root, ...args],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
     if (r.exitCode != 0) fail('git ${args.join(' ')}: ${r.stderr}');
   }
 
@@ -54,7 +60,8 @@ Future<String> repo(Directory tmp) async {
 }
 
 Future<String> gitOut(String root, List<String> args) async =>
-    '${(await Process.run('git', ['-C', root, ...args])).stdout}'.trim();
+    '${(await Process.run('git', ['-C', root, ...args], stdoutEncoding: utf8)).stdout}'
+        .trim();
 
 void main() {
   group('applyHunkText', () {

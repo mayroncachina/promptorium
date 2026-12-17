@@ -7,6 +7,7 @@ import '../../core/providers/instructions_files.dart';
 import '../../core/providers/workspace_assets.dart';
 import '../project/project_config.dart';
 import 'interview_data.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// Applying the proposal of the interview (SPEC-113 R19–R21): the accepted
 /// trechos go into the root `AGENTS.md` / `CLAUDE.md` through the safe write
@@ -408,7 +409,7 @@ Future<bool> citedPathExists(String root, String path) async {
     }
     for (final e in children) {
       seen++;
-      final name = e.path.split('/').last;
+      final name = pathlib.basename(e.path);
       final r = rel.isEmpty ? name : '$rel/$name';
       if (hit(r)) return true;
       if (e is Directory && !_skipDirs.contains(name)) {

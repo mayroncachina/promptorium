@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/db/enums.dart';
 import '../agents/agent_file.dart';
 import '../agents/agent_repository.dart' show agentHomeProvider;
+import 'package:path/path.dart' as pathlib;
 
 export '../../data/db/enums.dart' show AgentScope;
 
@@ -107,7 +108,7 @@ class SkillEntry {
   final String hash;
   final SkillOrigin? origin;
 
-  String get name => file.name ?? dir.split('/').last;
+  String get name => file.name ?? pathlib.basename(dir);
   String get description => file.description ?? '';
   String get skillMdPath => '$dir/SKILL.md';
   bool get isProject => scope == AgentScope.project;
