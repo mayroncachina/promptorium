@@ -11,6 +11,7 @@ import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/review/review_host.dart';
 
 import '../../core/git/repo_setup_test.dart' show gitRun;
+import '../../helpers/platform_tools.dart';
 
 /// A probe whose answers the test sets; each call waits on [gate] when set.
 class FakeProbe implements EnvironmentProbe {
@@ -107,7 +108,7 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('promptorium-env-'));
   tearDown(() {
     // Undo a chmod of the "no permission" case.
-    Process.runSync('chmod', ['-R', 'u+w', tmp.path]);
+    chmodSync('u+w', tmp.path, recursive: true);
     tmp.deleteSync(recursive: true);
   });
 
@@ -369,7 +370,7 @@ void main() {
 
       // No permission to write (skipped when running as root).
       final ro = Directory('${tmp.path}/ro')..createSync();
-      Process.runSync('chmod', ['555', ro.path]);
+      chmodSync('555', ro.path);
       final canWrite = () {
         try {
           File('${ro.path}/t').writeAsStringSync('');

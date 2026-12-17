@@ -6,6 +6,8 @@ import 'package:promptorium/core/claude/managed_hooks.dart';
 import 'package:promptorium/core/process/platform_process.dart'
     show platformShell;
 
+import '../../helpers/platform_tools.dart';
+
 void main() {
   group('rules', () {
     final rules = blockRules(
@@ -65,7 +67,7 @@ void main() {
   group('script (python3)', () {
     late Directory tmp;
     late ManagedHooks hooks;
-    final hasPython = Process.runSync('which', ['python3']).exitCode == 0;
+    final hasPython = python3 != null;
 
     setUp(() {
       tmp = Directory.systemTemp.createTempSync('promptorium-hooks-');
@@ -74,7 +76,8 @@ void main() {
     tearDown(() => tmp.deleteSync(recursive: true));
 
     Future<String> runHook(Map<String, Object?> event) async {
-      final p = await Process.start('python3', [
+      final p = await Process.start(python3!.first, [
+        ...python3!.skip(1),
         '${hooks.dirOf('s1')}/promptorium_hook.py',
       ]);
       p.stdin.write(jsonEncode(event));
@@ -212,7 +215,8 @@ void main() {
           'tool_name': 'Bash',
           'tool_input': {'command': 'git push -f'},
         });
-        final codex = await Process.start('python3', [
+        final codex = await Process.start(python3!.first, [
+          ...python3!.skip(1),
           '${hooks.dirOf('s1')}/promptorium_hook.py',
           '--provedor',
           'codex',

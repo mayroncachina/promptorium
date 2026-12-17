@@ -7,9 +7,14 @@ import 'package:promptorium/core/secrets/secret_rules.dart';
 
 import '../git/git_test_utils.dart';
 import '../secrets/fake_secrets.dart';
+import '../../helpers/platform_tools.dart';
 
 /// SPEC-085 R1, R16: the Vigia de segredos branch of the app's hook.
 void main() {
+  if (python3 == null) {
+    test('script dos hooks', () {}, skip: noPython);
+    return;
+  }
   late Directory tmp;
   late String repo;
   late ManagedHooks hooks;
@@ -39,7 +44,8 @@ void main() {
 
   /// Runs the hook for a Bash [command] in [cwd]; returns its stdout.
   Future<String> run(String command, {String? cwd}) async {
-    final p = await Process.start('python3', [
+    final p = await Process.start(python3!.first, [
+      ...python3!.skip(1),
       '${hooks.dirOf('s1')}/promptorium_hook.py',
     ], workingDirectory: cwd ?? repo);
     p.stdin.add(

@@ -7,10 +7,15 @@ import 'package:promptorium/core/secrets/secret_rules.dart';
 import 'package:promptorium/core/secrets/secret_scanner.dart';
 
 import 'fake_secrets.dart';
+import '../../helpers/platform_tools.dart';
 
 /// SPEC-085 R13: the Dart scanner and the Python branch of the hook read
 /// the same rules and give the same findings on a corpus.
 void main() {
+  if (python3 == null) {
+    test('script dos hooks', () {}, skip: noPython);
+    return;
+  }
   late Directory tmp;
   late String script;
 
@@ -112,7 +117,8 @@ void main() {
         ignored: ignored,
         waivers: waivers,
       );
-      final p = await Process.start('python3', [
+      final p = await Process.start(python3!.first, [
+        ...python3!.skip(1),
         script,
         '--scan',
         cfgFile.path,

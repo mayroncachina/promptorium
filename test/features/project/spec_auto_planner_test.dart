@@ -25,6 +25,7 @@ import 'package:promptorium/features/specs/spec_service.dart';
 import '../../core/git/repo_setup_test.dart' show gitRun;
 import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
+import '../../helpers/platform_tools.dart';
 
 /// A valid answer for [text]: its requirements with the text refined.
 Map<String, Object?> answerFor(
@@ -356,7 +357,7 @@ void main() {
       File('${ws.path}/.git/hooks/pre-commit')
         ..writeAsStringSync('#!/bin/sh\necho recusado >&2\nexit 1\n')
         ..createSync();
-      await Process.run('chmod', ['+x', '${ws.path}/.git/hooks/pre-commit']);
+      await chmod('+x', '${ws.path}/.git/hooks/pre-commit');
       await planner().start(ws, out.specs);
       expect(queue().commitError, isNotNull);
       expect(queue().phase, AutoPlanPhase.finished);

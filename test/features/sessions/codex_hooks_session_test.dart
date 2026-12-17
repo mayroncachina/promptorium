@@ -17,11 +17,12 @@ import '../../core/codex/fake_codex.dart';
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import 'session_test_utils.dart';
+import '../../helpers/platform_tools.dart';
 
 /// SPEC-103: the app's hooks in Codex sessions — injection by `-c`, the
 /// state from `hooks/list`, the activity and the post-turn substitutes.
 void main() {
-  final hasPython = Process.runSync('which', ['python3']).exitCode == 0;
+  final hasPython = python3 != null;
   late Directory tmp;
   late String root;
   late List<FakeCodex> servers;
@@ -258,7 +259,8 @@ void main() {
 
   /// Runs the session's script as the Codex would.
   Future<int> runScript(String id, Map<String, Object?> event) async {
-    final p = await Process.start('python3', [
+    final p = await Process.start(python3!.first, [
+      ...python3!.skip(1),
       '${hooks.dirOf(id)}/promptorium_hook.py',
       '--provedor',
       'codex',

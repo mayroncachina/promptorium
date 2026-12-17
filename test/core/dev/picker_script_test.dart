@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/dev/picker_script.dart';
+import '../../helpers/platform_tools.dart';
 
 /// A small DOM in plain JavaScript: elements, attributes, events and the
 /// selectors the picker writes (`#id`, `tag`, `.class`, `[attr=v]`,
@@ -182,8 +183,7 @@ console.log(JSON.stringify(out));
 ''';
 
 Future<Map<String, dynamic>?> _run(String host) async {
-  final node = await Process.run('which', ['node']);
-  if (node.exitCode != 0) return null;
+  if (!hasTool('node')) return null;
   final dir = Directory.systemTemp.createTempSync('picker_');
   addTearDown(() => dir.deleteSync(recursive: true));
   final opts = jsonEncode({

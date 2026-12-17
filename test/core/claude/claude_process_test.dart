@@ -8,6 +8,7 @@ import 'package:promptorium/core/claude/claude_event.dart';
 import 'package:promptorium/core/claude/claude_process.dart';
 
 import 'claude_event_test.dart' show permissionRequestLine;
+import '../../helpers/platform_tools.dart';
 
 /// In-memory [Process]: tests push stdout/stderr lines and read stdin.
 class FakeProcess implements Process {
@@ -347,7 +348,7 @@ void main() {
       const ClaudeOptions(),
       workingDirectory: Directory.systemTemp.path,
       starter: (exe, args, {workingDirectory, environment}) =>
-          Process.start('sh', ['-c', script]),
+          Process.start(shExecutable, ['-c', script]),
     );
 
     test('stderr fechando antes do stdout não espera os 2 s nem loga "stdout '

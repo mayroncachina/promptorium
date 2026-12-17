@@ -31,6 +31,7 @@ import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
 import '../board/spec_runner_test.dart' as steps_test show resultLine;
 import '../tasks/task_rules_test.dart' show resultLine;
+import '../../helpers/platform_tools.dart';
 
 /// `which` / `gh` simulated; everything else runs for real.
 class FakeCommands {
@@ -141,7 +142,7 @@ void main() {
       'UTF-8 with replacement', () async {
     final c = ProviderContainer();
     addTearDown(c.dispose);
-    final r = await c.read(commandRunnerProvider)('sh', [
+    final r = await c.read(commandRunnerProvider)(shExecutable, [
       '-c',
       r"printf 'a\377b'; printf 'c\376d' >&2",
     ]);
@@ -648,7 +649,7 @@ void main() {
       final before = (await gitIn(repo, ['rev-parse', 'HEAD'])).trim();
       final hook = File('$repo/.git/hooks/pre-commit')
         ..writeAsStringSync('#!/bin/sh\nexit 1\n');
-      await Process.run('chmod', ['+x', hook.path]);
+      await chmod('+x', hook.path);
       await expectLater(
         e.review.merge(
           e.sessionId,
@@ -721,7 +722,7 @@ void main() {
         // The merge deletes the previous branch (post-merge hook on the root).
         final hook = File('$repo/.git/hooks/post-merge')
           ..writeAsStringSync('#!/bin/sh\ngit branch -D outra\n');
-        await Process.run('chmod', ['+x', hook.path]);
+        await chmod('+x', hook.path);
         final result = await e.review.merge(
           e.sessionId,
           options: const MergeOptions(switchBase: true, stash: true),
@@ -797,7 +798,7 @@ void main() {
       final e = await setUpSession();
       final hook = File('$repo/.git/hooks/pre-commit')
         ..writeAsStringSync('#!/bin/sh\nexit 1\n');
-      await Process.run('chmod', ['+x', hook.path]);
+      await chmod('+x', hook.path);
       await expectLater(
         e.review.merge(e.sessionId),
         throwsA(isA<ReviewException>()),
@@ -2158,7 +2159,7 @@ void specReviewTests() {
     final (c, id) = await specInReview();
     final hook = File('$repo/.git/hooks/pre-commit')
       ..writeAsStringSync('#!/bin/sh\nexit 1\n');
-    await Process.run('chmod', ['+x', hook.path]);
+    await chmod('+x', hook.path);
     final r = await c
         .read(reviewServiceProvider)
         .merge(id, options: const MergeOptions(skipHooks: true));

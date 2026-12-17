@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/fs/dir_watcher.dart';
 import 'package:promptorium/core/process/orphans.dart';
 import 'package:promptorium/features/code/worktree_files.dart';
+import '../helpers/platform_tools.dart';
 
 void main() {
   test('orphans: only a claude of that session is ended', () {
@@ -62,7 +63,7 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('promptorium-atomic-');
     addTearDown(() => tmp.deleteSync(recursive: true));
     final f = File('${tmp.path}/run.sh')..writeAsStringSync('echo 1\n');
-    await Process.run('chmod', ['755', f.path]);
+    await chmod('755', f.path);
     final files = WorktreeFiles(tmp.path);
     await files.write('run.sh', 'echo 2\n');
     expect(f.readAsStringSync(), 'echo 2\n');
