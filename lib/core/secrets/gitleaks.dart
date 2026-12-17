@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'secret_rules.dart';
 import 'secret_scanner.dart';
+import '../fs/user_home.dart';
 
 /// Lowest gitleaks the app uses (SPEC-085 R13).
 const gitleaksMinVersion = (8, 18);
@@ -46,8 +47,8 @@ List<SecretFinding> gitleaksFindings(
     return const [];
   }
   if (j is! List) return const [];
-  String rel(String p) => prefix.isNotEmpty && p.startsWith(prefix)
-      ? p.substring(prefix.length)
+  String rel(String p) => prefix.isNotEmpty && pathWithin(prefix, p)
+      ? relativeWithin(prefix, p)!
       : p;
   return [
     for (final e in j)

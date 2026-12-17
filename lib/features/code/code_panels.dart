@@ -12,6 +12,7 @@ import '../../core/process/shell_runner.dart';
 import '../../ui/theme/tokens.dart';
 import '../project/project_config.dart';
 import '../sessions/widgets/session_style.dart';
+import '../../core/fs/user_home.dart';
 
 // --- Problemas ---------------------------------------------------------------------
 
@@ -41,8 +42,7 @@ class Problem {
 /// (`info • mensagem • lib/a.dart:12:5 • regra`). Absolute paths under
 /// [root] become relative.
 List<Problem> parseProblems(String output, String root) {
-  String rel(String p) =>
-      p.startsWith('$root/') ? p.substring(root.length + 1) : p;
+  String rel(String p) => relativeOrSelf(root, p).replaceAll('\\', '/');
   String sev(String s) {
     final l = s.toLowerCase();
     if (l.contains('warn') || l.contains('aviso')) return 'aviso';
@@ -565,7 +565,7 @@ List<SearchHit> parseRipgrepJson(String out, String root) {
     final d = j['data'];
     if (d is! Map) continue;
     var path = '${(d['path'] as Map?)?['text'] ?? ''}';
-    if (path.startsWith('$root/')) path = path.substring(root.length + 1);
+    path = relativeOrSelf(root, path).replaceAll('\\', '/');
     if (path.startsWith('./')) path = path.substring(2);
     hits.add(
       SearchHit(

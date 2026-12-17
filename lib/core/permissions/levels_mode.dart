@@ -4,8 +4,6 @@
 /// permitir neste projeto".
 library;
 
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
@@ -17,6 +15,7 @@ import 'command_checker.dart';
 import 'permission_level.dart';
 import 'permission_rules_store.dart';
 import 'shell_parse.dart';
+import '../fs/user_home.dart';
 
 /// Whether the session [sessionId] runs in the "Por níveis" access mode
 /// (R6): the single place the screens ask it. The session row keeps the
@@ -32,7 +31,7 @@ final usesPermissionLevelsProvider = Provider.family<bool, String>(
 );
 
 /// The user's home (for `~`, `~/.ssh`…).
-String permissionHome() => Platform.environment['HOME'] ?? '/';
+String permissionHome() => homeDirOrNull() ?? '/';
 
 /// The classifier context of a session in [workspace]: its folder (root
 /// or worktree), branch, the project's `config.yml`, the person's levels
@@ -79,7 +78,7 @@ Future<PermissionContext> loadPermissionContext(
   final project = root ?? cwd;
   return PermissionContext(
     sessionDir: cwd,
-    home: Platform.environment['HOME'] ?? '',
+    home: homeDirOrNull() ?? '',
     sessionBranch: branch,
     mainBranch: baseBranch ?? 'main',
     config: ProjectConfig.loadSync(project),

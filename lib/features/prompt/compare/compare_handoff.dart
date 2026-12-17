@@ -8,6 +8,7 @@ import '../../../core/secrets/secret_scanner.dart';
 import '../../sessions/handoff/session_summary.dart' show providerWords;
 import '../../sessions/timeline.dart';
 import '../prompt_actions.dart';
+import '../../../core/fs/user_home.dart';
 
 /// The starting context of a side that cannot fork the session of the
 /// conversation (SPEC-108 R4): the app summary of "Passar o trabalho entre
@@ -162,9 +163,9 @@ List<String> citedFiles(List<TimelineItem> items, {String? root}) {
     // "@lib/a.dart?" at the end of a question.
     var p = path.replaceAll(RegExp(r'[?!]+$'), '');
     if (p.isEmpty) return;
-    if (p.startsWith('/')) {
-      if (root == null || !p.startsWith('$root/')) return;
-      p = p.substring(root.length + 1);
+    if (p.startsWith('/') || localPath().isAbsolute(p)) {
+      if (root == null || !pathWithin(root, p)) return;
+      p = relativeWithin(root, p)!;
     }
     if (!out.contains(p)) out.add(p);
   }

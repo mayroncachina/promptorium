@@ -13,6 +13,7 @@ import '../../project/project_config.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../pr_import.dart';
 import '../review_service.dart';
+import '../../../core/fs/user_home.dart';
 
 /// "Trazer PR…" (SPEC-050 R1, R4): the open PRs of the workspace, a search
 /// that also takes `#n` or the URL, and, for the PR chosen, how to start.
@@ -498,7 +499,7 @@ class _PrImportDialogState extends ConsumerState<PrImportDialog> {
                       info('Base', pr.baseRefName),
                       info(
                         'Worktree',
-                        '${base.worktreesBase}/${base.repoName}-pr-${pr.number}',
+                        localPath().join(base.worktreesBase, '${base.repoName}-pr-${pr.number}'),
                       ),
                       if (prepare.isNotEmpty) info('Preparar', prepare),
                     ],

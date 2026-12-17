@@ -22,6 +22,7 @@ import '../timeline_provider.dart';
 import '../tool_expanded.dart';
 import 'session_style.dart';
 import 'timeline_view.dart';
+import '../../../core/fs/user_home.dart';
 
 /// Layer of the Sessions screen that holds the expanded tool (SPEC-058).
 /// Put over the whole area (list, sessions, panel) in a [Stack]: it grows
@@ -273,9 +274,9 @@ final openInCodeProvider = Provider<OpenInCode>(
     final ws = ref.read(activeWorkspaceProvider);
     if (ws == null) return 'Nenhum workspace aberto.';
     final String rel;
-    if (path.startsWith('$worktree/')) {
-      rel = path.substring(worktree.length + 1);
-    } else if (!path.startsWith('/')) {
+    if (pathWithin(worktree, path)) {
+      rel = relativeWithin(worktree, path)!;
+    } else if (!localPath().isAbsolute(path) && !path.startsWith('/')) {
       rel = path;
     } else {
       return 'O arquivo está fora do worktree da sessão.';

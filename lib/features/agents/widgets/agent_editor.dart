@@ -10,6 +10,8 @@ import '../agent_file.dart';
 import '../agent_repository.dart';
 import 'agent_style.dart';
 import 'codex_agent_panel.dart';
+import '../../../core/fs/user_home.dart';
+import '../../../core/fs/project_paths.dart';
 
 /// Editor of one agent (mockup Agentes): Identidade, Prompt de sistema,
 /// Ferramentas, Execução and the live preview of the generated file.
@@ -194,13 +196,8 @@ class AgentEditorState extends ConsumerState<AgentEditor> {
     if (path == null) return '—';
     final home = _repo.home;
     final ws = widget.workspace?.path;
-    if (ws != null && path.startsWith('$ws/')) {
-      return path.substring(ws.length + 1);
-    }
-    if (home != null && path.startsWith('$home/')) {
-      return '~/${path.substring(home.length + 1)}';
-    }
-    return path;
+    if (ws != null && pathWithin(ws, path)) return relativeOrSelf(ws, path);
+    return home == null ? path : tildePath(path, home: home);
   }
 
   // --- actions -----------------------------------------------------------------

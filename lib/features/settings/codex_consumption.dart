@@ -19,6 +19,7 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/only_provider_tag.dart';
 import '../agents/widgets/agent_style.dart';
 import '../sessions/widgets/session_style.dart';
+import '../../core/fs/user_home.dart';
 
 /// Flow each run kind belongs to (R3), for the "Só Claude Code por
 /// enquanto" tag of the Codex tab.
@@ -421,7 +422,7 @@ class CodexStatusCard extends ConsumerWidget {
 
   /// A plain shell in the home folder: the person types `codex login`.
   static Future<void> _openTerminal(BuildContext context, WidgetRef ref) async {
-    final home = Platform.environment['HOME'] ?? Directory.current.path;
+    final home = homeDirOrNull() ?? Directory.current.path;
     final used = await ref.read(worktreeLauncherProvider).terminal(home);
     if (used == null && context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(

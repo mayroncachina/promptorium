@@ -1,15 +1,17 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../claude/claude_cli.dart'
     show ClaudeCliInfo, ClaudeCliNotFound, detectClaudeCli;
 import '../claude/claude_process.dart' show ProcessStarter;
 import '../process/process_runner.dart';
+import '../fs/user_home.dart';
 
 final codexExecutableCandidatesProvider = Provider<List<String>>((ref) {
-  final home = Platform.environment['HOME'];
-  return ['codex', if (home != null) '$home/.local/bin/codex'];
+  final home = homeDirOrNull();
+  return [
+    'codex',
+    if (home != null) localPath().join(home, '.local', 'bin', 'codex'),
+  ];
 });
 
 final codexCliInfoProvider = FutureProvider<ClaudeCliInfo?>((ref) async {

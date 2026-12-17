@@ -46,6 +46,7 @@ import 'reviewer_provider.dart' show executionProviderOf, reviewerAuthorLabel;
 import '../board/board_rules.dart';
 import '../board/widgets/gate_waived_badge.dart' show waivedItemDetail;
 import 'widgets/spec_review_panel.dart';
+import '../../core/fs/user_home.dart';
 
 export 'review_logic.dart';
 
@@ -3505,7 +3506,7 @@ class ReviewService {
           state: DebtPiggybackState.confirmed,
         ),
       ])
-        if (l.repoRoot == ws.path &&
+        if (samePath(l.repoRoot, ws.path) &&
             l.code != null &&
             l.kind == DebtKind.debt.dbName)
           l.code!,
@@ -3661,23 +3662,14 @@ class ReviewService {
     if (base.isEmpty || base.startsWith('-') || base.contains('..')) {
       return 'Branch base inválida: "$base".';
     }
-    String norm(String p) {
-      final abs = Directory(p).absolute.path;
-      final parts = <String>[];
-      for (final seg in abs.split('/')) {
-        if (seg.isEmpty || seg == '.') continue;
-        if (seg == '..') {
-          if (parts.isNotEmpty) parts.removeLast();
-        } else {
-          parts.add(seg);
-        }
-      }
-      return '/${parts.join('/')}';
-    }
-
+    // Absolute and normalized (`..` resolved), with the separators and
+    // letter case of the system (SPEC-127 R4).
+    String norm(String p) => Directory(p).absolute.path;
     final wt = norm(worktreePath), root = norm(workspacePath);
     final baseDir = norm(worktreesBase);
-    if (wt == root || !wt.startsWith('$baseDir/') || root.startsWith('$wt/')) {
+    if (samePath(wt, root) ||
+        !pathWithin(baseDir, wt) ||
+        pathWithin(wt, root)) {
       return 'O worktree da sessão ($worktreePath) não está na pasta de '
           'worktrees do Promptorium ($worktreesBase); faça o merge manualmente.';
     }

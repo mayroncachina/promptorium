@@ -36,6 +36,7 @@ import 'restore_points_section.dart';
 import 'session_activity.dart';
 import 'session_style.dart';
 import 'undo_dialog.dart';
+import '../../../core/fs/user_home.dart';
 
 /// Edit diffs of a session timeline, per snapshot.
 final _sessionDiffs = Expando<Map<String, EditDiff>>('edit diffs');
@@ -1019,9 +1020,7 @@ class ReadingCommands extends InheritedWidget {
   if (actions.isEmpty || text.contains('>')) return null;
   String rel(String? p) {
     if (p == null || p.isEmpty) return '';
-    return root != null && root.isNotEmpty && p.startsWith('$root/')
-        ? p.substring(root.length + 1)
-        : p;
+    return relativeOrSelf(root, p);
   }
 
   final words = text.split(RegExp(r'\s+'));

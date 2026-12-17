@@ -11,6 +11,7 @@ import '../board/gate_policy.dart';
 import '../bugs/bug_contract.dart'
     show BugFocus, BugSchedule, defaultBugTokenCap;
 import '../specs/spec_file.dart';
+import '../../core/fs/user_home.dart';
 
 /// Configuration of a project, kept in the repository
 /// (`.promptorium/config.yml`) so the whole team shares it:
@@ -1025,11 +1026,13 @@ class ProjectConfig {
       return q;
     }
 
+    final rel = relativeWithin(workspacePath, picked);
+    if (rel != null) return rel.isEmpty ? null : rel;
     final root = norm(workspacePath);
     final dir = norm(picked);
     if (!dir.startsWith('$root/')) return null;
-    final rel = dir.substring(root.length + 1);
-    return rel.isEmpty ? null : rel;
+    final r = dir.substring(root.length + 1);
+    return r.isEmpty ? null : r;
   }
 
   /// Reads the YAML text; unknown / invalid values fall back to the defaults.

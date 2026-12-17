@@ -16,6 +16,7 @@ import '../process/process_runner.dart';
 import '../update/update_check.dart' show appVersionProvider;
 import 'agent_provider.dart' show AgentUnavailable;
 import 'capabilities.dart';
+import '../fs/user_home.dart';
 
 /// What each provider reads of the project (SPEC-104): the instruction
 /// files (`CLAUDE.md` as the source, a generated `AGENTS.md` in plano B)
@@ -238,7 +239,7 @@ Future<InstructionFile> _fileInfo(String root, File f) async {
     lines = '\n'.allMatches(await f.readAsString()).length;
   } catch (_) {}
   return InstructionFile(
-    path: f.path.substring(root.length + 1),
+    path: relativeOrSelf(root, f.path),
     size: stat.size,
     modified: stat.modified,
     lines: lines,
@@ -713,7 +714,7 @@ final codexSkillsProvider = FutureProvider.autoDispose
         return const CodexSkillsUnavailable('Codex indisponível');
       }
       final caps = ref.read(codexCapabilitiesProvider);
-      final home = Platform.environment['HOME'];
+      final home = homeDirOrNull();
       final roots = caps.supports(ProviderCapability.skillsExtraRoots)
           ? codexSkillRoots(workspacePath, home: home)
           : const <String>[];

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
+import '../fs/user_home.dart';
 
 /// Plugins and MCP servers of the user that the app's Claude runs leave out
 /// (SPEC-017 R2): a `--settings` with `enabledPlugins: {id: false}` and
@@ -143,7 +144,7 @@ final runExtensionsProvider = Provider<RunExtensions>((ref) {
 
 /// Folder of the files the app passes in `--settings`.
 final runSettingsDirProvider = Provider<String>(
-  (ref) => '${Platform.environment['HOME'] ?? ''}/.promptorium/run',
+  (ref) => localPath().join(userHome(), '.promptorium', 'run'),
 );
 
 /// Writes [json] to `<dir>/settings-<hash>.json` (same content, same file:

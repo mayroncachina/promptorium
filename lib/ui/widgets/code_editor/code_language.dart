@@ -82,7 +82,7 @@ enum CodeLanguage {
 
   /// Language of a file by its extension / name (unknown = plain text).
   static CodeLanguage forPath(String path) {
-    final name = path.split('/').last.toLowerCase();
+    final name = path.split(RegExp(r'[/\\]')).last.toLowerCase();
     if (name == 'dockerfile' || name.startsWith('dockerfile.')) {
       return dockerfile;
     }

@@ -38,7 +38,7 @@ Future<HygieneContext> _loadContext(Ref ref) async {
     refKeys[s.id] = RefKeyInfo(
       closed: s.status == SessionStatus.merged,
       mergedAt: s.status == SessionStatus.merged ? s.endedAt : null,
-      branch: s.worktreePath == ws.path ? null : s.branch,
+      branch: samePath(s.worktreePath, ws.path) ? null : s.branch,
     );
   }
   for (final spec in specs) {

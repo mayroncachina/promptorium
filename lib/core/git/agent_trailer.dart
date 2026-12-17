@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../fs/user_home.dart';
+
 /// Marking of the commits made by the app's agent sessions (SPEC-048).
 ///
 /// With `git: marcar-commits-de-agente` on, every agent session the app
@@ -308,9 +310,9 @@ git interpret-trailers --in-place --if-exists replace \
 /// The app's hooks folder; null in tests (override with a temporary dir).
 final agentGitHooksProvider = Provider<AgentGitHooks?>((ref) {
   if (Platform.environment['FLUTTER_TEST'] == 'true') return null;
-  final home =
-      Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';
-  return AgentGitHooks('$home/.promptorium/git-hooks');
+  return AgentGitHooks(
+    localPath().join(userHome(), '.promptorium', 'git-hooks'),
+  );
 });
 
 /// `git --version` (read once per app run).

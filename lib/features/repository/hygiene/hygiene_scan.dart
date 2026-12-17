@@ -8,6 +8,8 @@ import '../../../core/git/git_service.dart';
 import '../../../core/process/process_runner.dart';
 import '../../review/merge_options.dart' show ConflictPrediction;
 import '../../review/review_service.dart' show predictMergeConflict;
+import '../../../core/fs/project_paths.dart' as paths;
+import '../../../core/fs/user_home.dart' as fs;
 
 /// Why an item can't be selected (SPEC-047 R6). It stays in the list,
 /// dimmed, with [reason].
@@ -329,27 +331,23 @@ String? specOfBranchName(String name) {
   return 'SPEC-${m.group(1)}${t == null ? '' : ' T$t'}';
 }
 
-bool samePath(String a, String b) => _norm(a) == _norm(b);
-
-String _norm(String p) =>
-    p.length > 1 && p.endsWith('/') ? p.substring(0, p.length - 1) : p;
+bool samePath(String a, String b) => fs.samePath(a, b);
 
 /// `promptorium-wt/release`: the last two folders of [path].
 String shortWorktree(String path) {
-  final parts = _norm(path).split('/').where((p) => p.isNotEmpty).toList();
+  final ctx = fs.localPath();
+  final parts = ctx
+      .split(ctx.normalize(path))
+      .where((p) => p.isNotEmpty && ctx.rootPrefix(p) != p)
+      .toList();
   return parts.length <= 2
       ? parts.join('/')
       : parts.skip(parts.length - 2).join('/');
 }
 
 /// [path] with the home folder as `~`.
-String tildePath(String path, {String? home}) {
-  final h = home ?? Platform.environment['HOME'];
-  if (h == null || h.isEmpty) return path;
-  return path == h || path.startsWith('$h/')
-      ? '~${path.substring(h.length)}'
-      : path;
-}
+String tildePath(String path, {String? home}) =>
+    paths.tildePath(path, home: home);
 
 // --- scan ----------------------------------------------------------------------
 

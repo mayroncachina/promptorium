@@ -11,6 +11,7 @@ import '../../activities/automation_pause.dart';
 import 'orchestrator_rules.dart';
 import 'quota_divert.dart';
 import 'step_plan.dart';
+import '../../../core/fs/user_home.dart';
 
 /// Reads the quotas (SPEC-097) and keeps what the desvio por cota needs
 /// between steps (SPEC-109 R5–R8), in `app_settings`: the limits reached,
@@ -147,14 +148,12 @@ class QuotaDiverter {
     try {
       final top = (await factory(path).git(['rev-parse', '--show-toplevel']))
           .trim();
-      String real(String p) =>
-          p.endsWith('/') ? p.substring(0, p.length - 1) : p;
-      if (real(top) != real(path)) {
+      if (!samePath(top, path)) {
         return '$path não é a raiz de um worktree';
       }
-      if (real(path) == real(root)) return 'a spec roda na raiz do projeto';
+      if (samePath(path, root)) return 'a spec roda na raiz do projeto';
       final known = await factory(root).listWorktrees();
-      if (!known.any((w) => real(w.path) == real(path) && !w.prunable)) {
+      if (!known.any((w) => samePath(w.path, path) && !w.prunable)) {
         return '$path não é um worktree deste projeto';
       }
       return null;

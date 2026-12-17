@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/process/process_runner.dart';
+import '../../../core/fs/user_home.dart';
 
 /// Headless browsers tried for the thumbnails (SPEC-022 R4), in order.
 const headlessBrowsers = [
@@ -32,10 +33,7 @@ const headlessInstallHint =
 /// (`$XDG_CACHE_HOME` or `~/.cache`, then `promptorium/mockups`).
 final prototypeCacheDirProvider = Provider<String>((ref) {
   final env = Platform.environment;
-  final base = env['XDG_CACHE_HOME']?.isNotEmpty == true
-      ? env['XDG_CACHE_HOME']!
-      : '${env['HOME'] ?? Directory.systemTemp.path}/.cache';
-  return '$base/promptorium/mockups';
+  return localPath().join(userCacheDir(env: env), 'promptorium', 'mockups');
 });
 
 /// Arguments of one screenshot (without the executable).

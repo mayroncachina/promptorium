@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../process/process_runner.dart';
 import 'git_root.dart';
+import '../fs/user_home.dart';
 
 /// A git command that failed (non-zero exit or git missing).
 class GitException implements Exception {
@@ -279,7 +280,7 @@ class GitService {
       );
 
   static String defaultWorktreesBase({String? home}) =>
-      '${home ?? Platform.environment['HOME'] ?? ''}/.promptorium/worktrees';
+      localPath().join(home ?? userHome(), '.promptorium', 'worktrees');
 
   String get repoName => folderName(repoRoot);
 
@@ -379,8 +380,8 @@ class GitService {
       throw GitException('slug inválido: "$slug"');
     }
     final path = prefix == 'pr'
-        ? '$worktreesBase/$repoName-$slug'
-        : '$worktreesBase/$repoName-$prefix-$slug';
+        ? localPath().join(worktreesBase, '$repoName-$slug')
+        : localPath().join(worktreesBase, '$repoName-$prefix-$slug');
     final branch = '$prefix/$slug';
     if (await Directory(path).exists()) {
       throw GitException('o diretório do worktree já existe: $path');
@@ -412,7 +413,7 @@ class GitService {
     }
     _arg(branch, 'branch');
     await git(['check-ref-format', '--branch', branch]);
-    final path = '$worktreesBase/$repoName-$slug';
+    final path = localPath().join(worktreesBase, '$repoName-$slug');
     if (await Directory(path).exists()) {
       throw GitException('o diretório do worktree já existe: $path');
     }
@@ -487,7 +488,7 @@ class GitService {
         flush();
       } else if (line.startsWith('worktree ')) {
         flush();
-        path = line.substring(9);
+        path = nativePath(line.substring(9));
       } else if (line.startsWith('HEAD ')) {
         head = line.substring(5);
       } else if (line.startsWith('branch ')) {
@@ -545,7 +546,7 @@ class GitService {
       try {
         var p = File('$common/worktrees/$n/gitdir').readAsStringSync().trim();
         if (p.endsWith('/.git')) p = p.substring(0, p.length - 5);
-        paths.add(p);
+        paths.add(nativePath(p));
       } on FileSystemException {
         // No gitdir file at all: git prunes it, but there is no path.
       }

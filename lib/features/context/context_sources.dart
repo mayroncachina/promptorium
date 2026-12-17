@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/claude/claude_event.dart';
 import '../../core/providers/context_events.dart';
 import 'context_snapshot.dart';
+import '../../core/fs/user_home.dart';
 
 /// Groups of the Fontes tab (SPEC-087 R4), in display order.
 enum ContextSourceGroup {
@@ -340,8 +341,9 @@ class ContextSources {
   /// [path] relative to [cwd] when inside it (the row stays readable).
   static String _relative(String path, String? cwd) {
     if (cwd == null || cwd.isEmpty) return path;
+    if (samePath(path, cwd)) return '.';
+    if (pathWithin(cwd, path)) return relativeWithin(cwd, path)!;
     final base = cwd.endsWith('/') ? cwd : '$cwd/';
-    if (path == cwd) return '.';
     return path.startsWith(base) ? path.substring(base.length) : path;
   }
 

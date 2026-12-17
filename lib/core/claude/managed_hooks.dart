@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../permissions/permission_gate.dart' show humanOnlyRefusalText;
+import '../fs/user_home.dart';
 import '../permissions/permission_log.dart'
     show PermissionLogEntry, hookAutoLogEntry;
 
@@ -1773,8 +1774,9 @@ Future<bool>? _python;
 /// them override with a temporary [ManagedHooks.runBase].
 final managedHooksProvider = Provider<ManagedHooks?>((ref) {
   if (Platform.environment['FLUTTER_TEST'] == 'true') return null;
-  final home = Platform.environment['HOME'] ?? '';
-  return ManagedHooks(runBase: '$home/.promptorium/run');
+  return ManagedHooks(
+    runBase: localPath().join(userHome(), '.promptorium', 'run'),
+  );
 });
 
 /// Whether the hook script can run; null = the app's hooks are off (tests).

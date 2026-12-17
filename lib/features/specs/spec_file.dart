@@ -75,7 +75,7 @@ String foldText(String s) => s
     .replaceAll('ç', 'c');
 
 final _frontmatterStart = RegExp(r'^﻿?---[ \t]*\r?\n');
-final _fence = RegExp(r'^---[ \t]*$', multiLine: true);
+final _fence = RegExp(r'^---[ \t\r]*$', multiLine: true);
 
 /// Parsed spec file. The text is kept as is; [withMeta] edits only the
 /// `id:` / `status:` lines of the frontmatter.

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db/enums.dart';
 import 'agent_file.dart';
+import '../../core/fs/user_home.dart';
 
 export '../../data/db/enums.dart' show AgentScope;
 
@@ -240,7 +241,7 @@ Future<List<String>> readMcpServerNames({
 /// Home directory used for `~/.claude/agents` and `~/.claude.json`.
 /// Tests override it with a temporary directory.
 final agentHomeProvider = Provider<String?>((ref) {
-  final h = Platform.environment['HOME'];
+  final h = homeDirOrNull();
   return h == null || h.isEmpty ? null : h;
 });
 
