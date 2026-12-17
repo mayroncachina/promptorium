@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/git_root.dart';
+import 'package:path/path.dart' as p;
 
 Future<ProcessResult> realRun(String exe, List<String> args) =>
     Process.run(exe, args);
@@ -61,7 +62,7 @@ void main() {
   });
 
   test('expandHome', () {
-    expect(expandHome('~/x', home: '/home/u'), '/home/u/x');
+    expect(expandHome('~/x', home: '/home/u'), p.join('/home/u', 'x'));
     expect(expandHome('~', home: '/home/u'), '/home/u');
     expect(expandHome('/abs', home: '/home/u'), '/abs');
     expect(folderName('/a/b/'), 'b');

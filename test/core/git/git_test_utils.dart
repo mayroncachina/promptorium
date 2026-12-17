@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 /// Git options of every test call (SPEC-130 R1): no line-ending conversion
 /// (Git for Windows comes with `core.autocrlf=true`, and the tests compare
@@ -12,7 +13,14 @@ const testGitOptions = [
 
 /// Runs git in [dir] and fails loudly.
 Future<String> gitIn(String dir, List<String> args) async {
-  final r = await Process.run('git', [...testGitOptions, '-C', dir, ...args]);
+  final r = await Process.run(
+    'git',
+    [...testGitOptions, '-C', dir, ...args],
+    // Git writes UTF-8; the default would be the console code page on
+    // Windows (SPEC-130 R3a).
+    stdoutEncoding: const Utf8Codec(allowMalformed: true),
+    stderrEncoding: const Utf8Codec(allowMalformed: true),
+  );
   if (r.exitCode != 0) {
     throw StateError('git ${args.join(' ')} falhou: ${r.stderr}');
   }

@@ -8,6 +8,8 @@ import 'package:promptorium/core/git/git_service.dart';
 
 import 'git_test_utils.dart';
 
+import 'package:promptorium/core/fs/user_home.dart';
+
 void main() {
   late Directory tmp;
   late String repo;
@@ -170,7 +172,9 @@ void main() {
         'worktree /w1\nHEAD bbb\ndetached\nlocked motivo\n\n'
         'worktree /w2\nbare\nprunable gitdir file points to non-existent location\n';
     final l = GitService.parseWorktreeList(out);
-    expect(l.map((w) => w.path), ['/r', '/w1', '/w2']);
+    expect(l.map((w) => w.path), [
+      for (final x in ['/r', '/w1', '/w2']) nativePath(x),
+    ]);
     expect(l[0].branch, 'main');
     expect(l[1].detached && l[1].locked, isTrue);
     expect(l[1].branch, isNull);
