@@ -24,6 +24,7 @@ import '../step_decision_compiler.dart';
 import '../step_decision_critique.dart';
 import 'step_decision_chrome.dart';
 import 'step_decision_parts.dart';
+import '../../../core/process/platform_process.dart';
 
 /// How long "Desfazer" stays offered (R10).
 const stepDecisionUndoWindow = Duration(seconds: 8);
@@ -338,7 +339,7 @@ class _StepDecisionCompilePhaseState
         editor: editor,
         cwd: ws.path,
       );
-      if (used != 'xdg-open') return;
+      if (used != systemOpener) return;
       messenger?.showAppToast(
         SnackBar(
           content: Text(

@@ -3693,7 +3693,7 @@ class ReviewService {
   /// Opens [url] in the browser (`xdg-open`). Errors only log.
   Future<void> openUrl(String url) async {
     try {
-      await _run('xdg-open', [url]);
+      await _run(systemOpener, openArgs(url));
     } catch (e) {
       debugPrint('xdg-open $url: $e');
     }

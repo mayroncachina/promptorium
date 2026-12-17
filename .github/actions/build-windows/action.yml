@@ -49,6 +49,21 @@ runs:
           --build-name="$name" \
           --build-number="${{ inputs.build-number }}"
 
+    - name: Runtime do Visual C++
+      # SPEC-129 R8: o promptorium.exe e os plugins dependem de
+      # MSVCP140.dll, VCRUNTIME140.dll e VCRUNTIME140_1.dll. Sem elas, num
+      # Windows sem o Visual C++ Redistributable o app nem abre.
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $vswhere -latest -products * -property installationPath
+        $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT" -Directory |
+          Sort-Object FullName | Select-Object -Last 1
+        if (-not $crt) { throw "Microsoft.VC14x.CRT não encontrado em $vs" }
+        foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+          Copy-Item (Join-Path $crt.FullName $dll) build\windows\x64\runner\Release\
+        }
+
     - name: Empacotar
       shell: pwsh
       run: |

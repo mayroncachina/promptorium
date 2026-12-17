@@ -12,6 +12,7 @@ import '../../data/providers.dart';
 import 'codex_mcp_cli.dart';
 import 'mcp_cli.dart';
 import 'mcp_state.dart';
+import '../../core/process/platform_process.dart';
 
 /// Provider of a tab of the MCP screen (SPEC-105 R1).
 enum McpProviderTab {
@@ -194,7 +195,7 @@ final codexMcpOpenUrlProvider = Provider<Future<void> Function(String url)>(
   (ref) => (url) async {
     if (Platform.environment['FLUTTER_TEST'] == 'true') return;
     try {
-      await Process.run('xdg-open', [url]);
+      await Process.run(systemOpener, openArgs(url));
     } catch (e) {
       debugPrint('xdg-open (login MCP): $e');
     }

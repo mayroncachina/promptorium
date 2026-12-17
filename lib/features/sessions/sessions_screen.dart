@@ -36,6 +36,7 @@ import '../agents/codex_agent.dart' show sessionAgentLabel, sessionAgentRecord;
 import 'widgets/timeline_view.dart';
 import 'widgets/undo_dialog.dart';
 import 'widgets/tool_expanded_view.dart';
+import '../../core/process/platform_process.dart';
 
 enum SessionTab { timeline, replay, terminal, diff, preview, raw }
 
@@ -578,7 +579,7 @@ final previewPortProvider = Provider.autoDispose.family<int?, String>((
 /// Opens `http://localhost:[port]` in the browser (`xdg-open`).
 Future<void> openPreview(int port) async {
   try {
-    await Process.run('xdg-open', ['http://localhost:$port']);
+    await Process.run(systemOpener, openArgs('http://localhost:$port'));
   } catch (e) {
     debugPrint('xdg-open preview: $e');
   }

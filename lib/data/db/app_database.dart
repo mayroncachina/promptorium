@@ -2168,7 +2168,35 @@ class AppDatabase extends _$AppDatabase {
 
 /// `~/.local/share/promptorium` on Linux: the parent of path_provider's
 /// application support dir (`$XDG_DATA_HOME/<application id>`) + `promptorium`.
+///
+/// Windows (SPEC-129 R9): `%APPDATA%\promptorium`, explicit, so a fix of the
+/// `CompanyName` of the executable (which path_provider uses) never moves
+/// the data. The folder the earlier builds used
+/// (`%APPDATA%\<company>\promptorium`) is moved there once.
 Future<Directory> databaseDirectory() async {
+  if (Platform.isWindows) {
+    final appData = Platform.environment['APPDATA'];
+    if (appData != null && appData.isNotEmpty) {
+      final dir = Directory('$appData\\promptorium');
+      if (!dir.existsSync()) {
+        try {
+          final support = await getApplicationSupportDirectory();
+          final old = Directory(
+            '${support.parent.path}${Platform.pathSeparator}promptorium',
+          );
+          if (old.existsSync() &&
+              old.path.toLowerCase() != dir.path.toLowerCase()) {
+            await old.rename(dir.path);
+          }
+        } catch (e) {
+          // A copy left behind is found again on the next start.
+          stderr.writeln('pasta de dados antiga não movida — $e');
+        }
+      }
+      await dir.create(recursive: true);
+      return dir;
+    }
+  }
   final support = await getApplicationSupportDirectory();
   final dir = Directory(
     '${support.parent.path}${Platform.pathSeparator}promptorium',

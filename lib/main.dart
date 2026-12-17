@@ -89,7 +89,8 @@ Future<void> main() async {
   // Tray icon on Linux (SPEC-020): show/hide the window; "Sair" takes the
   // same path as closing it. Without a tray it only logs (R7).
   _tray = TrayService(
-    isLinux: Platform.isLinux,
+    // Windows too (SPEC-129 R6): tray_manager 0.8 has a native tray there.
+    isLinux: Platform.isLinux || Platform.isWindows,
     backend: NativeTrayBackend.new,
     window: const WindowManagerTrayWindow(),
     onQuit: closeHandler.close,

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_shutdown.dart';
 import 'update_check.dart';
+import '../process/platform_process.dart';
 
 /// Picks the Linux package of a release: `.deb` when [preferDeb] (pkexec is
 /// available), `.tar.gz` otherwise; falls back to the other format. Null when
@@ -420,7 +421,7 @@ exec "$exe" >>"$log/promptorium.log" 2>&1
       if (Platform.isWindows) {
         await Process.run('rundll32', ['url.dll,FileProtocolHandler', url]);
       } else {
-        await Process.run('xdg-open', [url]);
+        await Process.run(systemOpener, openArgs(url));
       }
     } catch (e) {
       debugPrint('abrir $url: $e');

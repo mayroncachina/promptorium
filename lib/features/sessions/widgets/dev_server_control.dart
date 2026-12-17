@@ -8,11 +8,12 @@ import '../../../ui/theme/tokens.dart';
 import '../session_dev.dart';
 import 'preview_tab.dart' show devStatusColor, devStatusLabel;
 import 'session_style.dart';
+import '../../../core/process/platform_process.dart';
 
 /// Opens [url] in the user's browser (`xdg-open`).
 Future<void> openUrl(Uri url) async {
   try {
-    await Process.run('xdg-open', ['$url']);
+    await Process.run(systemOpener, openArgs('$url'));
   } catch (e) {
     debugPrint('xdg-open preview: $e');
   }

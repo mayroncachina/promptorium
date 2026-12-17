@@ -17,6 +17,7 @@ import '../../specs/spec_planner.dart' show nextSpecCodeProvider;
 import '../../specs/spec_service.dart';
 import '../issue_availability.dart';
 import '../issue_import.dart';
+import '../../../core/process/platform_process.dart';
 
 /// "Importar issues" (SPEC-074 R3, R4, R12): the issues of the GitHub
 /// repository with search and filters; each one checked becomes a draft
@@ -395,7 +396,7 @@ class _IssueImportDialogState extends ConsumerState<IssueImportDialog> {
                 height: 34,
                 onTap: () => unawaited(
                   ref
-                      .read(cliRunnerProvider)('xdg-open', [a.installUrl!])
+                      .read(cliRunnerProvider)(systemOpener, openArgs(a.installUrl!))
                       .then((_) {}, onError: (Object _) {}),
                 ),
               ),
@@ -419,7 +420,7 @@ class _IssueImportDialogState extends ConsumerState<IssueImportDialog> {
                 height: 34,
                 onTap: () => unawaited(
                   ref
-                      .read(cliRunnerProvider)('xdg-open', [a.settingsUrl!])
+                      .read(cliRunnerProvider)(systemOpener, openArgs(a.settingsUrl!))
                       .then((_) {}, onError: (Object _) {}),
                 ),
               ),

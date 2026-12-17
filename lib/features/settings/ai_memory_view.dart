@@ -11,6 +11,7 @@ import '../sessions/widgets/session_style.dart';
 import 'ai_memory_links.dart';
 import '../../core/fs/user_home.dart';
 import '../../core/fs/project_paths.dart';
+import '../../core/process/platform_process.dart';
 
 /// Opens a URL or a folder outside the app (`xdg-open`). Tests replace it.
 typedef AiMemoryOpener = Future<void> Function(String target);
@@ -18,7 +19,7 @@ typedef AiMemoryOpener = Future<void> Function(String target);
 final aiMemoryOpenerProvider = Provider<AiMemoryOpener>(
   (ref) => (target) async {
     try {
-      await Process.run('xdg-open', [target]);
+      await Process.run(systemOpener, openArgs(target));
     } catch (e) {
       debugPrint('ai-memory: xdg-open falhou: $e');
     }

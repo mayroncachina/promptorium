@@ -10,6 +10,7 @@ import '../../ui/shell/about_dialog.dart';
 import '../../ui/theme/tokens.dart';
 import '../agents/widgets/agent_style.dart';
 import '../sessions/widgets/session_style.dart';
+import '../../core/process/platform_process.dart';
 
 /// Configurações → Provedores (F18): the ACP agents offered in the Prompt
 /// screen besides Claude Code, one per line (`nome = comando`).
@@ -146,7 +147,7 @@ class _UpdatesCardState extends ConsumerState<UpdatesCard> {
             if (update != null)
               SmallButton(
                 label: 'Abrir página',
-                onTap: () => Process.run('xdg-open', [update.url]),
+                onTap: () => Process.run(systemOpener, openArgs(update.url)),
               ),
             const SizedBox(width: 6),
             SmallButton(

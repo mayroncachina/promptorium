@@ -380,3 +380,23 @@ List<String> windowsCliCandidates(
     ?at('APPDATA', ['npm', '$name.cmd']),
   ];
 }
+
+/// The program that opens a URL, a file or a folder with the system's
+/// default app (SPEC-129 R1): `xdg-open` on Linux; on Windows
+/// `rundll32 url.dll,FileProtocolHandler`, which takes URLs, files and
+/// folders and goes through no shell (a `&` in a URL stays in it).
+String get systemOpener => Platform.isWindows ? 'rundll32' : 'xdg-open';
+
+/// The arguments of [systemOpener] for [target].
+List<String> openArgs(String target) => Platform.isWindows
+    ? ['url.dll,FileProtocolHandler', target]
+    : [target];
+
+/// Opens [target] with the system's default app; never throws.
+Future<void> openExternal(String target) async {
+  try {
+    await Process.run(systemOpener, openArgs(target));
+  } on Object catch (e) {
+    stderr.writeln('$systemOpener $target: $e');
+  }
+}

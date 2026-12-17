@@ -135,6 +135,81 @@ class NoopAppNotifier implements AppNotifier {
   Future<void> close(int id) async {}
 }
 
+/// Windows (SPEC-129 R5): a toast of the system by `powershell.exe`
+/// (WinRT `ToastNotificationManager`), with the same title and text. The
+/// toast has no way back to the app yet, so a click does not open the
+/// session: the body ends with where to find it.
+class WindowsToastNotifier implements AppNotifier {
+  WindowsToastNotifier({this.run = _run});
+
+  final Future<void> Function(String script) run;
+  var _next = 1;
+
+  static Future<void> _run(String script) async {
+    try {
+      await Process.start('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-WindowStyle',
+        'Hidden',
+        '-Command',
+        script,
+      ], mode: ProcessStartMode.detached);
+    } catch (e) {
+      debugPrint('notificação do Windows: $e');
+    }
+  }
+
+  static const _appId =
+      r'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe';
+
+  static String _xml(String s) => s
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&apos;');
+
+  /// The PowerShell of one toast; `'` doubled for the single-quoted string.
+  @visibleForTesting
+  static String script(String title, String body) {
+    final xml =
+        '<toast><visual><binding template="ToastGeneric">'
+        '<text>${_xml(title)}</text><text>${_xml(body)}</text>'
+        '</binding></visual></toast>';
+    final q = xml.replaceAll("'", "''");
+    return [
+      '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > \$null',
+      '[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > \$null',
+      '\$x = New-Object Windows.Data.Xml.Dom.XmlDocument',
+      "\$x.LoadXml('\$q')",
+      '\$t = New-Object Windows.UI.Notifications.ToastNotification \$x',
+      // An app id Windows knows (PowerShell's): a toast of an id with no
+      // Start-menu shortcut is dropped without error.
+      "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('$_appId').Show(\$t)",
+    ].join('; ').replaceAll('\$q', q);
+  }
+
+  @override
+  Future<int?> show(
+    String title,
+    String body, {
+    VoidCallback? onClick,
+    NotificationImage? image,
+    int? replaces,
+    List<(String, String)> actions = const [clickAction],
+    String? noActionsHint,
+    String? category,
+  }) async {
+    final text = noActionsHint == null ? body : '$body · $noActionsHint';
+    await run(script(title, notificationText(text, limit: 300)));
+    return _next++;
+  }
+
+  @override
+  Future<void> close(int id) async {}
+}
+
 /// The DBus client of the notification server, one for the app.
 final desktopNotificationsProvider = Provider<DesktopNotifications>((ref) {
   final server = DesktopNotifications();
@@ -144,9 +219,11 @@ final desktopNotificationsProvider = Provider<DesktopNotifications>((ref) {
 
 /// Under `flutter test` nothing reaches the real session bus.
 final appNotifierProvider = Provider<AppNotifier>((ref) {
-  if (!Platform.isLinux || Platform.environment.containsKey('FLUTTER_TEST')) {
+  if (Platform.environment.containsKey('FLUTTER_TEST')) {
     return const NoopAppNotifier();
   }
+  if (Platform.isWindows) return WindowsToastNotifier();
+  if (!Platform.isLinux) return const NoopAppNotifier();
   final notifier = DbusAppNotifier(
     ref.watch(desktopNotificationsProvider),
     activation: WindowActivation(window: const WindowManagerTrayWindow()),

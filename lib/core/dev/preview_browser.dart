@@ -13,6 +13,7 @@ import 'dev_server.dart' show DevServer, PortProbe;
 import 'picked_element.dart';
 import 'picker_script.dart';
 import '../fs/user_home.dart';
+import '../process/platform_process.dart';
 
 /// The preview's Chromium (SPEC-051 R6, R7, R9, R10): one window per
 /// worktree, with its own profile and the DevTools protocol (CDP) only on
@@ -260,7 +261,7 @@ class PreviewBrowser {
 
   static Future<void> _xdgOpen(Uri url) async {
     try {
-      await Process.run('xdg-open', ['$url']);
+      await Process.run(systemOpener, openArgs('$url'));
     } catch (e) {
       debugPrint('xdg-open preview: $e');
     }
