@@ -626,7 +626,11 @@ AppShutdown _shutdown(
 
 class _Recording extends UpdateInstaller {
   _Recording(this.calls, {this.fail = false, this.launcherError})
-    : super(executable: '/home/u/app/promptorium', logger: _lines.add);
+    : super(
+        executable: '/home/u/app/promptorium',
+        logger: _lines.add,
+        forWindows: false,
+      );
 
   // The const constructor of [UpdateInstaller] takes a function: one list
   // per instance through a static that each test replaces.

@@ -98,7 +98,11 @@ final updatePackageProvider = FutureProvider.autoDispose<ReleaseAsset?>((
   final update = ref.watch(updateCheckerProvider);
   if (update == null) return null;
   final installer = ref.read(updateInstallerProvider);
-  return pickAsset(update.assets, preferDeb: await installer.prefersDeb());
+  return pickAsset(
+    update.assets,
+    preferDeb: await installer.prefersDeb(),
+    windows: installer.windows,
+  );
 });
 
 /// The whole update inside the card of Sobre: query, download, installation.
@@ -216,11 +220,14 @@ class UpdateFlow extends Notifier<UpdateFlowState> {
       final asset = pickAsset(
         update.assets,
         preferDeb: await installer.prefersDeb(),
+        windows: installer.windows,
       );
       // Cancelled (or closed) while looking for the package.
       if (!ref.mounted || !identical(state, starting)) return;
       if (asset == null) {
-        throw FileSystemException(noPackageMessage());
+        throw FileSystemException(
+          noPackageMessage(windows: installer.windows),
+        );
       }
       _download = installer
           .download(asset, releaseAssets: update.assets)
