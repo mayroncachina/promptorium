@@ -73,6 +73,14 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
+
+# SPEC-140 R4: flutter_pty with the Windows C code fixed (UTF-8, quoting,
+# executable not repeated, no Sleep, ClosePseudoConsole). Dart and Linux are
+# the original 0.4.2. Remove once the fix is in the published package.
+dependency_overrides:
+  flutter_pty:
+    path: third_party/flutter_pty
+
 flutter:
   uses-material-design: true
 

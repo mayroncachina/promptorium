@@ -75,7 +75,7 @@ class WorktreeTerminals extends Notifier<Map<String, SessionTerminal>> {
 
   void killAll() {
     for (final t in _all.values) {
-      t.kill();
+      t.kill(sync: true);
     }
   }
 }
