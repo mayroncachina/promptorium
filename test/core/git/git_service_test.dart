@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/diff_parser.dart';
 import 'package:promptorium/core/git/git_service.dart';
@@ -71,7 +72,7 @@ void main() {
   test('addWorktree / listWorktrees / diff / merge / removeWorktree', () async {
     final wt = await git.addWorktree('spec-001-login');
     expect(wt.branch, 'pr/spec-001-login');
-    expect(wt.path, '${tmp.path}/worktrees/repo-spec-001-login');
+    expect(p.equals(wt.path, '${tmp.path}/worktrees/repo-spec-001-login'), isTrue);
     expect(File('${wt.path}/a.txt').existsSync(), isTrue);
 
     final list = await git.listWorktrees();

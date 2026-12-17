@@ -119,7 +119,7 @@ void main() {
     );
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('agent-path'))).data,
-      '~/.claude/agents/implementer.md',
+      p.join('~', '.claude', 'agents', 'implementer.md'),
     );
     expect(previewText(tester), entries.first.file.serialize().trimRight());
     expect(find.text('6 de 8'), findsOneWidget);

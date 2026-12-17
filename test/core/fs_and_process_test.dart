@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/fs/dir_watcher.dart';
 import 'package:promptorium/core/process/orphans.dart';
@@ -45,8 +46,11 @@ void main() {
       }
       expect(batches, hasLength(1));
       expect(
-        batches.single,
-        containsAll(['${sub.path}/x.txt', '${tmp.path}/y.txt']),
+        batches.single.map(p.normalize),
+        containsAll([
+          p.normalize('${sub.path}/x.txt'),
+          p.normalize('${tmp.path}/y.txt'),
+        ]),
       );
       final later = Directory('${tmp.path}/c')..createSync();
       w.update([tmp.path, sub.path, later.path]);

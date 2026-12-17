@@ -125,7 +125,10 @@ Future<List<String>> skillFiles(String dir) async {
   final out = <String>[];
   await for (final e in root.list(recursive: true, followLinks: false)) {
     if (e is! File) continue;
-    final rel = e.path.substring(dir.length + 1);
+    // Relative with `/` on every system.
+    final rel = pathlib.posix.joinAll(
+      pathlib.split(e.path.substring(dir.length + 1)),
+    );
     if (rel == skillOriginFile) continue;
     if (rel.split('/').any((p) => p.startsWith('.') && p != '.')) {
       // .git, .DS_Store… (dot files at any level)
