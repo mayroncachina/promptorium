@@ -54,5 +54,6 @@ void main() {
         isTrue,
       );
     },
+    skip: Platform.isWindows ? 'sh e /proc: só no Linux' : null,
   );
 }
