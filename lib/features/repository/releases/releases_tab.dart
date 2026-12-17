@@ -20,6 +20,7 @@ import 'release_run_card.dart';
 import 'release_timeline.dart';
 import 'releases_state.dart';
 import 'unreleased.dart';
+import '../../../core/process/platform_process.dart';
 
 /// The Releases tab (SPEC-044; docs/mockups/spec-044/1-releases.png).
 final releasesTab = RepositoryTab(
@@ -84,7 +85,7 @@ String plural(int n, String one, String many) => n == 1 ? '1 $one' : '$n $many';
 /// Opens [url] in the browser (`xdg-open`); errors only log.
 Future<void> openExternal(WidgetRef ref, String url) async {
   try {
-    await ref.read(cliRunnerProvider)('xdg-open', [url]);
+    await ref.read(cliRunnerProvider)(systemOpener, openArgs(url));
   } catch (e) {
     debugPrint('xdg-open $url: $e');
   }

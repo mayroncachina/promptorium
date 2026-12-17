@@ -10,6 +10,7 @@ import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../issue_availability.dart';
 import '../issue_status_cache.dart';
+import '../../../core/process/platform_process.dart';
 
 /// `14/11`.
 String _day(DateTime d) =>
@@ -210,7 +211,7 @@ Future<void> openIssue(
     return;
   }
   try {
-    await ref.read(cliRunnerProvider)('xdg-open', [url]);
+    await ref.read(cliRunnerProvider)(systemOpener, openArgs(url));
   } catch (e) {
     debugPrint('xdg-open $url: $e');
   }

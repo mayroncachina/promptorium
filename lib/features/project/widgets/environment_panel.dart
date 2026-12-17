@@ -9,6 +9,7 @@ import '../../../ui/theme/tokens.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../environment_check.dart';
 import '../../../core/fs/user_home.dart';
+import '../../../core/process/platform_process.dart';
 
 /// The "Ambiente" block of the Começar screen (SPEC-072 R1–R4, R15,
 /// R20–R22): the hosting indicator (derived from the "Repositório remoto"
@@ -101,7 +102,7 @@ class _EnvironmentPanelState extends ConsumerState<EnvironmentPanel> {
 
   Future<void> _open(String url) async {
     try {
-      await ref.read(processRunnerProvider)('xdg-open', [url]);
+      await ref.read(processRunnerProvider)(systemOpener, openArgs(url));
     } catch (e) {
       debugPrint('xdg-open $url: $e');
     }

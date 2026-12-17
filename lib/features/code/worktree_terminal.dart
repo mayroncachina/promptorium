@@ -2,12 +2,20 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/process/platform_process.dart';
+
 import '../sessions/session_manager.dart' show worktreeEnvProvider;
 
 import '../sessions/widgets/session_terminal.dart';
 
-/// Shell of the user (`$SHELL`, else `/bin/bash`).
+/// Shell of the user (`$SHELL`, else `/bin/bash`). Windows (SPEC-129
+/// R2): `pwsh.exe` when installed, else `powershell.exe` (always there).
 String userShell() {
+  if (Platform.isWindows) {
+    return findExecutable('pwsh') ??
+        findExecutable('powershell') ??
+        'powershell.exe';
+  }
   final s = Platform.environment['SHELL'];
   return s != null && s.isNotEmpty ? s : '/bin/bash';
 }

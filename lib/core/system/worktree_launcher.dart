@@ -12,6 +12,22 @@ typedef DetachedStarter = Future<void> Function(
 );
 
 Future<void> _startDetached(String exe, List<String> args, String cwd) async {
+  if (Platform.isWindows) {
+    // `code` is `code.cmd` on Windows: a batch file needs `cmd.exe`
+    // (SPEC-129).
+    final found = findExecutable(exe) ?? exe;
+    final low = found.toLowerCase();
+    if (low.endsWith('.cmd') || low.endsWith('.bat')) {
+      await Process.start(
+        'cmd.exe',
+        ['/d', '/c', found, ...args],
+        workingDirectory: cwd,
+        mode: ProcessStartMode.detached,
+      );
+      return;
+    }
+    exe = found;
+  }
   await Process.start(
     exe,
     args,
@@ -51,6 +67,7 @@ class WorktreeLauncher {
   /// Opens a terminal in [path]; with [command], runs it there and keeps the
   /// shell open afterwards. Returns the terminal used, or null (none found).
   Future<String?> terminal(String path, [String? command]) async {
+    if (Platform.isWindows) return _windowsTerminal(path, command);
     for (final t in terminals) {
       if (!await which(t)) continue;
       final shell = command == null
@@ -72,6 +89,34 @@ class WorktreeLauncher {
     return null;
   }
 
+  /// Windows (SPEC-129 R3): Windows Terminal (`wt.exe -d <pasta>`) when
+  /// installed, else a new PowerShell window. With [command], it runs in
+  /// the shell of the commands ([platformShell]) and the window stays.
+  Future<String?> _windowsTerminal(String path, String? command) async {
+    final sh = platformShell();
+    final inner = command == null
+        ? const <String>[]
+        : sh.label == 'cmd'
+        ? ['cmd.exe', '/k', command]
+        : [sh.executable, '-lc', '$command; exec bash'];
+    try {
+      if (await which('wt')) {
+        await _start('wt', ['-d', path, ...inner], path);
+        return 'wt';
+      }
+      await _start('cmd.exe', [
+        '/c',
+        'start',
+        '',
+        if (inner.isEmpty) ...['powershell.exe', '-NoExit'] else ...inner,
+      ], path);
+      return 'powershell';
+    } on ProcessException catch (e) {
+      debugPrint('terminal: $e');
+      return null;
+    }
+  }
+
   /// Opens [path] in [editor] (default `code`), or in the file manager
   /// (`xdg-open`) when the editor is not installed. Returns what was used.
   /// [cwd] is where it starts, needed when [path] is a file.
@@ -83,8 +128,8 @@ class WorktreeLauncher {
       await _start(parts.first, [...parts.skip(1), path], cwd ?? path);
       return parts.first;
     }
-    await _start('xdg-open', [path], cwd ?? path);
-    return 'xdg-open';
+    await _start(systemOpener, openArgs(path), cwd ?? path);
+    return systemOpener;
   }
 }
 

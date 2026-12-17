@@ -51,6 +51,7 @@ import 'widgets/pr_import_dialog.dart';
 import 'widgets/review_all_files.dart';
 import 'widgets/review_dialogs.dart';
 import 'widgets/persisted_comment.dart';
+import '../../core/process/platform_process.dart';
 
 /// Review screen (docs/mockups/Review.dc.html, plano Fase 9): "Aguardando
 /// review" + changed files on the left; header with the actions and the
@@ -1397,7 +1398,7 @@ class _ReviewMainState extends ConsumerState<_ReviewMain> {
     final used = await ref
         .read(worktreeLauncherProvider)
         .editor(widget.item.session.worktreePath, editor: config.editorCommand);
-    if (used == 'xdg-open') {
+    if (used == systemOpener) {
       _toast(
         'Editor "${config.editorCommand ?? 'code'}" não encontrado: o worktree abriu no gerenciador de arquivos.',
       );
@@ -2850,7 +2851,7 @@ class _WorktreeBar extends ConsumerWidget {
     final used = await ref
         .read(worktreeLauncherProvider)
         .editor(path, editor: config.editorCommand);
-    if (used == 'xdg-open') {
+    if (used == systemOpener) {
       onMessage(
         'Editor "${config.editorCommand ?? 'code'}" não encontrado: o worktree abriu no gerenciador de arquivos.',
       );

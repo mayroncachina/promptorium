@@ -20,6 +20,7 @@ import 'prototype_delete.dart';
 import 'prototype_files.dart';
 import 'prototype_service.dart';
 import 'prototype_thumbnails.dart';
+import '../../../core/process/platform_process.dart';
 
 /// `app_settings` key: the "no headless browser" hint was shown (R5).
 const headlessWarnedKey = 'prototype.headlessWarned';
@@ -226,7 +227,7 @@ List<String> shownFiles(PrototypeState s, Map<String, String> approved) => [
 /// Opens [path] in the system's default browser (R6).
 Future<void> openInBrowser(WidgetRef ref, String path) async {
   try {
-    await ref.read(processRunnerProvider)('xdg-open', [path]);
+    await ref.read(processRunnerProvider)(systemOpener, openArgs(path));
   } catch (e) {
     debugPrint('xdg-open $path: $e');
   }

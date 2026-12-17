@@ -11,6 +11,7 @@ import '../../../ui/widgets/app_toast.dart';
 import '../../project/project_config.dart';
 import '../issue_availability.dart';
 import '../issue_new_spec.dart';
+import '../../../core/process/platform_process.dart';
 
 /// SPEC-116 R5 · the issue line of the Nova spec footer.
 ///
@@ -314,7 +315,7 @@ class _Unavailable extends ConsumerWidget {
             'Como instalar',
             () => unawaited(
               ref
-                  .read(cliRunnerProvider)('xdg-open', [a.installUrl!])
+                  .read(cliRunnerProvider)(systemOpener, openArgs(a.installUrl!))
                   .then((_) {}, onError: (Object _) {}),
             ),
           ),
