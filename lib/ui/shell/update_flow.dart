@@ -220,9 +220,7 @@ class UpdateFlow extends Notifier<UpdateFlowState> {
       // Cancelled (or closed) while looking for the package.
       if (!ref.mounted || !identical(state, starting)) return;
       if (asset == null) {
-        throw const FileSystemException(
-          'Nenhum pacote compatível com o Linux.',
-        );
+        throw FileSystemException(noPackageMessage());
       }
       _download = installer
           .download(asset, releaseAssets: update.assets)

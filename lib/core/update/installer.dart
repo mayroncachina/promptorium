@@ -1,35 +1,54 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../app_shutdown.dart';
 import 'update_check.dart';
 import '../process/platform_process.dart';
 
-/// Picks the Linux package of a release: `.deb` when [preferDeb] (pkexec is
-/// available), `.tar.gz` otherwise; falls back to the other format. Null when
-/// the release has no compatible asset.
-ReleaseAsset? pickAsset(List<ReleaseAsset> assets, {bool preferDeb = true}) {
-  ReleaseAsset? find(String ext) {
+/// Picks the package of a release for this system (SPEC-131 R1). Linux:
+/// `.deb` when [preferDeb] (pkexec is available), `.tar.gz` otherwise,
+/// falling back to the other format. Windows: only the
+/// `-windows-x64.zip`. Null when the release has no compatible asset, never
+/// the package of another system.
+ReleaseAsset? pickAsset(
+  List<ReleaseAsset> assets, {
+  bool preferDeb = true,
+  bool? windows,
+}) {
+  ReleaseAsset? find(bool Function(String name) ok) {
     for (final a in assets) {
-      if (a.name.toLowerCase().endsWith(ext)) return a;
+      if (ok(a.name.toLowerCase())) return a;
     }
     return null;
   }
 
-  final deb = find('.deb'), tar = find('.tar.gz');
+  if (windows ?? Platform.isWindows) {
+    return find((n) => n.endsWith('-windows-x64.zip'));
+  }
+  final deb = find((n) => n.endsWith('.deb')),
+      tar = find((n) => n.endsWith('.tar.gz'));
   return preferDeb ? (deb ?? tar) : (tar ?? deb);
 }
 
+/// What the card says when the release has no package for this system.
+String noPackageMessage({bool? windows}) => (windows ?? Platform.isWindows)
+    ? 'Nenhum pacote compatível com o Windows.'
+    : 'Nenhum pacote compatível com o Linux.';
+
 final _debName = RegExp(r'^promptorium_[0-9][\w.+~-]*_amd64\.deb$');
 final _tarName = RegExp(r'^promptorium-[0-9][\w.+~-]*-linux-x64\.tar\.gz$');
+final _zipName = RegExp(r'^promptorium-[0-9][\w.+~-]*-windows-x64\.zip$');
 
 /// Throws [FileSystemException] unless [asset] is a package this app ships:
 /// an `https://github.com/.../releases/download/...` URL whose last segment is
-/// the asset name, and a name matching the `.deb` / `.tar.gz` patterns.
+/// the asset name, and a name matching the `.deb` / `.tar.gz` / `.zip`
+/// patterns.
 void validateAsset(ReleaseAsset asset) {
   final uri = Uri.tryParse(asset.url);
   if (uri == null || uri.scheme != 'https') {
@@ -48,7 +67,9 @@ void validateAsset(ReleaseAsset asset) {
       'Download recusado: URL fora do padrão (${asset.url}).',
     );
   }
-  if (!_debName.hasMatch(asset.name) && !_tarName.hasMatch(asset.name)) {
+  if (!_debName.hasMatch(asset.name) &&
+      !_tarName.hasMatch(asset.name) &&
+      !_zipName.hasMatch(asset.name)) {
     throw FileSystemException(
       'Download recusado: nome de pacote inesperado (${asset.name}).',
     );
@@ -103,7 +124,14 @@ class UpdateInstaller {
     this.skipUrlCheck = false,
     this.executable,
     this.logger,
+    this.forWindows,
   });
+
+  /// Tests: the system to update as (default: this one).
+  final bool? forWindows;
+
+  /// Whether this copy updates the Windows way (`.zip`, PowerShell helper).
+  bool get windows => forWindows ?? Platform.isWindows;
 
   /// Where each step of the update is written (R5). Default: stdout, which
   /// the desktop session sends to the `journalctl`.
@@ -129,7 +157,9 @@ class UpdateInstaller {
   /// `.tar.gz` over itself: the `.deb` would install a second copy in /opt
   /// and the restart would open this old one again.
   Future<bool> prefersDeb() async =>
-      _executable.startsWith('/opt/promptorium/') && await hasPkexec();
+      !windows &&
+      _executable.startsWith('/opt/promptorium/') &&
+      await hasPkexec();
 
   /// Whether `pkexec` is on the PATH (needed to install a `.deb`).
   Future<bool> hasPkexec() async {
@@ -163,7 +193,7 @@ class UpdateInstaller {
     onInstalled?.call();
     // Only the directory [download] created, never a package from elsewhere.
     final dl = file.parent.path;
-    final downloadDir = dl.split('/').last.startsWith('promptorium-update-')
+    final downloadDir = p.basename(dl).startsWith('promptorium-update-')
         ? dl
         : '';
     try {
@@ -303,6 +333,85 @@ exec "$exe" >>"$log/promptorium.log" 2>&1
     ];
   }
 
+  /// The PowerShell helper of the Windows update (SPEC-131 R5), run with
+  /// [windowsRelaunchCommand]: waits up to `wait` seconds for `procId` to
+  /// end (then ends it), renames `app` to `app.prev` and `next` to `app`
+  /// (retrying while Windows still holds the files; undoing on failure),
+  /// deletes `dl`, opens `exe` and deletes itself.
+  static const windowsRelaunchScript = r'''
+param(
+  [int]$procId, [string]$exe, [string]$version, [string]$app,
+  [string]$next, [string]$dl, [int]$wait
+)
+$deadline = (Get-Date).AddSeconds($wait)
+while (Get-Process -Id $procId -ErrorAction SilentlyContinue) {
+  if ((Get-Date) -gt $deadline) {
+    Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
+    break
+  }
+  Start-Sleep -Milliseconds 100
+}
+function Rename-Retry([string]$from, [string]$to) {
+  for ($i = 0; $i -lt 40; $i++) {
+    try {
+      Rename-Item -LiteralPath $from -NewName (Split-Path $to -Leaf) -ErrorAction Stop
+      return $true
+    } catch { Start-Sleep -Milliseconds 250 }
+  }
+  return $false
+}
+if ($next -and (Test-Path -LiteralPath $next)) {
+  $prev = "$app.prev"
+  if (Test-Path -LiteralPath $prev) {
+    Remove-Item -LiteralPath $prev -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  if (Rename-Retry $app $prev) {
+    if (-not (Rename-Retry $next $app)) {
+      Rename-Retry $prev $app | Out-Null
+    }
+  }
+}
+if ($dl) { Remove-Item -LiteralPath $dl -Recurse -Force -ErrorAction SilentlyContinue }
+Start-Process -FilePath $exe
+Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+''';
+
+  /// `powershell -File <script> …` of [windowsRelaunchScript].
+  List<String> windowsRelaunchCommand(
+    String script,
+    int pid,
+    String executable, {
+    String version = '',
+    String appDir = '',
+    String staging = '',
+    String downloadDir = '',
+  }) => [
+    'powershell',
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-WindowStyle',
+    'Hidden',
+    '-File',
+    script,
+    '-procId',
+    '$pid',
+    '-exe',
+    executable,
+    '-version',
+    version,
+    '-app',
+    appDir,
+    '-next',
+    staging,
+    '-dl',
+    downloadDir,
+    '-wait',
+    '${relaunchWait.inSeconds}',
+  ];
+
   /// The environment of the launcher: this one, without the `PROMPTORIUM_*`
   /// variables of this run (R3).
   static Map<String, String> relaunchEnvironment(Map<String, String> env) => {
@@ -319,6 +428,8 @@ exec "$exe" >>"$log/promptorium.log" 2>&1
       mode: ProcessStartMode.detached,
       environment: relaunchEnvironment(Platform.environment),
       includeParentEnvironment: false,
+      // Never inside the app folder: on Windows the helper renames it.
+      workingDirectory: Directory.systemTemp.path,
     );
   }
 
@@ -332,19 +443,39 @@ exec "$exe" >>"$log/promptorium.log" 2>&1
     required AppShutdown shutdown,
     String downloadDir = '',
   }) async {
-    // The .tar.gz updates this copy; the .deb, /opt.
+    // The .tar.gz and the .zip update this copy; the .deb, /opt.
     final staged = executable == _executable;
     try {
-      await startLauncher(
-        relaunchCommand(
-          pid,
-          executable,
-          version: version,
-          appDir: staged ? appDir : '',
-          staging: staged ? stagingDir : '',
-          downloadDir: downloadDir,
-        ),
-      );
+      if (windows) {
+        // SPEC-131 R5: a PowerShell helper swaps the folders once this
+        // process is gone (Windows does not let an open .exe be replaced).
+        final script = File(
+          p.join(Directory.systemTemp.path, 'promptorium-update.ps1'),
+        );
+        await script.writeAsString(windowsRelaunchScript);
+        await startLauncher(
+          windowsRelaunchCommand(
+            script.path,
+            pid,
+            executable,
+            version: version,
+            appDir: staged ? appDir : '',
+            staging: staged ? stagingDir : '',
+            downloadDir: downloadDir,
+          ),
+        );
+      } else {
+        await startLauncher(
+          relaunchCommand(
+            pid,
+            executable,
+            version: version,
+            appDir: staged ? appDir : '',
+            staging: staged ? stagingDir : '',
+            downloadDir: downloadDir,
+          ),
+        );
+      }
     } catch (e) {
       log('atualização: o lançador não iniciou: $e');
       throw RelaunchFailed(e);
@@ -409,8 +540,74 @@ exec "$exe" >>"$log/promptorium.log" 2>&1
           r.exitCode,
         );
       }
+    } else if (name.endsWith('.zip')) {
+      // SPEC-131 R4: the Windows .zip, extracted in Dart (no tar/unzip),
+      // beside this copy like the .tar.gz.
+      final dir = Directory(appDir);
+      if (!await _writable(dir) || !await _writable(dir.parent)) {
+        throw FileSystemException(
+          'Sem permissão de escrita em ${dir.parent.path}. Não dá para '
+          'atualizar sozinho: baixe a versão nova pela página da release.',
+        );
+      }
+      final staging = Directory(stagingDir);
+      if (await staging.exists()) await staging.delete(recursive: true);
+      await staging.create();
+      final exeName = p.basename(_executable);
+      try {
+        await extractZip(file, staging.path);
+        if (!await File(p.join(staging.path, exeName)).exists()) {
+          throw FileSystemException('o pacote não tem $exeName');
+        }
+      } catch (_) {
+        await staging.delete(recursive: true).catchError((_) => staging);
+        rethrow;
+      }
     } else {
       throw const FileSystemException('Formato de pacote não suportado.');
+    }
+  }
+
+  /// Extracts the `.zip` [file] into [dest]. The package has the files at
+  /// the top (`Compress-Archive …\Release\*`); a single top folder is
+  /// stripped too. Entries that would land outside [dest] (`..`, absolute
+  /// paths) and links are refused.
+  static Future<void> extractZip(File file, String dest) async {
+    final input = InputFileStream(file.path);
+    try {
+      final archive = ZipDecoder().decodeStream(input);
+      final names = [
+        for (final e in archive)
+          e.name.replaceAll(r'\', '/').replaceFirst(RegExp(r'^\./'), ''),
+      ];
+      final tops = {
+        for (final n in names)
+          if (n.isNotEmpty) n.split('/').first,
+      };
+      final strip =
+          tops.length == 1 &&
+          names.every((n) => n.isEmpty || n.contains('/') || n.endsWith('/'));
+      final root = p.normalize(p.absolute(dest));
+      for (final (i, entry) in archive.indexed) {
+        var name = names[i];
+        if (strip) name = name.split('/').skip(1).join('/');
+        if (name.isEmpty) continue;
+        if (entry.isSymbolicLink) {
+          throw FileSystemException('Link no pacote recusado: ${entry.name}');
+        }
+        final target = p.normalize(p.join(root, name));
+        if (p.isAbsolute(name) || !p.isWithin(root, target)) {
+          throw FileSystemException('Caminho fora da pasta: ${entry.name}');
+        }
+        if (!entry.isFile) {
+          await Directory(target).create(recursive: true);
+          continue;
+        }
+        await File(target).parent.create(recursive: true);
+        await File(target).writeAsBytes(entry.content, flush: true);
+      }
+    } finally {
+      await input.close();
     }
   }
 

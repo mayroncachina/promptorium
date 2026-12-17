@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -120,7 +122,10 @@ class UpdateCard extends ConsumerWidget {
       UpdateInstalling() => highlighted(
         spinner,
         'Instalando e reiniciando…',
-        'O sistema pode pedir sua senha.',
+        // SPEC-131 R7: no password on Windows (no pkexec).
+        Platform.isWindows
+            ? 'O app fecha, troca a pasta e abre na versão nova.'
+            : 'O sistema pode pedir sua senha.',
       ),
       UpdateRestarting(:final update) => highlighted(
         spinner,

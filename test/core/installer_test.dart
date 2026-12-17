@@ -17,18 +17,24 @@ void main() {
     final all = [_a('p.zip'), _a('p.tar.gz'), _a('p.deb')];
 
     test('prefers .deb with pkexec, .tar.gz without', () {
-      expect(pickAsset(all)!.name, 'p.deb');
-      expect(pickAsset(all, preferDeb: false)!.name, 'p.tar.gz');
+      expect(pickAsset(all, windows: false)!.name, 'p.deb');
+      expect(
+        pickAsset(all, preferDeb: false, windows: false)!.name,
+        'p.tar.gz',
+      );
     });
 
     test('falls back to the other format', () {
-      expect(pickAsset([_a('p.tar.gz')])!.name, 'p.tar.gz');
-      expect(pickAsset([_a('p.deb')], preferDeb: false)!.name, 'p.deb');
+      expect(pickAsset([_a('p.tar.gz')], windows: false)!.name, 'p.tar.gz');
+      expect(
+        pickAsset([_a('p.deb')], preferDeb: false, windows: false)!.name,
+        'p.deb',
+      );
     });
 
     test('null when nothing is compatible', () {
-      expect(pickAsset([_a('p.zip'), _a('p.exe')]), isNull);
-      expect(pickAsset(const []), isNull);
+      expect(pickAsset([_a('p.zip'), _a('p.exe')], windows: false), isNull);
+      expect(pickAsset(const [], windows: false), isNull);
     });
   });
 
@@ -579,7 +585,7 @@ void main() {
 
   test('install rejects an unsupported package format', () async {
     await expectLater(
-      const UpdateInstaller().install(File('/tmp/p.zip')),
+      const UpdateInstaller().install(File('/tmp/p.rar')),
       throwsA(isA<FileSystemException>()),
     );
   });
