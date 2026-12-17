@@ -325,7 +325,7 @@ List<(String, String)> aiMemoryFilesFor(
           'MCP ai-memory',
         ),
         (
-          '${tilde(p.join(data, 'hooks', 'claude-code'))}/',
+          '${tilde(p.join(data, 'hooks', 'claude-code'))}${p.separator}',
           'scripts dos hooks',
         ),
       ];
@@ -333,7 +333,10 @@ List<(String, String)> aiMemoryFilesFor(
       final dir = env['CODEX_HOME'] ?? p.join(home, '.codex');
       return [
         (tilde(p.join(dir, 'config.toml')), 'MCP ai-memory · hooks'),
-        ('${tilde(p.join(data, 'hooks', 'codex'))}/', 'scripts dos hooks'),
+        (
+          '${tilde(p.join(data, 'hooks', 'codex'))}${p.separator}',
+          'scripts dos hooks',
+        ),
       ];
   }
 }

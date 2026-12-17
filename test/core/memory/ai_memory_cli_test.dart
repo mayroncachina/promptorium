@@ -59,13 +59,15 @@ void main() {
       () async {
         final onPath = await fake();
         expect(findAiMemory(onPath.environment()), onPath.executable);
+        // Nothing ran: looking for it never starts the binary.
+        expect(onPath.calls, isEmpty);
+        // ~/.local/bin holds ai-memory.exe on Windows, which the fake is not.
+        if (Platform.isWindows) return;
         final local = await fake(inLocalBin: true);
         expect(
           findAiMemory({'PATH': '/usr/bin:/bin', 'HOME': local.home}),
           local.executable,
         );
-        // Nothing ran: looking for it never starts the binary.
-        expect(onPath.calls, isEmpty);
         expect(local.calls, isEmpty);
       },
     );

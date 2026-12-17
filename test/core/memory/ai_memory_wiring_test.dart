@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:promptorium/core/memory/ai_memory_cli.dart';
 import 'package:promptorium/core/memory/ai_memory_wiring.dart';
 
@@ -137,19 +138,19 @@ void main() {
     expect(agentOfPath('/cfg/codex/config.toml', custom), AiMemoryAgent.codex);
     expect(
       aiMemoryFilesFor(AiMemoryAgent.codex, env: custom).first.$1,
-      '/cfg/codex/config.toml',
+      p.join('/cfg/codex', 'config.toml'),
     );
   });
 
   test('R4: the preview lists the files ai-memory changes', () {
     expect(aiMemoryFilesFor(AiMemoryAgent.claude, env: env), [
-      ('~/.claude/settings.json', 'hooks de ciclo de vida'),
-      ('~/.claude.json', 'MCP ai-memory'),
-      ('~/.local/share/ai-memory/hooks/claude-code/', 'scripts dos hooks'),
+      (nat('~/.claude/settings.json'), 'hooks de ciclo de vida'),
+      (nat('~/.claude.json'), 'MCP ai-memory'),
+      (nat('~/.local/share/ai-memory/hooks/claude-code/'), 'scripts dos hooks'),
     ]);
     expect(aiMemoryFilesFor(AiMemoryAgent.codex, env: env), [
-      ('~/.codex/config.toml', 'MCP ai-memory · hooks'),
-      ('~/.local/share/ai-memory/hooks/codex/', 'scripts dos hooks'),
+      (nat('~/.codex/config.toml'), 'MCP ai-memory · hooks'),
+      (nat('~/.local/share/ai-memory/hooks/codex/'), 'scripts dos hooks'),
     ]);
     expect(AiMemoryAgent.codex.installCommands, [
       ['install-hooks', '--agent', 'codex', '--apply'],
@@ -206,3 +207,7 @@ void main() {
     }
   });
 }
+
+/// A path as the app shows it: `\` on Windows (SPEC-127).
+String nat(String path) =>
+    Platform.isWindows ? path.replaceAll('/', r'\') : path;
