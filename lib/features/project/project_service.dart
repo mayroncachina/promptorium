@@ -10,6 +10,7 @@ import '../../core/git/git_root.dart';
 import '../../core/git/git_service.dart';
 import '../../core/git/repo_setup.dart';
 import '../../data/providers.dart';
+import '../code/worktree_terminal.dart' show worktreeTerminalsProvider;
 import '../prompt/conversation_manager.dart';
 import '../review/review_host.dart' show detectReviewHost, remoteHost;
 import '../sessions/session_manager.dart';
@@ -233,6 +234,13 @@ class ProjectService {
     final chats = _ref.read(conversationManagerProvider.notifier);
     for (final c in conversations) {
       await chats.stop(c.id);
+    }
+    // The Código terminals of the project and of its worktrees: a shell
+    // whose folder is there keeps it from the Recycle Bin on Windows.
+    final terminals = _ref.read(worktreeTerminalsProvider.notifier);
+    await terminals.closeWithin(ws.path);
+    for (final s in sessions) {
+      await terminals.closeWithin(s.worktreePath);
     }
     final git = _ref.read(gitServiceFactoryProvider)(ws.path);
     for (final s in sessions) {
