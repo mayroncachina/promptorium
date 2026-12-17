@@ -66,7 +66,10 @@ void main() {
 
     Future<Object?> abort(ReleaseAsset a, Directory root) async {
       try {
-        await UpdateInstaller(tempRoot: root).download(a).toList();
+        await UpdateInstaller(
+          forWindows: false,
+          tempRoot: root,
+        ).download(a).toList();
       } catch (e) {
         return e;
       }
@@ -129,6 +132,7 @@ void main() {
     }) async {
       try {
         await UpdateInstaller(
+          forWindows: false,
           tempRoot: root,
           skipUrlCheck: true,
         ).download(a, releaseAssets: siblings).toList();
@@ -192,16 +196,17 @@ void main() {
       addTearDown(() => root.delete(recursive: true));
 
       final partial = Completer<void>();
-      final sub = UpdateInstaller(tempRoot: root, skipUrlCheck: true)
-          .download(
-            ReleaseAsset(
-              name: 'p.deb',
-              url: 'http://127.0.0.1:${server.port}/p.deb',
-            ),
-          )
-          .listen((p) {
-            if (p.received > 0 && !partial.isCompleted) partial.complete();
-          });
+      final sub =
+          UpdateInstaller(forWindows: false, tempRoot: root, skipUrlCheck: true)
+              .download(
+                ReleaseAsset(
+                  name: 'p.deb',
+                  url: 'http://127.0.0.1:${server.port}/p.deb',
+                ),
+              )
+              .listen((p) {
+                if (p.received > 0 && !partial.isCompleted) partial.complete();
+              });
       await partial.future;
       expect(root.listSync(), hasLength(1));
       await sub.cancel();
@@ -226,6 +231,7 @@ void main() {
       url: 'http://127.0.0.1:${server.port}/p.deb',
     );
     final events = await UpdateInstaller(
+      forWindows: false,
       tempRoot: root,
       skipUrlCheck: true,
     ).download(asset).toList();
@@ -363,7 +369,10 @@ void main() {
   group('SPEC-070 R3 · the launcher', () {
     test('opens the copy that was updated: /opt for the .deb, this one for '
         'the .tar.gz', () {
-      const installer = UpdateInstaller(executable: '/home/u/app/promptorium');
+      const installer = UpdateInstaller(
+        forWindows: false,
+        executable: '/home/u/app/promptorium',
+      );
       expect(
         installer.relaunchExecutable(File('/tmp/promptorium_1_amd64.deb')),
         '/opt/promptorium/promptorium',
@@ -388,7 +397,8 @@ void main() {
     });
 
     test('a session of its own, named promptorium-update', () {
-      final cmd = const UpdateInstaller().relaunchCommand(42, '/x/promptorium');
+      final cmd = const UpdateInstaller(forWindows: false)
+          .relaunchCommand(42, '/x/promptorium');
       expect(cmd.take(3), ['setsid', 'sh', '-c']);
       expect(cmd.sublist(4), [
         'promptorium-update',
@@ -412,11 +422,8 @@ void main() {
           ..writeAsStringSync('#!/bin/sh\ndate +%s%N > "${opened.path}"\n');
         await Process.run('chmod', ['+x', exe.path]);
         final old = await Process.start('sleep', ['30']);
-        final cmd = const UpdateInstaller().relaunchCommand(
-          old.pid,
-          exe.path,
-          version: '0.17.0',
-        );
+        final cmd = const UpdateInstaller(forWindows: false)
+            .relaunchCommand(old.pid, exe.path, version: '0.17.0');
         final launcher = await Process.start(cmd.first, cmd.sublist(1));
         await Future<void>.delayed(const Duration(milliseconds: 600));
         expect(opened.existsSync(), isFalse, reason: 'the old one is alive');
@@ -440,7 +447,8 @@ void main() {
       await Process.run('chmod', ['+x', exe.path]);
       final old = await Process.start('sleep', ['30']);
       addTearDown(() => old.kill(ProcessSignal.sigkill));
-      final cmd = const UpdateInstaller().relaunchCommand(old.pid, exe.path);
+      final cmd = const UpdateInstaller(forWindows: false)
+          .relaunchCommand(old.pid, exe.path);
       // Three tenths instead of 30 s.
       cmd[cmd.length - 1] = '3';
       final launcher = await Process.start(cmd.first, cmd.sublist(1));
@@ -465,7 +473,7 @@ void main() {
       await Process.run('chmod', ['+x', '${next.path}/promptorium']);
       final dl = Directory('${root.path}/promptorium-update-x')..createSync();
       File('${dl.path}/p.tar.gz').writeAsStringSync('');
-      final cmd = const UpdateInstaller().relaunchCommand(
+      final cmd = const UpdateInstaller(forWindows: false).relaunchCommand(
         999999999,
         '${app.path}/promptorium',
         appDir: app.path,
@@ -494,7 +502,8 @@ void main() {
       final exe = File('${root.path}/promptorium')
         ..writeAsStringSync('#!/bin/sh\necho "olá do app"\necho erro >&2\n');
       await Process.run('chmod', ['+x', exe.path]);
-      final cmd = const UpdateInstaller().relaunchCommand(999999999, exe.path);
+      final cmd = const UpdateInstaller(forWindows: false)
+          .relaunchCommand(999999999, exe.path);
       final launcher = await Process.start(
         '${bin.path}/setsid',
         cmd.sublist(1),
@@ -536,6 +545,7 @@ void main() {
     test('extracts into <app>.next and leaves the open copy alone', () async {
       final (app, pkg) = await fixture();
       final installer = UpdateInstaller(
+        forWindows: false,
         executable: '${app.path}/promptorium',
       );
       await installer.install(pkg);
@@ -556,36 +566,41 @@ void main() {
       expect(Directory(installer.stagingDir).existsSync(), isFalse);
     });
 
-    test('a package without the executable fails and leaves nothing behind',
-        () async {
-      final (app, pkg) = await fixture(withExe: false);
-      final installer = UpdateInstaller(
-        executable: '${app.path}/promptorium',
-      );
-      await expectLater(
-        installer.install(pkg),
-        throwsA(isA<ProcessException>()),
-      );
-      expect(Directory(installer.stagingDir).existsSync(), isFalse);
-      expect(File('${app.path}/promptorium').readAsStringSync(), 'velho');
-    });
+    test(
+      'a package without the executable fails and leaves nothing behind',
+      () async {
+        final (app, pkg) = await fixture(withExe: false);
+        final installer = UpdateInstaller(
+          forWindows: false,
+          executable: '${app.path}/promptorium',
+        );
+        await expectLater(
+          installer.install(pkg),
+          throwsA(isA<ProcessException>()),
+        );
+        expect(Directory(installer.stagingDir).existsSync(), isFalse);
+        expect(File('${app.path}/promptorium').readAsStringSync(), 'velho');
+      },
+    );
   });
 
-  test('R12 · a package outside a download directory is never deleted',
-      () async {
-    final calls = <String>[];
-    final installer = _Recording(calls);
-    await installer.installAndRestart(
-      File('/tmp/p.tar.gz'),
-      version: '0.17.0',
-      shutdown: _shutdown(calls),
-    );
-    expect(installer.launched.single[10], '');
-  });
+  test(
+    'R12 · a package outside a download directory is never deleted',
+    () async {
+      final calls = <String>[];
+      final installer = _Recording(calls);
+      await installer.installAndRestart(
+        File('/tmp/p.tar.gz'),
+        version: '0.17.0',
+        shutdown: _shutdown(calls),
+      );
+      expect(installer.launched.single[10], '');
+    },
+  );
 
   test('install rejects an unsupported package format', () async {
     await expectLater(
-      const UpdateInstaller().install(File('/tmp/p.rar')),
+      const UpdateInstaller(forWindows: false).install(File('/tmp/p.rar')),
       throwsA(isA<FileSystemException>()),
     );
   });
