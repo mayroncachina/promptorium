@@ -370,7 +370,7 @@ class ResolutionHunk {
 }
 
 final _open = RegExp(r'^<{7}(?: |$)');
-final _mid = RegExp(r'^={7}$');
+final _mid = RegExp(r'^={7}\r?$');
 final _close = RegExp(r'^>{7}(?: |$)');
 final _ancestor = RegExp(r'^\|{7}(?: |$)');
 
