@@ -329,6 +329,99 @@ Future<Process> startCli(
   );
 }
 
+/// Where Chrome and Edge are installed on Windows (SPEC-139 R1), in order:
+/// Chrome per machine, per user, then Edge (it comes with Windows and
+/// speaks the same DevTools protocol).
+List<String> windowsBrowserCandidates(Map<String, String> env) {
+  final ctx = p.windows;
+  final pf = env['ProgramFiles'] ?? env['PROGRAMFILES'];
+  final pf86 = env['ProgramFiles(x86)'] ?? env['PROGRAMFILES(X86)'];
+  final local = env['LOCALAPPDATA'];
+  return [
+    for (final base in [pf, pf86, local])
+      if (base != null && base.isNotEmpty)
+        ctx.join(base, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    for (final base in [pf86, pf])
+      if (base != null && base.isNotEmpty)
+        ctx.join(base, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+  ];
+}
+
+/// The path in `reg query "...\App Paths\<exe>" /ve` output (null = none).
+String? parseRegDefault(String out) {
+  for (final line in out.split(RegExp(r'\r?\n'))) {
+    final m = RegExp(r'^\s*\(.*?\)\s+REG_(?:EXPAND_)?SZ\s+(.+?)\s*$')
+        .firstMatch(line);
+    if (m != null) return m.group(1)!.replaceAll('"', '');
+  }
+  return null;
+}
+
+/// Chrome or Edge on Windows: PATH, default folders, then the registry
+/// (`App Paths`). Null when none is installed.
+Future<String?> findWindowsBrowser({
+  Map<String, String>? environment,
+  bool Function(String path)? exists,
+  Future<ProcessResult> Function(String exe, List<String> args)? run,
+}) async {
+  final env = environment ?? Platform.environment;
+  final isFile = exists ?? (String f) => File(f).existsSync();
+  for (final name in ['chrome', 'msedge']) {
+    final hit = findExecutable(
+      name,
+      environment: env,
+      windows: true,
+      exists: isFile,
+    );
+    if (hit != null) return hit;
+  }
+  for (final c in windowsBrowserCandidates(env)) {
+    if (isFile(c)) return c;
+  }
+  final runner = run ?? Process.run;
+  for (final exe in ['chrome.exe', 'msedge.exe']) {
+    for (final hive in ['HKCU', 'HKLM']) {
+      try {
+        final r = await runner('reg', [
+          'query',
+          '$hive\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\$exe',
+          '/ve',
+        ]);
+        if (r.exitCode != 0) continue;
+        final path = parseRegDefault('${r.stdout}');
+        if (path != null && isFile(path)) return path;
+      } catch (_) {
+        // No `reg`: nothing else to try.
+      }
+    }
+  }
+  return null;
+}
+
+/// Whether nobody listens on [port] of the loopback (SPEC-139 R3): free on
+/// 127.0.0.1 and on ::1 (Vite and Next listen only on ::1 on Windows).
+/// Without IPv6, the IPv4 answer decides.
+Future<bool> loopbackPortFree(int port) async {
+  try {
+    final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
+    await s.close();
+  } catch (_) {
+    return false;
+  }
+  try {
+    final c = await Socket.connect(
+      InternetAddress.loopbackIPv6,
+      port,
+      timeout: const Duration(milliseconds: 300),
+    );
+    c.destroy();
+    return false;
+  } catch (_) {
+    // Refused, or no IPv6: nobody there.
+    return true;
+  }
+}
+
 /// What a PTY starts (SPEC-140 R1, R2): the whole environment of the app
 /// plus [extra] (flutter_pty alone keeps only HOME, PATH and a few), and on
 /// Windows the executable resolved by [cliCommand]; a `.cmd`/`.bat` that is

@@ -20,9 +20,11 @@ import '../process/platform_process.dart';
 /// 127.0.0.1, spoken over a WebSocket of `dart:io`.
 
 /// Without Chrome or Chromium (R9): what "Apontar" says.
-const previewInstallHint =
-    'Apontar precisa do Google Chrome ou do Chromium. Instale um deles '
-    '(ex.: sudo apt install chromium) e abra o preview de novo.';
+final previewInstallHint = Platform.isWindows
+    ? 'Apontar precisa do Google Chrome ou do Microsoft Edge. Instale um '
+          'deles e abra o preview de novo.'
+    : 'Apontar precisa do Google Chrome ou do Chromium. Instale um deles '
+          '(ex.: sudo apt install chromium) e abra o preview de novo.';
 
 class PreviewException implements Exception {
   const PreviewException(this.message);
@@ -425,7 +427,7 @@ class PreviewBrowser {
     }
     final how = await open(worktree: worktree, url: url, server: server);
     if (how == PreviewOpen.fallback) {
-      throw const PreviewException(previewInstallHint);
+      throw PreviewException(previewInstallHint);
     }
     final w = _windows[worktree]!;
     final c = await _client(worktree, w);
@@ -555,15 +557,34 @@ class PreviewBrowser {
     if (w == null) return;
     w.endPick();
     unawaited(w.server?.cancel());
+    // SPEC-139 R2: `Browser.close` first, so the browser saves its profile
+    // and does not say "não foi encerrado corretamente" next time.
+    final client = w.client;
+    if (!w.exited && client != null && !client.closed) {
+      try {
+        await client
+            .call('Browser.close')
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {
+        // The socket closes with the browser: that is the answer.
+      }
+      await w.process.exitCode
+          .timeout(const Duration(seconds: 2), onTimeout: () => -1);
+    }
     try {
-      await w.client?.close();
+      await client?.close();
     } catch (_) {}
     if (!w.exited) {
       w.process.kill();
       await w.process.exitCode.timeout(
         const Duration(seconds: 3),
         onTimeout: () {
-          w.process.kill(ProcessSignal.sigkill);
+          // Chrome's helpers (GPU, renderers) are children on Windows.
+          if (Platform.isWindows) {
+            killProcessTree(w.process.pid, force: true);
+          } else {
+            w.process.kill(ProcessSignal.sigkill);
+          }
           return -9;
         },
       );

@@ -547,8 +547,8 @@ class _PrototypeCanvasState extends ConsumerState<PrototypeCanvas> {
       if (settings.get(headlessWarnedKey) == '1') return;
       unawaited(settings.set(headlessWarnedKey, '1'));
       ScaffoldMessenger.maybeOf(context)?.showAppToast(
-        const SnackBar(
-          key: ValueKey('proto-headless-hint'),
+        SnackBar(
+          key: const ValueKey('proto-headless-hint'),
           content: Text(headlessInstallHint),
         ),
       );
