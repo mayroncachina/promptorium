@@ -34,6 +34,8 @@ runs:
         if [ ! -d windows ]; then
           flutter create --platforms=windows --project-name promptorium .
         fi
+        # Travamento ao fechar (0xC0000005 em flutter_windows.dll).
+        bash scripts/windows_runner_fix.sh
 
     - name: Compilar
       # O runner do Windows só aceita X.Y.Z como versão do executável; o
