@@ -15,6 +15,7 @@ import '../bugs/widgets/bug_screen_providers.dart'
 import '../bugs/widgets/bugs_tab.dart';
 import '../instructions/instructions_view.dart';
 import '../sessions/widgets/session_style.dart';
+import '../../core/fs/trash.dart';
 import '../../core/providers/provider_availability.dart';
 import 'cost_estimate.dart';
 import 'project_config.dart';
@@ -859,8 +860,10 @@ class _DeleteProjectDialogState extends ConsumerState<DeleteProjectDialog> {
                             text: ws.path,
                             style: const TextStyle(fontFamily: AppFonts.mono),
                           ),
-                          const TextSpan(
-                            text: ' para a lixeira (dá para restaurar de lá).',
+                          TextSpan(
+                            text:
+                                ' para a ${trashName()} (dá para restaurar de '
+                                'lá).',
                           ),
                         ],
                       ),

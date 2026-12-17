@@ -6,6 +6,7 @@ import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_dialog.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../spec_service.dart';
+import '../../../core/fs/trash.dart';
 
 /// "Arquivar" / "Desarquivar" a finished spec.
 Future<void> archiveSpecAction(
@@ -53,7 +54,7 @@ Future<void> deleteSpecAction(
         style: const TextStyle(fontSize: 15),
       ),
       content: Text(
-        'O arquivo ${spec.path} vai para a lixeira.'
+        'O arquivo ${spec.path} vai para a ${trashName()}.'
         '${dependents.isEmpty ? '' : '\n\nDepende dela: ${dependents.join(', ')} (a dependência continuará escrita nelas).'}',
         style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
       ),

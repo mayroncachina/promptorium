@@ -4,10 +4,13 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/fs/dir_watcher.dart';
+import '../../core/fs/trash.dart';
 import '../../core/git/git_root.dart';
 import '../../core/git/git_service.dart';
 import '../../core/git/repo_setup.dart';
 import '../../data/providers.dart';
+import '../code/worktree_terminal.dart' show worktreeTerminalsProvider;
 import '../prompt/conversation_manager.dart';
 import '../review/review_host.dart' show detectReviewHost, remoteHost;
 import '../sessions/session_manager.dart';
@@ -232,6 +235,13 @@ class ProjectService {
     for (final c in conversations) {
       await chats.stop(c.id);
     }
+    // The Código terminals of the project and of its worktrees: a shell
+    // whose folder is there keeps it from the Recycle Bin on Windows.
+    final terminals = _ref.read(worktreeTerminalsProvider.notifier);
+    await terminals.closeWithin(ws.path);
+    for (final s in sessions) {
+      await terminals.closeWithin(s.worktreePath);
+    }
     final git = _ref.read(gitServiceFactoryProvider)(ws.path);
     for (final s in sessions) {
       final wt = s.worktreePath;
@@ -247,7 +257,19 @@ class ProjectService {
       }
     }
     if (await Directory(ws.path).exists()) {
-      await _ref.read(trashFolderProvider)(ws.path);
+      // Windows: the app's own folder watchers hold the project folder and
+      // the Recycle Bin refuses to move it (SPEC-133). A process that just
+      // ended may still hold it for a moment: two more tries.
+      await DirWatcher.releaseWithin(ws.path);
+      for (var attempt = 1; ; attempt++) {
+        try {
+          await _ref.read(trashFolderProvider)(ws.path);
+          break;
+        } on ProjectException {
+          if (!Platform.isWindows || attempt >= 3) rethrow;
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+      }
     }
     await _ref.read(workspaceActionsProvider).remove(ws.id);
   }
@@ -415,27 +437,19 @@ ProjectConfig initialConfig(
   return c;
 }
 
-/// Moves a folder to the desktop trash (recoverable). Overridden in tests.
+/// Moves a folder to the system trash (recoverable; SPEC-133). Overridden
+/// in tests.
 typedef TrashFolder = Future<void> Function(String path);
 
-Future<void> _gioTrash(String path) async {
-  final ProcessResult r;
+Future<void> _systemTrash(String path) async {
   try {
-    r = await Process.run('gio', ['trash', '--', path]);
-  } on ProcessException catch (e) {
-    throw ProjectException(
-      'Não foi possível mover para a lixeira (gio não encontrado): '
-      '${e.message}',
-    );
-  }
-  if (r.exitCode != 0) {
-    throw ProjectException(
-      'Não foi possível mover para a lixeira: ${'${r.stderr}'.trim()}',
-    );
+    await moveToTrash(path);
+  } on TrashException catch (e) {
+    throw ProjectException(e.message);
   }
 }
 
-final trashFolderProvider = Provider<TrashFolder>((ref) => _gioTrash);
+final trashFolderProvider = Provider<TrashFolder>((ref) => _systemTrash);
 
 /// Folders "Apagar projeto" refuses to trash: `/`, the home folder and its
 /// parents, and relative paths.

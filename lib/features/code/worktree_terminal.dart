@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/process/platform_process.dart';
+import '../../core/fs/user_home.dart' show pathWithin, samePath;
 
 import '../sessions/session_manager.dart' show worktreeEnvProvider;
 
@@ -71,6 +72,29 @@ class WorktreeTerminals extends Notifier<Map<String, SessionTerminal>> {
   void close(String path) {
     state[path]?.kill();
     state = {...state}..remove(path);
+  }
+
+  /// Closes every terminal at or under [root] and waits (up to [wait]) for
+  /// their processes to end: on Windows a shell whose current folder is in
+  /// the project keeps it from going to the Recycle Bin (SPEC-133).
+  Future<void> closeWithin(
+    String root, {
+    Duration wait = const Duration(seconds: 5),
+  }) async {
+    final paths = [
+      for (final p in state.keys)
+        if (samePath(p, root) || pathWithin(root, p)) p,
+    ];
+    if (paths.isEmpty) return;
+    final ended = [
+      for (final p in paths)
+        if (state[p]?.pty case final pty? when state[p]!.running) pty.exitCode,
+    ];
+    for (final p in paths) {
+      state[p]?.kill(sync: true);
+    }
+    state = {...state}..removeWhere((k, _) => paths.contains(k));
+    await Future.wait(ended).timeout(wait, onTimeout: () => const []);
   }
 
   void killAll() {

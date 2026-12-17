@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'user_home.dart' show pathWithin, samePath;
+
 /// Watches [dirs] (each one non-recursive: recursive watching does not
 /// report sub-folders on Linux) and calls [onChange] with the paths touched,
 /// [debounce] after the last event. Folders that do not exist (yet) are
@@ -11,7 +13,28 @@ class DirWatcher {
     required this.onChange,
     this.debounce = const Duration(milliseconds: 300),
   }) {
+    _live.add(this);
     update(dirs);
+  }
+
+  static final Set<DirWatcher> _live = {};
+
+  /// Stops watching every folder at or under [root], in every watcher.
+  /// On Windows a watched folder keeps a handle that blocks moving the
+  /// project to the Recycle Bin (SPEC-133); a folder that comes back is
+  /// watched again on the next [update].
+  static Future<void> releaseWithin(String root) async {
+    await Future.wait([
+      for (final w in _live) w._release(root),
+    ]);
+  }
+
+  Future<void> _release(String root) async {
+    final gone = [
+      for (final d in _subs.keys)
+        if (samePath(d, root) || pathWithin(root, d)) d,
+    ];
+    await Future.wait([for (final d in gone) _subs.remove(d)!.cancel()]);
   }
 
   final void Function(Set<String> paths) onChange;
@@ -61,6 +84,7 @@ class DirWatcher {
 
   Future<void> close() async {
     _closed = true;
+    _live.remove(this);
     _timer?.cancel();
     await Future.wait([for (final s in _subs.values) s.cancel()]);
     _subs.clear();
