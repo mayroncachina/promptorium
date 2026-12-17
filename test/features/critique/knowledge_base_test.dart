@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/critique/knowledge_base.dart';
 
 import 'fake_knowledge_files.dart';
+import 'package:path/path.dart' as p;
 
 String _principle(String id, String name, {String body = 'texto'}) =>
     '''
@@ -204,7 +205,7 @@ void main() {
     test('criar docs/arquitetura grava o README de exemplo uma vez', () async {
       final files = FakeKnowledgeFiles();
       final path = await createProjectKnowledgeDir(root, files: files);
-      expect(path, '/ws/docs/arquitetura/README.md');
+      expect(path, p.normalize('/ws/docs/arquitetura/README.md'));
       expect(files.files[path], projectKnowledgeReadme);
       final project = await loadProjectKnowledge(root, files: files);
       expect(project.dirExists, isTrue);

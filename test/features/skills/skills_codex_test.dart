@@ -20,6 +20,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 import '../../core/codex/fake_codex.dart';
 import '../../helpers/test_db.dart';
 import '../../ui/preferences_test.dart' show unmount;
+import 'package:path/path.dart' as p;
 
 /// SPEC-104 T4 on the Skills screen: badges per provider, the "Do Codex"
 /// group, the errors of `skills/list`, "ignorado no Codex" (R7–R9), plano
@@ -335,7 +336,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
     }
     expect(link.existsSync(), isTrue);
-    expect(link.targetSync(), '../../.claude/skills/gerar-release');
+    expect(
+      link.targetSync(),
+      p.join('..', '..', '.claude', 'skills', 'gerar-release'),
+    );
     expect(Directory('${tmp.path}/.agents').listSync().length, 1);
   });
 }

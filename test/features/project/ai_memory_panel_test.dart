@@ -16,6 +16,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 
 import '../../core/memory/fake_ai_memory.dart';
 import '../../helpers/test_db.dart';
+import 'package:path/path.dart' as p;
 
 /// SPEC-098 T4: the ai-memory section of Projeto → Memória (R8–R14), with
 /// the JSON of ai-memory 3.5.1 answered by a fake CLI runner.
@@ -318,7 +319,7 @@ void main() {
     await pump(tester, webStatus: 404);
     await tester.tap(find.byKey(const ValueKey('ai-memory-open-wiki')));
     await tester.pumpAndSettle();
-    expect(opened, ['/data/aim/wiki/default/promptorium']);
+    expect(opened, [p.join('/data/aim', 'wiki', 'default', 'promptorium')]);
     expect(calls.any((a) => a.first == 'status'), isTrue);
   });
 

@@ -10,6 +10,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 
 import '../../helpers/test_db.dart';
 import '../prompt/prompt_test_utils.dart' show addWorkspace;
+import 'package:path/path.dart' as p;
 
 const home = '/home/u';
 const wsPath = '/work/repo';
@@ -187,7 +188,7 @@ void main() {
     await pumpFor(tester, 3);
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('agent-path'))).data,
-      '~/.claude/agents/reviewer.md',
+      p.join('~', '.claude', 'agents', 'reviewer.md'),
     );
 
     c.read(selectedAgentProvider.notifier).newDraft();
