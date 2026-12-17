@@ -175,7 +175,7 @@ void main() {
     });
     expect(() => parseKeyValues('semvalor'), throwsA(isA<McpException>()));
     expect(splitCommandLine('npx -y "my pkg" \'a b\' c\\ d', windows: false), [
-      ..._npx,
+      'npx',
       '-y',
       'my pkg',
       'a b',

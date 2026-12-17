@@ -14,18 +14,23 @@ class FakeKnowledgeFiles implements KnowledgeFiles {
   Future<List<String>?> listMarkdown(String dir) async {
     final inside = [
       for (final f in files.keys)
-        if (p.dirname(f) == dir && f.endsWith('.md')) f,
+        if (p.equals(p.dirname(f), dir) && f.endsWith('.md')) f,
     ]..sort();
-    if (inside.isEmpty && !dirs.contains(dir)) return null;
+    if (inside.isEmpty && !dirs.any((d) => p.equals(d, dir))) return null;
     return inside;
   }
 
   @override
-  Future<String?> read(String path) async => files[path];
+  Future<String?> read(String path) async => files[_key(path)];
+
+  /// The key written for [path]: the tests write `/ws/a.md` and the app
+  /// asks `\\ws\\a.md` on Windows (p.join).
+  String _key(String path) =>
+      files.keys.firstWhere((k) => p.equals(k, path), orElse: () => path);
 
   @override
   Future<void> write(String path, String content) async {
-    files[path] = content;
+    files[_key(path)] = content;
     dirs.add(p.dirname(path));
   }
 }

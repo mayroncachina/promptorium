@@ -239,8 +239,11 @@ void main() {
         'worktree em ${shortWorktree(f.wt('wt-fechado'))}',
       );
       expect(
-        byName['wt/fechado']!.protection?.worktreePath,
-        f.wt('wt-fechado'),
+        samePath(
+          byName['wt/fechado']!.protection!.worktreePath!,
+          f.wt('wt-fechado'),
+        ),
+        isTrue,
       );
       expect(byName['wt/sujo']!.protection, isNotNull);
       expect(byName['feat/mergeada']!.protection, isNull);
