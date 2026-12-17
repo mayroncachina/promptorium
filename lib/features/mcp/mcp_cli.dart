@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/claude/claude_cli.dart' show claudeExecutableProvider;
 import 'mcp_config.dart';
+import '../../core/process/platform_process.dart';
 
 /// Connection state of a server (from `claude mcp list/get` or
 /// `system/init.mcp_servers[].status`).
@@ -380,7 +381,7 @@ Future<ProcessResult> _defaultRunner(
       'mcpRunnerProvider sem fake em teste',
     );
   }
-  final p = await Process.start(
+  final p = await startCli(
     executable,
     arguments,
     workingDirectory: workingDirectory,

@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'platform_process.dart';
+
 /// Result of a project command (`testes:`, `lint:`, `preparar:`…).
 @immutable
 class ShellOutcome {
@@ -26,7 +28,8 @@ class ShellOutcome {
   bool get ok => exitCode == 0 && !timedOut;
 }
 
-/// Runs [command] with `bash -c` in [cwd]. [timeout] ends it with SIGTERM
+/// Runs [command] with the shell of the platform ([platformShell]) in
+/// [cwd]. [timeout] ends it with SIGTERM
 /// on its whole process group, then SIGKILL.
 typedef ShellRunner = Future<ShellOutcome> Function(
   String command, {
@@ -73,25 +76,19 @@ Future<ShellOutcome> runShell(
   Map<String, String>? environment,
 }) async {
   final watch = Stopwatch()..start();
-  Process p;
+  final Process p;
   try {
-    // setsid: the command leads its own process group, so the timeout also
-    // ends what it started (test runners, watchers).
-    try {
-      p = await Process.start(
-        'setsid',
-        ['bash', '-c', command],
-        workingDirectory: cwd,
-        environment: environment,
-      );
-    } on ProcessException {
-      p = await Process.start(
-        'bash',
-        ['-c', command],
-        workingDirectory: cwd,
-        environment: environment,
-      );
-    }
+    // Own process group (setsid on Linux; taskkill /T on Windows), so the
+    // timeout also ends what it started (test runners, watchers). The
+    // shell is the platform's (SPEC-128 R4): never the `bash` of the
+    // Windows PATH, which is the WSL.
+    final sh = platformShell();
+    (p, _) = await startInOwnGroup(
+      sh.executable,
+      [...sh.args, command],
+      workingDirectory: cwd,
+      environment: environment,
+    );
   } on ProcessException catch (e) {
     return ShellOutcome(
       exitCode: -1,
@@ -108,11 +105,11 @@ Future<ShellOutcome> runShell(
     code = await p.exitCode.timeout(timeout);
   } on TimeoutException {
     timedOut = true;
-    await _killGroup(p.pid, 'TERM');
+    await killProcessTree(p.pid);
     try {
       code = await p.exitCode.timeout(const Duration(seconds: 5));
     } on TimeoutException {
-      await _killGroup(p.pid, 'KILL');
+      await killProcessTree(p.pid, force: true);
       p.kill(ProcessSignal.sigkill);
       code = await p.exitCode.timeout(
         const Duration(seconds: 5),
@@ -133,14 +130,6 @@ Future<ShellOutcome> runShell(
     duration: watch.elapsed,
     timedOut: timedOut,
   );
-}
-
-Future<void> _killGroup(int pid, String signal) async {
-  try {
-    await Process.run('kill', ['-$signal', '--', '-$pid']);
-  } catch (_) {
-    // already gone
-  }
 }
 
 final shellRunnerProvider = Provider<ShellRunner>((ref) => runShell);

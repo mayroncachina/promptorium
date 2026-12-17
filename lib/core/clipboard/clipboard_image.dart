@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../process/process_runner.dart';
+import '../process/platform_process.dart';
 
 /// Reads an **image** from the system clipboard on Linux (SPEC-083 R2, P1).
 ///
@@ -140,6 +141,9 @@ class ClipboardImageReader {
   /// Null when the tool of this session is installed; else what to install
   /// (the environment check, R2).
   Future<ClipboardToolMissing?> missingTool() async {
+    if (Platform.isWindows) {
+      return findExecutable(executable) == null ? _missing : null;
+    }
     try {
       final r = await run('which', [executable]).timeout(timeout);
       return r.exitCode == 0 ? null : _missing;

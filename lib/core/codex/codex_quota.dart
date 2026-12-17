@@ -6,6 +6,7 @@ import '../providers/agent_provider.dart' show AgentUnavailable;
 import '../providers/agent_event.dart' show QuotaWindow;
 import '../providers/quota_source.dart';
 import 'codex_rpc.dart';
+import '../process/platform_process.dart';
 
 /// The plan quota of the Codex (SPEC-097 R1, R2): `account/rateLimits/read`
 /// through a short-lived `codex app-server` (or a live connection), and the
@@ -224,4 +225,4 @@ Future<Process> _start(
   List<String> args, {
   String? workingDirectory,
   Map<String, String>? environment,
-}) => Process.start(exe, args, workingDirectory: workingDirectory);
+}) => startCli(exe, args, workingDirectory: workingDirectory);

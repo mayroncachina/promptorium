@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../providers/agent_provider.dart';
+import '../process/platform_process.dart';
 
 /// A single App Server connection. Requests and notifications are separate:
 /// the server also sends requests whose ids can collide with client ids.
@@ -210,14 +211,5 @@ typedef GroupKiller = Future<void> Function(int pgid, ProcessSignal signal);
 
 /// `kill -s TERM -- -<pgid>` (no error when the group is gone).
 Future<void> killProcessGroup(int pgid, ProcessSignal signal) async {
-  try {
-    await Process.run('kill', [
-      '-s',
-      signal == ProcessSignal.sigkill ? 'KILL' : 'TERM',
-      '--',
-      '-$pgid',
-    ]);
-  } catch (_) {
-    // already gone
-  }
+  await killProcessTree(pgid, force: signal == ProcessSignal.sigkill);
 }

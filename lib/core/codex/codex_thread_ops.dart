@@ -6,6 +6,7 @@ import '../providers/agent_provider.dart' show AgentUnavailable;
 import 'codex_mcp_overrides.dart';
 import 'codex_provider.dart' show codexThreadApproval, codexThreadSandbox;
 import 'codex_rpc.dart';
+import '../process/platform_process.dart';
 
 /// Thread operations of the App Server that never start a turn (SPEC-110):
 /// no model call, no quota. Shapes of the 0.170 schema (`codex app-server
@@ -190,7 +191,7 @@ Future<Process> _start(
   List<String> args, {
   String? workingDirectory,
   Map<String, String>? environment,
-}) => Process.start(exe, args, workingDirectory: workingDirectory);
+}) => startCli(exe, args, workingDirectory: workingDirectory);
 
 /// Why a thread operation failed, in words for the timeline (R8): without
 /// the class name or the JSON of the RPC error.

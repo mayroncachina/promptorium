@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/process/process_runner.dart';
 import '../../../core/fs/user_home.dart';
+import '../../../core/process/platform_process.dart';
 
 /// Headless browsers tried for the thumbnails (SPEC-022 R4), in order.
 const headlessBrowsers = [
@@ -66,6 +67,12 @@ class PrototypeThumbnails {
   /// First of [headlessBrowsers] found by `which` (looked up once).
   Future<String?> findBrowser() => _browser ??= () async {
     for (final b in headlessBrowsers) {
+      if (Platform.isWindows) {
+        // No `which` (SPEC-128 R1).
+        final found = findExecutable(b);
+        if (found != null) return found;
+        continue;
+      }
       try {
         final r = await run('which', [b]);
         final path = '${r.stdout}'.trim().split('\n').first.trim();

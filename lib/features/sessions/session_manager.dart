@@ -80,6 +80,7 @@ import 'run_context_capture.dart';
 import 'timeline.dart';
 import 'timeline_provider.dart';
 import '../../core/fs/user_home.dart';
+import '../../core/process/platform_process.dart';
 
 export '../../core/claude/claude_cli.dart' show claudeProcessStarterProvider;
 
@@ -2608,7 +2609,7 @@ class SessionManager extends Notifier<SessionManagerState> {
     await _postTurnFormat(id, p, cwd);
   }
 
-  static String _shellQuote(String s) => "'${s.replaceAll("'", r"'\''")}'";
+  static String _shellQuote(String s) => quotePathForShell(s);
 
   /// A Codex hook event (SPEC-103 R6): the app's hooks write the details
   /// to hooks.log, read here once (a line is never shown twice); a run of

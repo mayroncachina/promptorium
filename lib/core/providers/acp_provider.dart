@@ -8,6 +8,7 @@ import '../claude/claude_args.dart';
 import '../claude/claude_process.dart' show ProcessStarter;
 import 'agent_provider.dart';
 import 'capabilities.dart';
+import '../process/platform_process.dart';
 
 /// A coding agent that speaks the Agent Client Protocol (ACP: JSON-RPC 2.0
 /// over stdio, one message per line), e.g. `gemini --experimental-acp`
@@ -97,7 +98,7 @@ class AcpProvider implements AgentProvider {
     List<String> args, {
     String? workingDirectory,
     Map<String, String>? environment,
-  }) => Process.start(
+  }) => startCli(
     exe,
     args,
     workingDirectory: workingDirectory,

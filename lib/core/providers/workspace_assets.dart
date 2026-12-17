@@ -17,6 +17,7 @@ import '../update/update_check.dart' show appVersionProvider;
 import 'agent_provider.dart' show AgentUnavailable;
 import 'capabilities.dart';
 import '../fs/user_home.dart';
+import '../process/platform_process.dart';
 
 /// What each provider reads of the project (SPEC-104): the instruction
 /// files (`CLAUDE.md` as the source, a generated `AGENTS.md` in plano B)
@@ -677,7 +678,7 @@ Future<Process> _start(
   List<String> args, {
   String? workingDirectory,
   Map<String, String>? environment,
-}) => Process.start(exe, args, workingDirectory: workingDirectory);
+}) => startCli(exe, args, workingDirectory: workingDirectory);
 
 /// "Atualizar" of the Skills tab: the next query passes `forceReload`.
 class CodexSkillsReload extends Notifier<int> {

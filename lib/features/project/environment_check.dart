@@ -15,6 +15,7 @@ import '../review/review_service.dart' show commandRunnerProvider;
 import 'project_config.dart';
 import 'project_service.dart' show projectNamePattern;
 import '../../core/fs/user_home.dart';
+import '../../core/process/platform_process.dart';
 
 /// "Ambiente" of the Começar screen (SPEC-072 R1–R4, R20–R22): what is
 /// checked before "Criar" — git, Claude Code, the hosting CLI and the
@@ -506,12 +507,18 @@ Future<EnvItem> checkFolder(
   if (!await Directory(base).exists()) {
     return red('$shown não existe.', EnvProblem.folderMissing);
   }
-  // `test -w` (access(2)): nothing is written to check it.
+  // Linux: `test -w` (access(2)), nothing is written to check it.
+  // Windows has no `test`: a probe file is created and deleted (SPEC-128
+  // R7a).
   var writable = false;
-  try {
-    writable = (await run('test', ['-w', base])).exitCode == 0;
-  } on ProcessException {
-    writable = false;
+  if (Platform.isWindows) {
+    writable = await isWritableDir(base);
+  } else {
+    try {
+      writable = (await run('test', ['-w', base])).exitCode == 0;
+    } on ProcessException {
+      writable = false;
+    }
   }
   if (!writable) {
     return red(

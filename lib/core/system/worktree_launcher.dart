@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../process/platform_process.dart';
 
 /// Starts a detached process (tests replace it).
 typedef DetachedStarter = Future<void> Function(
@@ -31,6 +32,7 @@ class WorktreeLauncher {
   final Future<bool> Function(String exe) which;
 
   static Future<bool> _which(String exe) async {
+    if (Platform.isWindows) return findExecutable(exe) != null;
     try {
       return (await Process.run('which', [exe])).exitCode == 0;
     } on ProcessException {

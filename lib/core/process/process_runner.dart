@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'platform_process.dart';
+
 /// UTF-8 that replaces invalid bytes with U+FFFD instead of throwing: process
 /// output may carry Latin-1 file names or contents (SPEC-071 R12).
 const lenientUtf8 = Utf8Codec(allowMalformed: true);
@@ -19,7 +21,7 @@ typedef ProcessRunner = Future<ProcessResult> Function(
 Future<ProcessResult> defaultProcessRunner(
   String executable,
   List<String> args,
-) => Process.run(
+) => runCli(
   executable,
   args,
   stdoutEncoding: lenientUtf8,
@@ -46,24 +48,12 @@ Future<ProcessResult> runKillingOnTimeout(
   String? workingDirectory,
   Map<String, String>? environment,
 }) async {
-  Process p;
-  var group = true;
-  try {
-    p = await Process.start(
-      'setsid',
-      [executable, ...args],
-      workingDirectory: workingDirectory,
-      environment: environment,
-    );
-  } on ProcessException {
-    group = false;
-    p = await Process.start(
-      executable,
-      args,
-      workingDirectory: workingDirectory,
-      environment: environment,
-    );
-  }
+  final (p, group) = await startInOwnGroup(
+    executable,
+    args,
+    workingDirectory: workingDirectory,
+    environment: environment,
+  );
   final out = p.stdout.transform(lenientUtf8.decoder).join();
   final err = p.stderr.transform(lenientUtf8.decoder).join();
   // A child that inherited the pipes may keep them open after the exit.
@@ -75,13 +65,7 @@ Future<ProcessResult> runKillingOnTimeout(
   } on TimeoutException {
     Future<void> signal(ProcessSignal s) async {
       if (group) {
-        try {
-          await Process.run('kill', [
-            '-${s.name.substring(3)}',
-            '--',
-            '-${p.pid}',
-          ]);
-        } catch (_) {}
+        await killProcessTree(p.pid, force: s == ProcessSignal.sigkill);
       }
       p.kill(s);
     }

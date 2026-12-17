@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'claude_args.dart';
 import 'claude_event.dart';
 import 'context_usage.dart';
+import '../process/platform_process.dart';
 
 /// `Process.start` signature subset, injected so tests can fake the CLI.
 typedef ProcessStarter = Future<Process> Function(
@@ -21,7 +22,7 @@ Future<Process> _defaultStarter(
   List<String> arguments, {
   String? workingDirectory,
   Map<String, String>? environment,
-}) => Process.start(
+}) => startCli(
   executable,
   arguments,
   workingDirectory: workingDirectory,

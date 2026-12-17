@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../process/process_runner.dart';
 import '../fs/user_home.dart';
+import '../process/platform_process.dart';
 
 /// Optional integration with ai-memory (SPEC-098, decision 13 of #332):
 /// the app finds it, wires its hooks and MCP through ai-memory's own
@@ -83,6 +84,15 @@ Future<int?> defaultAiMemoryHttpProbe(Uri url, Duration timeout) async {
 /// `~/.local/bin` (where its installer puts it). Only looks at the disk: no
 /// process runs (R2).
 String? findAiMemory(Map<String, String> env) {
+  // Windows (SPEC-128 R1): `;` in the PATH, `ai-memory.exe`, no execute bit.
+  if (Platform.isWindows) {
+    final found = findExecutable('ai-memory', environment: env, windows: true);
+    if (found != null) return found;
+    final home = homeDirOrNull(env: env, windows: true);
+    if (home == null) return null;
+    final local = p.windows.join(home, '.local', 'bin', 'ai-memory.exe');
+    return File(local).existsSync() ? local : null;
+  }
   final dirs = <String>[
     ...(env['PATH'] ?? '').split(':').where((d) => d.isNotEmpty),
     if (homeDirOrNull(env: env) case final home?) p.join(home, '.local', 'bin'),

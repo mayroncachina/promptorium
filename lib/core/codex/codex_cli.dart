@@ -5,12 +5,14 @@ import '../claude/claude_cli.dart'
 import '../claude/claude_process.dart' show ProcessStarter;
 import '../process/process_runner.dart';
 import '../fs/user_home.dart';
+import '../process/platform_process.dart';
 
 final codexExecutableCandidatesProvider = Provider<List<String>>((ref) {
   final home = homeDirOrNull();
   return [
     'codex',
     if (home != null) localPath().join(home, '.local', 'bin', 'codex'),
+    ...windowsCliCandidates('codex'),
   ];
 });
 

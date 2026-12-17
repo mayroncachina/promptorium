@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../process/process_runner.dart';
 import 'claude_process.dart' show ProcessStarter;
 import '../fs/user_home.dart';
+import '../process/platform_process.dart';
 
 /// Result of locating the Claude Code CLI.
 class ClaudeCliInfo {
@@ -35,6 +36,7 @@ final claudeExecutableCandidatesProvider = Provider<List<String>>((ref) {
     'claude',
     if (home != null && home.isNotEmpty)
       localPath().join(home, '.local', 'bin', 'claude'),
+    ...windowsCliCandidates('claude'),
   ];
 });
 
