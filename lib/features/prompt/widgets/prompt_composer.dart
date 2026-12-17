@@ -16,6 +16,7 @@ import '../../sessions/widgets/session_style.dart';
 import '../attachments.dart' show imageMediaType;
 import '../conversation_manager.dart' show modelLabel;
 import '../prompt_actions.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// Replaces `[start, end)` of [c] with [text] and puts the cursor after it.
 void replaceComposerRange(
@@ -641,7 +642,7 @@ class FileChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = path.split('/').last;
+    final name = pathlib.basename(path);
     return Tooltip(
       message: path,
       child: Container(

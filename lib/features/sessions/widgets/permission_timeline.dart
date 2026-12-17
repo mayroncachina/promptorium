@@ -9,6 +9,7 @@ import '../../../ui/theme/tokens.dart';
 import '../../settings/permissions_view.dart' show LevelBadge;
 import '../timeline.dart';
 import 'session_style.dart' show formatClock;
+import 'package:path/path.dart' as pathlib;
 
 /// The timeline of a run in "Por níveis" (SPEC-126 R10, canvas 6): the
 /// AUTO actions grouped in one folded line, the "conferido" seal and the
@@ -130,7 +131,9 @@ String autoGroupSummary(Iterable<ToolItem> tools) {
       final (w, _) = normalizeWords(shellWords(c.displayCommand));
       label = w.takeWhile((x) => !x.startsWith('-')).take(3).join(' ');
     } else {
-      final target = t.filePath?.split('/').last;
+      final target = t.filePath == null
+          ? null
+          : pathlib.basename(t.filePath!);
       label = target == null ? t.name : '${t.name} $target';
     }
     if (label.isNotEmpty && !parts.contains(label)) parts.add(label);
