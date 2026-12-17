@@ -2,11 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/diff_parser.dart';
 import 'package:promptorium/core/git/git_service.dart';
 
 import 'git_test_utils.dart';
+
+import 'package:promptorium/core/fs/user_home.dart';
 
 void main() {
   late Directory tmp;
@@ -69,7 +72,7 @@ void main() {
   test('addWorktree / listWorktrees / diff / merge / removeWorktree', () async {
     final wt = await git.addWorktree('spec-001-login');
     expect(wt.branch, 'pr/spec-001-login');
-    expect(wt.path, '${tmp.path}/worktrees/repo-spec-001-login');
+    expect(p.equals(wt.path, '${tmp.path}/worktrees/repo-spec-001-login'), isTrue);
     expect(File('${wt.path}/a.txt').existsSync(), isTrue);
 
     final list = await git.listWorktrees();
@@ -170,7 +173,9 @@ void main() {
         'worktree /w1\nHEAD bbb\ndetached\nlocked motivo\n\n'
         'worktree /w2\nbare\nprunable gitdir file points to non-existent location\n';
     final l = GitService.parseWorktreeList(out);
-    expect(l.map((w) => w.path), ['/r', '/w1', '/w2']);
+    expect(l.map((w) => w.path), [
+      for (final x in ['/r', '/w1', '/w2']) nativePath(x),
+    ]);
     expect(l[0].branch, 'main');
     expect(l[1].detached && l[1].locked, isTrue);
     expect(l[1].branch, isNull);

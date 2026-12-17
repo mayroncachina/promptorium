@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:promptorium/core/process/platform_process.dart' show whichCommand;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/core/process/process_runner.dart';
@@ -29,7 +30,7 @@ class FakeBrowser {
   final shots = <List<String>>[];
 
   Future<ProcessResult> run(String exe, List<String> args) async {
-    if (exe == 'which') {
+    if (exe == whichCommand) {
       return installed && args.single == 'google-chrome'
           ? ProcessResult(1, 0, '/usr/bin/google-chrome\n', '')
           : ProcessResult(1, 1, '', '');
@@ -464,6 +465,7 @@ void main() {
       final bare = '${tmp.path}/remote.git';
       await Process.run('git', ['init', '-q', '--bare', bare]);
       await g(['init', '-q', '-b', 'main']);
+      await g(['config', 'core.autocrlf', 'false']);
       await g(['config', 'user.email', 't@t']);
       await g(['config', 'user.name', 't']);
       await g(['config', 'commit.gpgsign', 'false']);

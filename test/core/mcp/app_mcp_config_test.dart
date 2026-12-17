@@ -51,8 +51,10 @@ void main() {
         },
       },
     });
-    // rw------- (0600).
-    expect(File(path).statSync().mode & 0x1ff, 0x180);
+    // rw------- (0600); Windows has no POSIX modes.
+    if (!Platform.isWindows) {
+      expect(File(path).statSync().mode & 0x1ff, 0x180);
+    }
     await deleteMcpConfig(path);
     expect(File(path).existsSync(), isFalse);
   });

@@ -237,9 +237,18 @@ List<String> codexSkillRoots(String? cwd, {String? home}) => [
   for (final base in [cwd, home])
     if (base != null &&
         base.isNotEmpty &&
-        Directory('$base/.claude/skills').existsSync())
+        _dirExists('$base/.claude/skills'))
       '$base/.claude/skills',
 ];
+
+/// A folder that exists; a name the system refuses (`<` on Windows) is not.
+bool _dirExists(String path) {
+  try {
+    return Directory(path).existsSync();
+  } on FileSystemException {
+    return false;
+  }
+}
 
 /// [sources] relative to [cwd] when inside it (`CLAUDE.md`,
 /// `packages/api/AGENTS.md`); others stay absolute.

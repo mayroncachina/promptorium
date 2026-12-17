@@ -504,7 +504,11 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(log.readAsStringSync(), 'olá do app\nerro\n');
     });
-  });
+  },
+      skip: Platform.isWindows
+          ? 'lançador em sh/setsid: só Linux (o do Windows: '
+                'installer_windows_test)'
+          : null);
 
   group('SPEC-070 R11 · the .tar.gz beside this copy', () {
     Future<(Directory, File)> fixture({bool withExe = true}) async {

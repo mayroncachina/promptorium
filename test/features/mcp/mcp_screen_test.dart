@@ -111,6 +111,9 @@ Future<(ProviderContainer, FakeMcpRunner)> pumpMcp(
   return (container, r);
 }
 
+/// What an npx MCP server runs as (SPEC-138: `cmd /c` on Windows).
+final _npx = Platform.isWindows ? ['cmd', '/c', 'npx'] : ['npx'];
+
 void main() {
   for (final size in const [Size(1044, 628), Size(1100, 700), Size(800, 600)]) {
     testWidgets('sem overflow em $size; status e ferramentas', (tester) async {
@@ -227,7 +230,7 @@ void main() {
     final add = r.calls.firstWhere((x) => x.$1[1] == 'add');
     expect(add.$1, [
       'mcp', 'add', '-s', 'project', '-t', 'stdio', //
-      '-e', 'API_KEY=s3cr3t', '--', 'novo', 'npx', '-y', 'pkg x',
+      '-e', 'API_KEY=s3cr3t', '--', 'novo', ..._npx, '-y', 'pkg x',
     ]);
     expect(add.$2, wsPath);
     await tester.pumpAndSettle();

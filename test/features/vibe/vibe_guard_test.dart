@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:promptorium/core/fs/user_home.dart' show samePath;
 import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/project/project_config.dart';
@@ -12,6 +13,7 @@ import 'package:promptorium/features/vibe/vibe_guard.dart';
 import 'package:promptorium/features/vibe/vibe_service.dart';
 
 import '../../core/git/git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 import '../../helpers/test_db.dart';
 import '../prompt/prompt_test_utils.dart';
 import '../sessions/session_test_utils.dart' show settle;
@@ -105,7 +107,7 @@ void main() {
 
     tearDown(() async {
       c.dispose();
-      tmp.deleteSync(recursive: true);
+      deleteTempDir(tmp);
     });
 
     void config(String yaml) {
@@ -219,7 +221,8 @@ void main() {
 
     test('R6: a diff on a screen brings the prints to the Review (taken by '
         'vibe.prints, "antes" never in the main checkout)', () async {
-      config('vibe:\n  prints: "pwd > {saida}"\n');
+      // Git Bash: `pwd -W` prints C:/..., not /tmp/... (SPEC-130).
+      config('vibe:\n  prints: "pwd${Platform.isWindows ? ' -W' : ''} > {saida}"\n');
       final v = await start();
       final spec = (await c.read(specsRepoProvider).getById(v.spec.id))!;
       edit(spec, 'lib/widgets/buy_button.dart', 4);
@@ -228,9 +231,9 @@ void main() {
       final dir = '${spec.worktreePath}/${vibePrintsDir(spec.code)}';
       final before = File('$dir/antes.png').readAsStringSync().trim();
       final after = File('$dir/depois.png').readAsStringSync().trim();
-      expect(before, isNot(repo));
-      expect(before, isNot(spec.worktreePath));
-      expect(after, spec.worktreePath);
+      expect(samePath(before, repo), isFalse);
+      expect(samePath(before, spec.worktreePath!), isFalse);
+      expect(samePath(after, spec.worktreePath!), isTrue, reason: after);
       expect(await gitIn(spec.worktreePath!, ['status', '--porcelain']), '');
       expect(
         await gitIn(repo, ['status', '--porcelain']),

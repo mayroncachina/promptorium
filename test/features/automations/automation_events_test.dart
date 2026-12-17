@@ -845,6 +845,7 @@ void main() {
       }
 
       await run(['init', '-q', '-b', 'main']);
+      await run(['config', 'core.autocrlf', 'false']);
       await run(['config', 'user.email', 't@t']);
       await run(['config', 'user.name', 'Teste']);
       await File('${dir.path}/a.txt').writeAsString('a');

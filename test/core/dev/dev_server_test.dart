@@ -174,8 +174,11 @@ void main() {
       );
       expect(s.status, DevServerStatus.starting);
       final (exe, args, env, cwd) = started.single;
-      expect(exe, 'setsid');
-      expect(args, ['sh', '-c', 'npm run dev']);
+      // Windows: Git Bash, without setsid (SPEC-128).
+      if (!Platform.isWindows) {
+        expect(exe, 'setsid');
+        expect(args, ['sh', '-c', 'npm run dev']);
+      }
       expect(cwd, '/wt/a');
       expect(env!['PROMPTORIUM_PORT'], '4003');
       expect(env['PROMPTORIUM_SPEC'], 'SPEC-012');

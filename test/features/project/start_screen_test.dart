@@ -247,13 +247,18 @@ void main() {
     await tester.tap(key('env-claude-terminal'));
     await tester.pump();
     expect(find.text('Abrir terminal com claude auth login'), findsOneWidget);
-    expect(h.starts.single, [
-      'xterm',
-      '-e',
-      'bash',
-      '-lc',
-      'claude auth login; exec bash',
-    ]);
+    // Windows opens Git Bash with `start` (SPEC-128).
+    if (Platform.isWindows) {
+      expect(h.starts.single.join(' '), contains('claude auth login'));
+    } else {
+      expect(h.starts.single, [
+        'xterm',
+        '-e',
+        'bash',
+        '-lc',
+        'claude auth login; exec bash',
+      ]);
+    }
 
     probe
       ..calls.clear()

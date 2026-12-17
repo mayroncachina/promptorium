@@ -390,7 +390,7 @@ void main() {
     );
     expect(
       (img.image as FileImage).file.path,
-      '/w/docs/mockups/spec-073/print-1.png',
+      p.normalize('/w/docs/mockups/spec-073/print-1.png'),
     );
     expect(img.semanticLabel, 'Print 1: o botão cortado');
   });

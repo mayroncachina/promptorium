@@ -15,6 +15,7 @@ import '../../features/sessions/session_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../git/git_test_utils.dart';
 import 'fake_secrets.dart';
+import '../../helpers/platform_tools.dart';
 
 /// SPEC-085 R8: the whole flow with sentinel secrets; the value never shows
 /// up in the hook log, the reason sent to the agent, `session_events`, the
@@ -77,7 +78,8 @@ void main() {
       'DATABASE_URL=postgres://app:$password@db/loja\nSTRIPE_SECRET=$stripe\n',
     );
     const command = 'git add -A && git commit -m "SPEC-031 R2: integra Stripe"';
-    final p = await Process.start('python3', [
+    final p = await Process.start(python3!.first, [
+      ...python3!.skip(1),
       '${hooks.dirOf(id)}/promptorium_hook.py',
     ], workingDirectory: repo);
     p.stdin.add(

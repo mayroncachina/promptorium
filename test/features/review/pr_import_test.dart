@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:promptorium/core/claude/managed_hooks.dart';
 import 'package:promptorium/core/git/gh_cli.dart';
 import 'package:promptorium/core/git/git_service.dart';
@@ -74,7 +75,7 @@ class PrGit extends GitService {
     }
     final out = await super.git(args);
     if (args.take(2).join(' ') == 'remote get-url' &&
-        out.trim().startsWith('/')) {
+        p.isAbsolute(out.trim())) {
       return 'git@$host:o/r.git\n';
     }
     return out;
@@ -386,7 +387,7 @@ void main() {
         PrImportCandidate(pr: pr, canWrite: true),
       );
       final s = (await e.c.read(sessionsRepoProvider).getById(id))!;
-      expect(s.worktreePath, '${tmp.path}/wt/repo-pr-214');
+      expect(p.equals(s.worktreePath, '${tmp.path}/wt/repo-pr-214'), isTrue);
       expect(s.branch, 'feat/duplicar-card');
       expect(s.baseBranch, 'main');
       expect(s.prUrl, 'https://github.com/o/r/pull/214');
@@ -429,7 +430,7 @@ void main() {
       final id = await e.service.bring(e.ws, candidate);
       final s = (await e.c.read(sessionsRepoProvider).getById(id))!;
       expect(s.branch, 'pr/212-corrige-o-scroll');
-      expect(s.worktreePath, '${tmp.path}/wt/repo-pr-212');
+      expect(p.equals(s.worktreePath, '${tmp.path}/wt/repo-pr-212'), isTrue);
       expect(File('${s.worktreePath}/pr212.txt').existsSync(), isTrue);
       expect(File('${s.worktreePath}/preparado.txt').existsSync(), isTrue);
       final meta = importedPrOf(e.c.read(appSettingsProvider), id)!;

@@ -42,6 +42,7 @@ void main() {
       '---\nname: revisar\ndescription: d\n---\ncorpo\n',
     );
     await git(root, ['init', '-q', '-b', 'main']);
+    await git(root, ['config', 'core.autocrlf', 'false']);
     await git(root, ['config', 'user.email', 't@t']);
     await git(root, ['config', 'user.name', 't']);
     await git(root, ['add', '-A']);

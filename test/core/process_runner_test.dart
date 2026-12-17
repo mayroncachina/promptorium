@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/gh_cli.dart';
 import 'package:promptorium/core/process/process_runner.dart';
+import '../helpers/platform_tools.dart';
 
 /// SPEC-071 R12 / R16: the shared process runners.
 void main() {
@@ -14,9 +15,9 @@ void main() {
     final c = ProviderContainer();
     addTearDown(c.dispose);
     final runs = [
-      await c.read(processRunnerProvider)('sh', ['-c', script]),
-      await c.read(cliRunnerProvider)('sh', ['-c', script]),
-      await runKillingOnTimeout('sh', [
+      await c.read(processRunnerProvider)(shExecutable, ['-c', script]),
+      await c.read(cliRunnerProvider)(shExecutable, ['-c', script]),
+      await runKillingOnTimeout(shExecutable, [
         '-c',
         script,
       ], timeout: const Duration(seconds: 5)),
@@ -54,5 +55,6 @@ void main() {
         isTrue,
       );
     },
+    skip: Platform.isWindows ? 'sh e /proc: só no Linux' : null,
   );
 }

@@ -451,7 +451,7 @@ Future<String> createProjectKnowledgeDir(
   String root, {
   KnowledgeFiles files = const IoKnowledgeFiles(),
 }) async {
-  final path = p.join(root, projectKnowledgeDir, 'README.md');
+  final path = p.normalize(p.join(root, projectKnowledgeDir, 'README.md'));
   if (await files.read(path) == null) {
     await files.write(path, projectKnowledgeReadme);
   }

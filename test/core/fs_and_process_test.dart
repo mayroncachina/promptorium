@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/fs/dir_watcher.dart';
 import 'package:promptorium/core/process/orphans.dart';
 import 'package:promptorium/features/code/worktree_files.dart';
+import '../helpers/platform_tools.dart';
 
 void main() {
   test('orphans: only a claude of that session is ended', () {
@@ -45,8 +47,11 @@ void main() {
       }
       expect(batches, hasLength(1));
       expect(
-        batches.single,
-        containsAll(['${sub.path}/x.txt', '${tmp.path}/y.txt']),
+        batches.single.map(p.normalize),
+        containsAll([
+          p.normalize('${sub.path}/x.txt'),
+          p.normalize('${tmp.path}/y.txt'),
+        ]),
       );
       final later = Directory('${tmp.path}/c')..createSync();
       w.update([tmp.path, sub.path, later.path]);
@@ -58,11 +63,13 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('promptorium-atomic-');
     addTearDown(() => tmp.deleteSync(recursive: true));
     final f = File('${tmp.path}/run.sh')..writeAsStringSync('echo 1\n');
-    await Process.run('chmod', ['755', f.path]);
+    await chmod('755', f.path);
     final files = WorktreeFiles(tmp.path);
     await files.write('run.sh', 'echo 2\n');
     expect(f.readAsStringSync(), 'echo 2\n');
-    expect(f.statSync().mode & 0x1ff, 0x1ed); // 0755
+    if (!Platform.isWindows) {
+      expect(f.statSync().mode & 0x1ff, 0x1ed); // 0755
+    }
     expect(tmp.listSync().map((e) => e.uri.pathSegments.last), ['run.sh']);
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/codex/codex_provider.dart';
@@ -92,7 +93,7 @@ void main() {
       expect(canUnify(inv), isTrue, reason: 'offered, never done by itself');
       // Building the comparison does not touch the disk either.
       buildUnifyPlan(claude: inv.claudeText, agents: inv.agentsText);
-      expect(dir.listSync().map((e) => e.path.split('/').last).toList(), [
+      expect(dir.listSync().map((e) => p.basename(e.path)).toList(), [
         'CLAUDE.md',
       ]);
       expect(claude.readAsStringSync(), vitrineClaude);

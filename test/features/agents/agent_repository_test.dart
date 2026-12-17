@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -193,7 +194,7 @@ void main() {
   test('MCP server names come from ~/.claude.json and .mcp.json', () async {
     write('$home/.claude.json', '''
 {"mcpServers": {"youtrack": {"type": "http", "url": "x", "headers": {"Authorization": "secret"}}},
- "projects": {"$ws": {"mcpServers": {"local-db": {"command": "x"}}},
+ "projects": {${jsonEncode(ws)}: {"mcpServers": {"local-db": {"command": "x"}}},
               "/outro": {"mcpServers": {"nao": {}}}}}
 ''');
     write('$ws/.mcp.json', '{"mcpServers": {"context7": {"command": "npx"}}}');

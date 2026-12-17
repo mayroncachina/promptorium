@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -120,7 +122,11 @@ void main() {
     );
     expect(find.text('conectado'), findsOneWidget);
     expect(
-      find.textContaining('~/.local/bin/ai-memory  ·  http://127.0.0.1:49374'),
+      find.textContaining(
+        // Windows has no ~ for /home/u (USERPROFILE is the home there).
+        '${Platform.isWindows ? 'ai-memory' : '~/.local/bin/ai-memory'}'
+        '  ·  http://127.0.0.1:49374',
+      ),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('ai-memory-fix')), findsNothing);

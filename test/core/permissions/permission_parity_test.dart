@@ -8,11 +8,16 @@ import 'package:promptorium/core/permissions/permission_level.dart';
 import 'package:promptorium/core/permissions/permission_rules_store.dart';
 
 import 'permission_corpus.dart';
+import '../../helpers/platform_tools.dart';
 
 /// SPEC-118 R4: the Dart classifier and the Python of the hook read the
 /// same data (`permissoes` of hooks-config.json) and give the same parts,
 /// levels and messages on a corpus.
 void main() {
+  if (python3 == null) {
+    test('script dos hooks', () {}, skip: noPython);
+    return;
+  }
   late Directory tmp;
   late String script;
 
@@ -79,7 +84,8 @@ void main() {
         for (final cmd in commands) c.classifyCommand(cmd).toJson(),
         for (final (t, i) in tools) c.classifyTool(t, i).toJson(),
       ];
-      final p = await Process.start('python3', [
+      final p = await Process.start(python3!.first, [
+        ...python3!.skip(1),
         script,
         '--classify',
         cfg.path,

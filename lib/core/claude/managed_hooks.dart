@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../permissions/permission_gate.dart' show humanOnlyRefusalText;
 import '../fs/user_home.dart';
+import '../process/platform_process.dart';
 import '../permissions/permission_log.dart'
     show PermissionLogEntry, hookAutoLogEntry;
 
@@ -295,6 +296,14 @@ String secretBlockTitle(String action, int count) {
 const hookScript = r'''
 import datetime, hashlib, json, math, os, re, shlex, subprocess, sys, time
 
+# SPEC-130: on Windows a pipe uses the ANSI code page (cp1252), and the
+# agent reads the hook's answer as UTF-8.
+for _stream in (sys.stdin, sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 # SPEC-103 R1: the same script for both providers; the Codex adapter calls
 # it with `--provedor codex` (the Claude command is unchanged).
@@ -427,14 +436,21 @@ def patch_paths(patch):
 
 def format_file(cfg, path, cwd, log):
     full = path if os.path.isabs(path) or not cwd else os.path.join(cwd, path)
-    cmd = cfg["formatar"].replace("{arquivo}", shlex.quote(full))
+    shell = cfg.get("shell")
+    # Windows: the app's shell (Git Bash, else cmd), like its other project
+    # commands; quoting by the rules of that shell.
+    quote = subprocess.list2cmdline([full]) if shell and \
+        os.path.basename(shell[0]).lower().startswith("cmd") else shlex.quote(full)
+    cmd = cfg["formatar"].replace("{arquivo}", quote)
     try:
-        r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True,
-                           text=True, timeout=60)
+        r = subprocess.run(shell + [cmd] if shell else cmd, shell=not shell,
+                           cwd=cwd, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=60)
         ok, out = r.returncode == 0, (r.stdout + r.stderr)[-2000:]
     except subprocess.TimeoutExpired:
         ok, out = False, "tempo esgotado (60 s)"
-    rel = os.path.relpath(full, cwd or HERE)
+    # `/` on every system: the activity shows lib/a.dart, not lib\\a.dart.
+    rel = os.path.relpath(full, cwd or HERE).replace(os.sep, "/")
     log({"evento": "formatado", "arquivo": rel, "ok": ok, "saida": out.strip()})
 
 
@@ -1557,6 +1573,9 @@ class ManagedHookPlan {
         for (final r in rules) r.toJson(),
     ],
     'formatar': enabled.contains(ManagedHook.format) ? formatCommand : null,
+    // SPEC-130: the formatter runs in the app's shell on Windows.
+    if (Platform.isWindows)
+      'shell': [platformShell().executable, ...platformShell().args],
     if (enabled.contains(ManagedHook.secrets)) 'segredos': secretsPath,
     'permissoes': ?(enabled.contains(ManagedHook.block) ? permissions : null),
     if (allowAuto && enabled.contains(ManagedHook.block) && permissions != null)

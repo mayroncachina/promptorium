@@ -84,6 +84,7 @@ void main() {
     await Directory('$repo/lib').create(recursive: true);
     await File('$repo/lib/code.txt').writeAsString('linha 1\nBUG\n');
     await _git(repo, ['init', '-q', '-b', 'main']);
+    await _git(repo, ['config', 'core.autocrlf', 'false']);
     await _git(repo, ['config', 'user.email', 't@t']);
     await _git(repo, ['config', 'user.name', 't']);
     await _git(repo, ['config', 'commit.gpgsign', 'false']);

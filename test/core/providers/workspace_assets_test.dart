@@ -5,6 +5,7 @@ import 'package:promptorium/core/claude/claude_event.dart';
 import 'package:promptorium/core/providers/workspace_assets.dart';
 import 'package:promptorium/features/context/context_sources.dart';
 import 'package:promptorium/features/context/context_tracker.dart';
+import 'package:path/path.dart' as p;
 
 /// SPEC-104 T2: the instruction files of a project, the generated
 /// `AGENTS.md` (hash + marker) and "duas fontes" (R3, R4, R5), and the
@@ -152,7 +153,7 @@ void main() {
       final inv = await scanInstructions(root);
       expect(inv.agentsState, AgentsMdState.absent);
       expect(File('$root/AGENTS.md').existsSync(), isFalse);
-      expect(tmp.listSync().map((e) => e.path.split('/').last), ['CLAUDE.md']);
+      expect(tmp.listSync().map((e) => p.basename(e.path)), ['CLAUDE.md']);
     });
   });
 
@@ -179,7 +180,10 @@ void main() {
       write('.claude/skills/gerar-release/SKILL.md', '---\nname: x\n---\n');
       final path = await linkSkillForCodex(root, 'gerar-release');
       expect(path, '$root/.agents/skills/gerar-release');
-      expect(Link(path).targetSync(), '../../.claude/skills/gerar-release');
+      expect(
+        Link(path).targetSync(),
+        p.join('..', '..', '.claude', 'skills', 'gerar-release'),
+      );
       expect(linkedSkillDir(root, 'gerar-release'), path);
       // Nothing outside the repository.
       expect(path.startsWith(root), isTrue);

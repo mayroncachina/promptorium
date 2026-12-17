@@ -68,14 +68,44 @@ p.Context localPath({bool? windows}) =>
 /// `\`, trailing separators and (on Windows) letter case (SPEC-127 R4).
 bool samePath(String a, String b, {bool? windows}) {
   final ctx = localPath(windows: windows);
-  return ctx.equals(ctx.normalize(a), ctx.normalize(b));
+  if (ctx.equals(ctx.normalize(a), ctx.normalize(b))) return true;
+  final win = windows ?? Platform.isWindows;
+  if (!win || !(a.contains('~') || b.contains('~'))) return false;
+  return ctx.equals(longPath(a), longPath(b));
 }
 
 /// Whether [child] is inside [parent] (not equal to it), with the same
 /// rules as [samePath].
 bool pathWithin(String parent, String child, {bool? windows}) {
   final ctx = localPath(windows: windows);
-  return ctx.isWithin(ctx.normalize(parent), ctx.normalize(child));
+  if (ctx.isWithin(ctx.normalize(parent), ctx.normalize(child))) return true;
+  final win = windows ?? Platform.isWindows;
+  if (!win || !(parent.contains('~') || child.contains('~'))) return false;
+  return ctx.isWithin(longPath(parent), longPath(child));
+}
+
+/// Windows: [path] with its 8.3 short names (`C:\Users\RUNNER~1`, common in
+/// `%TEMP%`) expanded to the long ones, the form git prints. The longest
+/// existing prefix is resolved; the rest is kept. Elsewhere, or when nothing
+/// exists, the normalized [path].
+String longPath(String path) {
+  final ctx = p.windows;
+  var head = ctx.normalize(path);
+  final tail = <String>[];
+  while (true) {
+    try {
+      if (FileSystemEntity.typeSync(head) != FileSystemEntityType.notFound) {
+        final real = Directory(head).resolveSymbolicLinksSync();
+        return ctx.normalize(ctx.joinAll([real, ...tail.reversed]));
+      }
+    } on FileSystemException {
+      // Not readable: try the parent.
+    }
+    final parent = ctx.dirname(head);
+    if (parent == head) return ctx.normalize(path);
+    tail.add(ctx.basename(head));
+    head = parent;
+  }
 }
 
 /// [child] relative to [parent] with `/` separators (for the git, the

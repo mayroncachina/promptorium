@@ -46,6 +46,7 @@ import 'spec_version.dart';
 import 'spec_prints.dart';
 import 'widgets/plan_critique_section.dart';
 import 'widgets/print_cards.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// "Nova spec" from anywhere (SPEC-039 R1): the Specs screen, on the idea.
 Future<void> openNewSpec(WidgetRef ref) async {
@@ -287,7 +288,7 @@ class _IdeaState extends ConsumerState<_Idea> {
   /// Dropped or picked image files (R1).
   Future<void> _addFiles(List<String> paths) async {
     for (final path in paths) {
-      final name = path.split('/').last;
+      final name = pathlib.basename(path);
       await _addPrint(() async {
         final f = File(path);
         if (await f.length() > maxPrintBytes) {

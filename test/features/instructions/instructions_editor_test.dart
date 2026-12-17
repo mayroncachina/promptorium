@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -444,7 +445,7 @@ void main() {
     expect(find.byType(NoticeBox), findsNothing);
     expect(File('${tmp.path}/AGENTS.md').existsSync(), isFalse);
     expect(read('CLAUDE.md'), '# a\n');
-    expect(tmp.listSync(recursive: true).map((e) => e.path.split('/').last), [
+    expect(tmp.listSync(recursive: true).map((e) => p.basename(e.path)), [
       'CLAUDE.md',
     ]);
     // The button opens the dialog of the unification (T4).

@@ -22,3 +22,61 @@ jobs:
         with:
           version: 0.0.0
           build: false
+
+  # SPEC-130 R5: testes e build no Windows. Não obrigatório por enquanto
+  # (D2): falha aparece no PR sem travar o merge.
+  windows:
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Git sem conversão de fim de linha
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - name: Flutter
+        run: |
+          git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Dependências
+        run: |
+          flutter --version
+          flutter config --enable-windows-desktop
+          flutter pub get
+
+      - name: Analisar
+        if: matrix.shard == 0
+        run: flutter analyze --no-fatal-infos
+
+      - name: Compilar (debug)
+        # Compila os plugins em C com o MSVC, entre eles o fork do
+        # flutter_pty (SPEC-140).
+        if: matrix.shard == 0
+        run: |
+          if [ ! -d windows ]; then
+            flutter create --platforms=windows --project-name promptorium .
+          fi
+          flutter build windows --debug
+
+      - name: Testes
+        run: |
+          flutter test --total-shards 2 --shard-index ${{ matrix.shard }} \
+            --file-reporter "json:$RUNNER_TEMP/testes.json"
+
+      - name: Resultado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testes-windows-${{ matrix.shard }}
+          path: ${{ runner.temp }}/testes.json
+          retention-days: 14
+          if-no-files-found: ignore

@@ -119,14 +119,14 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
       expect(ids.where(alive), isEmpty);
-    });
+    }, skip: Platform.isWindows ? 'claude falso em sh e /proc: só no Linux' : null);
 
     test('/usage que termina devolve o texto', () async {
       final exe = fakeClaude(
         "echo '{\"result\":\"Current session: 5% used\"}'",
       );
       expect(await runUsage(exe), 'Current session: 5% used');
-    });
+    }, skip: Platform.isWindows ? 'claude falso em sh e /proc: só no Linux' : null);
 
     test('nunca há mais de uma consulta em voo', () async {
       var calls = 0;

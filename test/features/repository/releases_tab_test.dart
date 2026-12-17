@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:promptorium/core/fs/user_home.dart' show samePath;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,7 +84,7 @@ void main() {
         '${tmp.path}/wt',
         (root) => GitService(root),
       );
-      expect(info.path, repo);
+      expect(samePath(info.path, repo), isTrue, reason: info.path);
       expect(info.remote, 'origin');
       expect(info.defaultBranch, 'main');
       expect(info.headline, 'repo · origin · main');

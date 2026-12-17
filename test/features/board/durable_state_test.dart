@@ -9,6 +9,7 @@ import 'package:promptorium/features/board/autopilot.dart';
 import 'package:promptorium/features/review/review_service.dart';
 import 'package:promptorium/features/sessions/session_manager.dart';
 
+import '../../helpers/temp_dir.dart';
 import '../../helpers/test_db.dart';
 
 /// Autopilot, Review draft and notices survive a "reopen": a new container
@@ -22,7 +23,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('promptorium-durable-');
     file = File('${tmp.path}/db.sqlite');
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   ProviderContainer open() {
     final c = ProviderContainer(

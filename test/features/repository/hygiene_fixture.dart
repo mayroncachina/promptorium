@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import '../../core/git/git_test_utils.dart';
 
 /// Runs git in [dir] with [env] (old commit dates).
@@ -55,7 +57,11 @@ class HygieneFixture {
   late String squashSha;
   late String noUpstreamSquashSha;
 
-  String wt(String name) => '${tmp.path}/$name';
+  /// A worktree's path as git and the app give it: on Windows the long
+  /// name (not RUNNER~1) with `\\` (SPEC-130).
+  String wt(String name) => Platform.isWindows
+      ? p.join(tmp.resolveSymbolicLinksSync(), name)
+      : '${tmp.path}/$name';
 
   static Future<HygieneFixture> create(Directory tmp) async {
     final repo = await createRepo(tmp);

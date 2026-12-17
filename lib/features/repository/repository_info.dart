@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/fs/user_home.dart' show nativePath;
 import '../../core/git/git_root.dart';
 import '../../core/git/git_service.dart';
 import '../project/project_config.dart';
@@ -72,7 +73,8 @@ Future<RepositoryInfo> readRepositoryInfo(
       workspacePath,
     ).git(['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim();
     if (common.endsWith('/.git')) {
-      root = common.substring(0, common.length - '/.git'.length);
+      // git prints C:/... on Windows (SPEC-127 R5).
+      root = nativePath(common.substring(0, common.length - '/.git'.length));
     }
   } on GitException {
     // Not a repository (or an old git): the workspace itself.

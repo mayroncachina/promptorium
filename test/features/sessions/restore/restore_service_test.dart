@@ -294,6 +294,7 @@ void main() {
   test('a repository without commits and a folder without git', () async {
     final empty = Directory('${tmp.path}/vazio')..createSync();
     await gitIn(empty.path, ['init', '-q']);
+    await gitIn(empty.path, ['config', 'core.autocrlf', 'false']);
     await boot();
     final r = await restore.start(
       workspaceId: wsId,

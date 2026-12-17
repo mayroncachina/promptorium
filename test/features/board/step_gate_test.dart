@@ -43,7 +43,7 @@ void main() {
     final f = File('${tmp.path}/saida-${output.hashCode}.txt')
       ..writeAsStringSync(output);
     return ProjectConfig(
-      testCommand: 'cat ${f.path}',
+      testCommand: "cat '${f.path}'",
       lintCommand: lint,
       verification: VerificationConfig(countTests: count),
     );

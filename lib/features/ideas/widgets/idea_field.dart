@@ -9,6 +9,7 @@ import '../../../ui/widgets/app_dialog.dart';
 import '../../../ui/widgets/app_icon.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../idea_import.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// Extensions of the files that become prints when dropped (SPEC-083 R1).
 const printImageExtensions = {'png', 'jpg', 'jpeg', 'webp', 'gif'};
@@ -226,7 +227,7 @@ class _IdeaFieldState extends ConsumerState<IdeaField> {
 
   Future<void> _import(String path, {bool swap = false, String? notice}) async {
     if (_reading != null) return;
-    final reading = _Reading(path.split('/').last, ImportCancel());
+    final reading = _Reading(pathlib.basename(path), ImportCancel());
     setState(() {
       _problem = null;
       _warnings = const [];

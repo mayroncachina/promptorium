@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:promptorium/core/process/platform_process.dart' show whichCommand;
+
 /// A GitLab project simulated behind `glab` for the issues (SPEC-116):
 /// `which`, `glab auth status`, and the `glab api` endpoints the client
 /// uses (project, issues, closed_by, notes, labels, milestones, users).
@@ -92,7 +94,7 @@ class FakeGlab {
     ProcessResult ok(Object? out) =>
         ProcessResult(1, 0, out is String ? out : jsonEncode(out), '');
     ProcessResult fail(String err) => ProcessResult(1, 1, '', err);
-    if (exe == 'which') return hasGlab ? ok('/usr/bin/glab\n') : fail('');
+    if (exe == whichCommand) return hasGlab ? ok('/usr/bin/glab\n') : fail('');
     if (exe != 'glab') return ok('');
     if (!hasGlab) throw const ProcessException('glab', []);
     if (offline) return fail('dial tcp: lookup $hostname: no such host');
