@@ -19,6 +19,7 @@ import 'package:promptorium/features/sessions/timeline.dart';
 import 'package:promptorium/features/specs/spec_answers.dart';
 import 'package:promptorium/features/specs/spec_service.dart';
 
+import '../../helpers/temp_dir.dart';
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../project/project_planner_test.dart' show resultLine;
@@ -311,7 +312,7 @@ void main() {
 
     test('a stamp changes with the text and with the time', () {
       final dir = Directory.systemTemp.createTempSync('promptorium-stamp-');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTempDir(dir));
       final file = File('${dir.path}/s.md');
       expect(SpecFileStamp.of(file), isNull);
       file.writeAsStringSync('a');
@@ -713,7 +714,7 @@ void main() {
 
     tearDown(() {
       c.dispose();
-      tmp.deleteSync(recursive: true);
+      deleteTempDir(tmp);
     });
 
     test('nothing runs until the modal asks; then a read-only run with '
@@ -1221,7 +1222,7 @@ void main() {
 
     tearDown(() {
       c.dispose();
-      tmp.deleteSync(recursive: true);
+      deleteTempDir(tmp);
     });
 
     test('Ajustar goes to the live session and the step runs again', () async {
