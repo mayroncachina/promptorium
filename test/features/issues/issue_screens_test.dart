@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:promptorium/core/process/platform_process.dart' show whichCommand;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/core/process/process_runner.dart';
@@ -29,7 +30,7 @@ class FakeBrowser {
   final shots = <List<String>>[];
 
   Future<ProcessResult> run(String exe, List<String> args) async {
-    if (exe == 'which') {
+    if (exe == whichCommand) {
       return installed && args.single == 'google-chrome'
           ? ProcessResult(1, 0, '/usr/bin/google-chrome\n', '')
           : ProcessResult(1, 1, '', '');

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:promptorium/core/claude/managed_hooks.dart';
 import 'package:promptorium/core/git/gh_cli.dart';
 import 'package:promptorium/core/git/git_service.dart';
@@ -74,7 +75,7 @@ class PrGit extends GitService {
     }
     final out = await super.git(args);
     if (args.take(2).join(' ') == 'remote get-url' &&
-        out.trim().startsWith('/')) {
+        p.isAbsolute(out.trim())) {
       return 'git@$host:o/r.git\n';
     }
     return out;

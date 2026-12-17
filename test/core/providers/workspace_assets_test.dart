@@ -153,7 +153,7 @@ void main() {
       final inv = await scanInstructions(root);
       expect(inv.agentsState, AgentsMdState.absent);
       expect(File('$root/AGENTS.md').existsSync(), isFalse);
-      expect(tmp.listSync().map((e) => e.path.split('/').last), ['CLAUDE.md']);
+      expect(tmp.listSync().map((e) => p.basename(e.path)), ['CLAUDE.md']);
     });
   });
 

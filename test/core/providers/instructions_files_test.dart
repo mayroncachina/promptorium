@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:promptorium/core/providers/instructions_files.dart';
 import 'package:promptorium/core/providers/workspace_assets.dart';
 
@@ -26,7 +27,7 @@ void main() {
   }
 
   List<String> files() =>
-      [for (final e in tmp.listSync()) e.path.split('/').last]..sort();
+      [for (final e in tmp.listSync()) p.basename(e.path)]..sort();
 
   group('R9: the import of the CLAUDE.md', () {
     test('splits the import line from the Claude-only part', () {

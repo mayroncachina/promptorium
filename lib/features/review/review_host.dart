@@ -136,14 +136,10 @@ class CliReviewHost implements ReviewHost {
           '$name CLI ($cli) não encontrado no PATH. Instale para usar as ações de $requestLabel.$limitation',
     );
     try {
-      if (Platform.isWindows) {
-        // No `which` (SPEC-128 R1).
-        if (findExecutable(cli) == null) return missing();
-      } else {
-        final which = await _probe('which', [cli], cwd);
-        if (which.exitCode != 0 || '${which.stdout}'.trim().isEmpty) {
-          return missing();
-        }
+      // `where` on Windows (SPEC-128 R1), through the runner so tests fake it.
+      final which = await _probe(whichCommand, [cli], cwd);
+      if (which.exitCode != 0 || '${which.stdout}'.trim().isEmpty) {
+        return missing();
       }
       final auth = await _probe(cli, [
         'auth',

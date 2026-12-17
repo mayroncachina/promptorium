@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:promptorium/core/process/platform_process.dart' show whichCommand;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:promptorium/core/git/diff_parser.dart';
 import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/core/secrets/secret_guard.dart';
@@ -58,7 +60,7 @@ class FakeCommands {
     String? workingDirectory,
   }) async {
     calls.add((exe, args, workingDirectory));
-    if (exe == 'which') {
+    if (exe == whichCommand) {
       await gate?.future;
       return ProcessResult(1, hasGh ? 0 : 1, hasGh ? '/usr/bin/gh\n' : '', '');
     }
@@ -101,7 +103,7 @@ class HostedTestGit extends GitService {
   Future<String> git(List<String> args) async {
     final result = await super.git(args);
     if (args.take(2).join(' ') == 'remote get-url' &&
-        result.trim().startsWith('/')) {
+        p.isAbsolute(result.trim())) {
       return 'git@github.com:o/r.git';
     }
     return result;
@@ -1292,7 +1294,7 @@ void main() {
     expect(a.reason, contains('DT-55'));
     expect(
       cmds.calls.every(
-        (c) => c.$1 == 'which' && c.$2.single == 'glab' || c.$1 == 'glab',
+        (c) => c.$1 == whichCommand && c.$2.single == 'glab' || c.$1 == 'glab',
       ),
       isTrue,
     );

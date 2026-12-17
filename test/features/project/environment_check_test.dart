@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:promptorium/core/process/platform_process.dart' show whichCommand;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/repo_setup.dart';
 import 'package:promptorium/core/providers/agent_registry.dart';
@@ -279,7 +280,7 @@ void main() {
       '(R1, R3, R20)', () async {
     HostCommand fake({bool installed = true, String auth = '', int code = 0}) =>
         (exe, args, {workingDirectory}) async {
-          if (exe == 'which') {
+          if (exe == whichCommand) {
             return ProcessResult(
               0,
               installed ? 0 : 1,

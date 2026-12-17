@@ -441,3 +441,7 @@ Future<void> openExternal(String target) async {
     stderr.writeln('$systemOpener $target: $e');
   }
 }
+
+/// The command that says whether a CLI is on the PATH: `which`, or
+/// `where` on Windows (where.exe also resolves the PATHEXT shims).
+String get whichCommand => Platform.isWindows ? 'where' : 'which';

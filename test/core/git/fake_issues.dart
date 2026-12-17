@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:promptorium/core/process/platform_process.dart' show whichCommand;
+
 /// A GitHub repository simulated behind `gh` for the issues (SPEC-074):
 /// `which`, `gh auth status`, `gh repo view`, the search, the issue
 /// endpoints, `gh issue create`, GraphQL states and the comments. Nothing
@@ -111,7 +113,7 @@ class FakeIssuesGh {
         ProcessResult(1, 0, out is String ? out : jsonEncode(out), '');
     ProcessResult fail(String err, {String out = ''}) =>
         ProcessResult(1, 1, out, err);
-    if (exe == 'which') return hasGh ? ok('/usr/bin/gh\n') : fail('');
+    if (exe == whichCommand) return hasGh ? ok('/usr/bin/gh\n') : fail('');
     if (exe == 'xdg-open') return ok('');
     if (exe != 'gh') return ok('');
     if (!hasGh) throw const ProcessException('gh', []);

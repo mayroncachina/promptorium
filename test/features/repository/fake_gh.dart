@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:promptorium/core/process/platform_process.dart' show whichCommand;
+
 /// `which`, `gh` and `git-cliff` simulated (the pattern of the Review's
 /// `FakeCommands`); git runs for real through `GitService`.
 class FakeGh {
@@ -50,7 +52,7 @@ class FakeGh {
     ProcessResult ok(Object out) =>
         ProcessResult(1, 0, out is String ? out : jsonEncode(out), '');
     ProcessResult fail(String err) => ProcessResult(1, 1, '', err);
-    if (exe == 'which') {
+    if (exe == whichCommand) {
       return hasGh ? ok('/usr/bin/gh\n') : fail('');
     }
     if (exe == 'git-cliff') {

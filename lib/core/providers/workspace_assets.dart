@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../../data/providers.dart';
 import '../claude/claude_process.dart' show ProcessStarter;
@@ -239,8 +240,10 @@ Future<InstructionFile> _fileInfo(String root, File f) async {
   try {
     lines = '\n'.allMatches(await f.readAsString()).length;
   } catch (_) {}
+  final rel = relativeOrSelf(root, f.path);
   return InstructionFile(
-    path: relativeOrSelf(root, f.path),
+    // Relative paths keep `/` on every system (`nested` and the labels).
+    path: p.isAbsolute(rel) ? rel : p.posix.joinAll(p.split(rel)),
     size: stat.size,
     modified: stat.modified,
     lines: lines,
@@ -272,7 +275,7 @@ Future<InstructionsInventory> scanInstructions(
     }
     children.sort((a, b) => a.path.compareTo(b.path));
     for (final e in children) {
-      final name = e.path.split('/').last;
+      final name = p.basename(e.path);
       if (e is Directory) {
         if (name.startsWith('.') || _skipDirs.contains(name)) continue;
         await walk(e, level + 1);
