@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 /// Moving files to the system trash (SPEC-133 R1): `gio trash` on Linux,
@@ -30,6 +31,8 @@ const windowsNoTrashExit = 3;
 /// [windowsNoTrashExit] before touching anything.
 const windowsTrashScript = r'''
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+trap { [Console]::Error.WriteLine($_.Exception.GetBaseException().Message); exit 1 }
 $p = $env:PROMPTORIUM_TRASH
 if (-not (Test-Path -LiteralPath $p)) { exit 0 }
 $full = [System.IO.Path]::GetFullPath($p)
@@ -57,7 +60,14 @@ Future<ProcessResult> _run(
   String executable,
   List<String> args, {
   Map<String, String>? environment,
-}) => Process.run(executable, args, environment: environment);
+}) => Process.run(
+  executable,
+  args,
+  environment: environment,
+  // The script writes UTF-8 (acentos da mensagem de erro).
+  stdoutEncoding: const Utf8Codec(allowMalformed: true),
+  stderrEncoding: const Utf8Codec(allowMalformed: true),
+);
 
 /// Moves [path] (file or folder) to the trash.
 Future<void> moveToTrash(

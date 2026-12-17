@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/fs/dir_watcher.dart';
 import '../../core/fs/trash.dart';
 import '../../core/git/git_root.dart';
 import '../../core/git/git_service.dart';
@@ -248,7 +249,19 @@ class ProjectService {
       }
     }
     if (await Directory(ws.path).exists()) {
-      await _ref.read(trashFolderProvider)(ws.path);
+      // Windows: the app's own folder watchers hold the project folder and
+      // the Recycle Bin refuses to move it (SPEC-133). A process that just
+      // ended may still hold it for a moment: two more tries.
+      await DirWatcher.releaseWithin(ws.path);
+      for (var attempt = 1; ; attempt++) {
+        try {
+          await _ref.read(trashFolderProvider)(ws.path);
+          break;
+        } on ProjectException {
+          if (!Platform.isWindows || attempt >= 3) rethrow;
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+      }
     }
     await _ref.read(workspaceActionsProvider).remove(ws.id);
   }
