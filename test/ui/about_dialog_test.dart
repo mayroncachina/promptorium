@@ -840,7 +840,10 @@ void main() {
         [],
       ),
       'Instalada sem reiniciar (SPEC-070 R4)': (
-        const UpdateInstalledNotRestarted('9.0.0', '/opt/promptorium/promptorium'),
+        const UpdateInstalledNotRestarted(
+          '9.0.0',
+          '/opt/promptorium/promptorium',
+        ),
         ['A 9.0.0 foi instalada', 'Feche e abra o app para usar'],
         [const ValueKey<String>('about-restart-now')],
       ),
@@ -1651,7 +1654,10 @@ void main() {
       ),
       UpdateInstalling(_update),
       UpdateRestarting(_update),
-      const UpdateInstalledNotRestarted('9.0.0', '/opt/promptorium/promptorium'),
+      const UpdateInstalledNotRestarted(
+        '9.0.0',
+        '/opt/promptorium/promptorium',
+      ),
       UpdateFailed(
         _update,
         'O download parou no meio. Sua versão continua a mesma.',
@@ -1719,7 +1725,9 @@ class _MemorySettings extends AppSettingsRepo {
 
 class _FakeInstaller extends UpdateInstaller {
   // The copy the .deb installs: the update downloads the .deb.
-  _FakeInstaller(this.gate) : super(executable: '/opt/promptorium/promptorium');
+  // The Linux flow on every system (the Windows one has its own tests).
+  _FakeInstaller(this.gate)
+    : super(executable: '/opt/promptorium/promptorium', forWindows: false);
 
   final Future<void> gate;
   final downloaded = <String>[];

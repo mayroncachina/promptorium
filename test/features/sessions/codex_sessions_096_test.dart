@@ -174,10 +174,16 @@ void main() {
     bool committedSeen() =>
         seen.isNotEmpty &&
         seen.last.entries.any((e) => e.path == 'ledger.txt' && !e.isUntracked);
-    for (var i = 0; i < 100 && !committedSeen(); i++) {
+    // `git add` runs before the commit: a tracked entry alone does not mean
+    // the commit is done, so wait for a clean status too.
+    var status = '?';
+    for (var i = 0; i < 100; i++) {
+      if (committedSeen()) {
+        status = await gitIn(s.worktreePath, ['status', '--porcelain']);
+        if (status.trim().isEmpty) break;
+      }
       await settle(100);
     }
-    final status = await gitIn(s.worktreePath, ['status', '--porcelain']);
     expect(status.trim(), isEmpty);
     expect(committedSeen(), isTrue);
     final last = seen.last;
