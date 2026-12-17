@@ -13,6 +13,7 @@ import '../../../core/claude/claude_cli.dart';
 import '../../../core/claude/claude_args.dart';
 import '../../../core/codex/codex_cli.dart';
 import '../../../core/codex/codex_command.dart';
+import '../../../core/process/platform_process.dart';
 import '../../../core/process/process_runner.dart';
 import '../../../core/providers/agent_provider.dart';
 import '../../../core/providers/permission_policy.dart'
@@ -49,11 +50,13 @@ class SessionTerminal {
     required VoidCallback onExit,
     Map<String, String>? environment,
   }) {
+    // SPEC-140 R1/R2: whole environment, executable resolved on Windows.
+    final cmd = ptyCommand(executable, args, extra: environment);
     final p = Pty.start(
-      executable,
-      arguments: args,
+      cmd.executable,
+      arguments: cmd.args,
       workingDirectory: cwd,
-      environment: environment,
+      environment: cmd.environment,
       columns: terminal.viewWidth,
       rows: terminal.viewHeight,
     );
@@ -61,7 +64,7 @@ class SessionTerminal {
     running = true;
     p.output
         .cast<List<int>>()
-        .transform(const Utf8Decoder())
+        .transform(const Utf8Decoder(allowMalformed: true))
         .listen(terminal.write);
     p.exitCode.then((code) {
       running = false;
@@ -69,11 +72,23 @@ class SessionTerminal {
       onExit();
     });
     terminal.onOutput = (data) => p.write(const Utf8Encoder().convert(data));
-    terminal.onResize = (w, h, pw, ph) => p.resize(h, w);
+    // The pseudo console is gone once the process ends (Windows).
+    terminal.onResize = (w, h, pw, ph) {
+      if (running) p.resize(h, w);
+    };
   }
 
-  void kill() {
-    if (running) pty?.kill();
+  /// Ends the process and what it started (SPEC-140 R3): `claude` leaves
+  /// node, MCP servers and shells behind if only its pid gets the signal.
+  /// [sync] when the app is closing (nothing async runs after).
+  void kill({bool sync = false}) {
+    final p = pty;
+    if (!running || p == null) return;
+    if (sync) {
+      killProcessTreeSync(p.pid, force: Platform.isWindows);
+    } else {
+      killProcessTree(p.pid, force: Platform.isWindows);
+    }
   }
 }
 
@@ -86,7 +101,7 @@ class SessionTerminals extends Notifier<Map<String, SessionTerminal>> {
   Map<String, SessionTerminal> build() {
     ref.onDispose(() {
       for (final t in _all.values) {
-        t.kill();
+        t.kill(sync: true);
       }
     });
     return const {};
@@ -239,7 +254,7 @@ class SessionTerminals extends Notifier<Map<String, SessionTerminal>> {
   /// App closing: kills every PTY (`claude` interactive processes).
   void killAll() {
     for (final t in _all.values) {
-      t.kill();
+      t.kill(sync: true);
     }
   }
 

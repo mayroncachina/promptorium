@@ -329,6 +329,47 @@ Future<Process> startCli(
   );
 }
 
+/// What a PTY starts (SPEC-140 R1, R2): the whole environment of the app
+/// plus [extra] (flutter_pty alone keeps only HOME, PATH and a few), and on
+/// Windows the executable resolved by [cliCommand]; a `.cmd`/`.bat` that is
+/// not an npm shim runs through `cmd.exe /d /c`.
+typedef PtyCommand = ({
+  String executable,
+  List<String> args,
+  Map<String, String> environment,
+});
+
+PtyCommand ptyCommand(
+  String executable,
+  List<String> args, {
+  Map<String, String>? extra,
+  Map<String, String>? base,
+  bool? windows,
+}) {
+  final env = {...base ?? Platform.environment, ...?extra};
+  if (!_win(windows)) {
+    return (executable: executable, args: args, environment: env);
+  }
+  final cli = cliCommand(
+    executable,
+    environment: windows == null ? null : env,
+    windows: windows,
+  );
+  final ext = p.windows.extension(cli.executable).toLowerCase();
+  if (cli.prefix.isEmpty && (ext == '.cmd' || ext == '.bat')) {
+    return (
+      executable: env['ComSpec'] ?? env['COMSPEC'] ?? 'cmd.exe',
+      args: ['/d', '/c', cli.executable, ...args],
+      environment: env,
+    );
+  }
+  return (
+    executable: cli.executable,
+    args: [...cli.prefix, ...args],
+    environment: env,
+  );
+}
+
 /// `Process.run` of a CLI through [cliCommand] (see [startCli]).
 Future<ProcessResult> runCli(
   String executable,
