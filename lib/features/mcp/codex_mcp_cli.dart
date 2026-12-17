@@ -12,6 +12,7 @@ import '../../core/codex/codex_rpc.dart';
 import '../../core/providers/agent_provider.dart' show AgentUnavailable;
 import 'mcp_cli.dart';
 import 'mcp_config.dart';
+import '../../core/process/platform_process.dart';
 
 /// `auth_status` of `codex mcp list --json` / `authStatus` of
 /// `mcpServerStatus/list` (SPEC-105 R2).
@@ -614,7 +615,7 @@ Future<Process> _start(
   if (Platform.environment['FLUTTER_TEST'] == 'true') {
     throw ProcessException(exe, args, 'codex app-server sem fake em teste');
   }
-  return Process.start(exe, args, workingDirectory: workingDirectory);
+  return startCli(exe, args, workingDirectory: workingDirectory);
 }
 
 /// `mcpServerStatus/list` (R2): `toolsAndAuthOnly` for the list, `full`

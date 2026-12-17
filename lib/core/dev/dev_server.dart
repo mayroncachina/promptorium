@@ -10,6 +10,8 @@ import '../../features/project/project_config.dart' show DevServerConfig;
 import '../claude/claude_process.dart' show ProcessStarter;
 import '../process/process_runner.dart';
 import '../fs/user_home.dart';
+import '../process/orphans.dart' show readWindowsCmdline;
+import '../process/platform_process.dart';
 
 /// Development server of a worktree (SPEC-051): the app starts the `dev:`
 /// command in its own process group, follows the log, knows when it is up
@@ -93,6 +95,9 @@ class ProcInfo {
 
   /// Arguments joined by spaces; null when the process is gone.
   String? cmdline(int pid) {
+    if (Platform.isWindows) {
+      return readWindowsCmdline(pid)?.split('\x00').join(' ');
+    }
     try {
       final f = File('/proc/$pid/cmdline');
       if (!f.existsSync()) return null;
@@ -104,6 +109,8 @@ class ProcInfo {
   }
 
   String? cwd(int pid) {
+    // Windows has no public way to read another process's folder.
+    if (Platform.isWindows) return null;
     try {
       return Link('/proc/$pid/cwd').targetSync();
     } catch (_) {
@@ -113,6 +120,8 @@ class ProcInfo {
 
   /// Process group (`/proc/<pid>/stat`, field 5).
   int? pgrp(int pid) {
+    // Windows: no groups; the tree of [pid] is ended by taskkill /T.
+    if (Platform.isWindows) return cmdline(pid) == null ? null : pid;
     try {
       final stat = File('/proc/$pid/stat').readAsStringSync();
       final fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
@@ -123,6 +132,7 @@ class ProcInfo {
   }
 
   Map<String, String> environ(int pid) {
+    if (Platform.isWindows) return const {};
     try {
       final raw = File('/proc/$pid/environ').readAsStringSync();
       return {
@@ -137,6 +147,7 @@ class ProcInfo {
 
   /// PIDs of the processes of group [pgid] (empty = the group is gone).
   List<int> group(int pgid) {
+    if (Platform.isWindows) return pgrp(pgid) == null ? const [] : [pgid];
     final pids = <int>[];
     try {
       for (final e in Directory('/proc').listSync(followLinks: false)) {
@@ -236,18 +247,8 @@ class PortProbe {
 /// Sends [signal] to every process of group [pgid].
 typedef GroupSignal = Future<void> Function(int pgid, ProcessSignal signal);
 
-Future<void> killGroup(int pgid, ProcessSignal signal) async {
-  try {
-    await Process.run('kill', [
-      '-s',
-      signal == ProcessSignal.sigkill ? 'KILL' : 'TERM',
-      '--',
-      '-$pgid',
-    ]);
-  } catch (e) {
-    debugPrint('kill -$pgid: $e');
-  }
-}
+Future<void> killGroup(int pgid, ProcessSignal signal) =>
+    killProcessTree(pgid, force: signal == ProcessSignal.sigkill);
 
 /// `~/.promptorium/run/dev/<pid>.json`: a server the app started (R5).
 @immutable
@@ -450,9 +451,12 @@ class DevServer {
     };
     final Process proc;
     try {
+      // Linux: `setsid sh -c` (own group). Windows: the shell of the
+      // platform (Git Bash or cmd), ended with taskkill /T (SPEC-128).
+      final sh = Platform.isWindows ? platformShell() : null;
       proc = await _registry.starter(
-        'setsid',
-        ['sh', '-c', config.command],
+        sh?.executable ?? 'setsid',
+        sh == null ? ['sh', '-c', config.command] : [...sh.args, config.command],
         workingDirectory: worktree,
         environment: env,
       );

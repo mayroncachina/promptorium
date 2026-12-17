@@ -305,6 +305,16 @@ class GitService {
     try {
       r = indexFile == null
           ? await _run('git', full)
+          // Windows has no `env`: the variable goes by the environment of
+          // the process (SPEC-128 R5). Linux keeps `env`, as before.
+          : Platform.isWindows
+          ? await Process.run(
+              'git',
+              full,
+              environment: {'GIT_INDEX_FILE': indexFile},
+              stdoutEncoding: lenientUtf8,
+              stderrEncoding: lenientUtf8,
+            )
           : await _run('env', ['GIT_INDEX_FILE=$indexFile', 'git', ...full]);
     } on ProcessException catch (e) {
       throw GitException(

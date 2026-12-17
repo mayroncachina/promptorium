@@ -679,11 +679,27 @@ Future<bool> _dirty(ProcessRunner run, String path) async {
 }
 
 Future<int?> _diskUsage(ProcessRunner run, String path) async {
+  // Windows has no `du`: the sizes are summed in Dart (SPEC-128 R8).
+  if (Platform.isWindows) return _dartDiskUsage(path);
   try {
     final r = await run('du', ['-sk', '--', path]);
     if (r.exitCode != 0 && '${r.stdout}'.trim().isEmpty) return null;
     final kb = int.tryParse('${r.stdout}'.trim().split(RegExp(r'\s+')).first);
     return kb == null ? null : kb * 1024;
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<int?> _dartDiskUsage(String path) async {
+  try {
+    var total = 0;
+    await for (final e in Directory(
+      path,
+    ).list(recursive: true, followLinks: false)) {
+      if (e is File) total += await e.length();
+    }
+    return total;
   } catch (_) {
     return null;
   }

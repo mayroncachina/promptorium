@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../process/process_runner.dart';
 import 'issue_host.dart' show IssueHostException;
+import '../process/platform_process.dart';
 
 /// Runs a short command in a folder (same shape as the Review's
 /// `CommandRunner`, so a fake of one serves the other). Injected so tests
@@ -20,7 +21,7 @@ Future<ProcessResult> _defaultCli(
   String exe,
   List<String> args, {
   String? workingDirectory,
-}) => Process.run(
+}) => runCli(
   exe,
   args,
   workingDirectory: workingDirectory,
@@ -334,6 +335,7 @@ class GhCli {
 
   /// Whether `gh` is installed (`which gh`).
   Future<bool> ghAvailable() async {
+    if (Platform.isWindows) return findExecutable('gh') != null;
     try {
       final r = await _run('which', ['gh'], workingDirectory: cwd);
       return r.exitCode == 0 && '${r.stdout}'.trim().isNotEmpty;

@@ -22,6 +22,7 @@ import '../prompt/prompt_actions.dart'
     show TranscriptEntry, specMarkdown, transcriptOf;
 import '../specs/spec_service.dart';
 import 'vibe_guard.dart';
+import '../../core/process/platform_process.dart';
 
 /// The modo vibe code (SPEC-069): "Fazer como tarefa" asks the agent
 /// directly, with no spec written. The app writes a VIBE (a minimal spec,
@@ -352,7 +353,7 @@ class VibeService {
         try {
           await git.git(['worktree', 'add', '--detach', tmp.path, start]);
           final r = await shell(
-            cmd.replaceAll('{saida}', before.path),
+            cmd.replaceAll('{saida}', quotePathForShell(before.path)),
             cwd: tmp.path,
             timeout: config.gate.timeout,
           );
@@ -369,7 +370,7 @@ class VibeService {
         }
       }
       final r = await shell(
-        cmd.replaceAll('{saida}', after.path),
+        cmd.replaceAll('{saida}', quotePathForShell(after.path)),
         cwd: wt,
         timeout: config.gate.timeout,
       );

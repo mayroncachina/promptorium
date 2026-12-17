@@ -12,6 +12,7 @@ import '../../features/sessions/session_manager.dart'
     show sessionManagerProvider;
 import 'app_mcp_server.dart';
 import 'app_mcp_tools.dart';
+import '../process/platform_process.dart';
 
 /// `--mcp-config` JSON of one run (SPEC-052 R1): the `promptorium` server
 /// over HTTP, with the run's token in the `Authorization` header (the token
@@ -40,10 +41,12 @@ Future<String> writeMcpConfig(
   final safe = grant.sessionId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
   final f = File('$dir/mcp-$safe-${grant.token.substring(0, 8)}.json');
   await f.parent.create(recursive: true);
-  // Empty and 0600 before the token goes in.
+  // Empty and 0600 before the token goes in. Windows has no chmod: the
+  // file keeps the ACL of the user's profile, which only they can read
+  // (SPEC-128 R8, SPEC-138 R1).
   await f.writeAsString('');
-  final chmod = await Process.run('chmod', ['600', f.path]);
-  if (chmod.exitCode != 0) {
+  final chmod = await chmodUnlessWindows('600', [f.path]);
+  if (chmod != null && chmod.exitCode != 0) {
     await f.delete().catchError((Object _) => f);
     throw FileSystemException('chmod 600 falhou: ${chmod.stderr}', f.path);
   }

@@ -1567,10 +1567,17 @@ class ManagedHookPlan {
 /// Writes and removes the per-session hook files under [runBase]
 /// (`~/.promptorium/run/<session>/`).
 class ManagedHooks {
-  ManagedHooks({required this.runBase, this.python = 'python3'});
+  ManagedHooks({required this.runBase, this.pythonOverride});
 
   final String runBase;
-  final String python;
+
+  /// The interpreter given by the caller (tests); null = found.
+  final String? pythonOverride;
+
+  /// The interpreter of the hook script: the one given, else the one
+  /// [pythonAvailable] found (an absolute path on Windows, never a fixed
+  /// `python3` that is the Store stub there, SPEC-128 R9a), else `python3`.
+  String get python => pythonOverride ?? foundPython ?? 'python3';
 
   String dirOf(String sessionId) => '$runBase/$sessionId';
   String logOf(String sessionId) => '${dirOf(sessionId)}/hooks.log';
@@ -1759,16 +1766,65 @@ class ManagedHooks {
   static String _quote(String s) => "'${s.replaceAll("'", r"'\''")}'";
 }
 
-/// Whether `python3` runs (the hook script needs it). Checked once.
-Future<bool> pythonAvailable() => _python ??= () async {
-  try {
-    final r = await Process.run('python3', ['--version']);
-    return r.exitCode == 0;
-  } catch (_) {
-    return false;
+/// Whether a Python 3 runs (the hook script needs it). Checked once.
+/// Linux: `python3`, as before. Windows (SPEC-128 R9): `python3`, `python`
+/// and `py -3`, in this order; only one that answers `--version` with
+/// Python 3 counts (the Microsoft Store stub exits 9009), and the hooks
+/// then use its absolute path ([foundPython]).
+Future<bool> pythonAvailable() => _pythonCheck ??= () async {
+  if (!Platform.isWindows) {
+    try {
+      final r = await Process.run('python3', ['--version']);
+      return r.exitCode == 0;
+    } catch (_) {
+      return false;
+    }
   }
+  foundPython = await findWindowsPython();
+  return foundPython != null;
 }();
-Future<bool>? _python;
+Future<bool>? _pythonCheck;
+
+/// The Python 3 the hooks run with on Windows (set by [pythonAvailable]),
+/// with `/` so the hook command line works in the Git Bash of Claude Code.
+String? foundPython;
+
+/// The absolute path of a working Python 3 on Windows, or null.
+Future<String?> findWindowsPython({
+  Future<ProcessResult> Function(String exe, List<String> args)? run,
+}) async {
+  final exec =
+      run ??
+      (String e, List<String> a) => Process.run(
+        e,
+        a,
+        stdoutEncoding: utf8,
+        stderrEncoding: utf8,
+      );
+  for (final (exe, pre) in const [
+    ('python3', <String>[]),
+    ('python', <String>[]),
+    ('py', ['-3']),
+  ]) {
+    try {
+      final v = await exec(exe, [...pre, '--version']);
+      final text = '${v.stdout}${v.stderr}';
+      if (v.exitCode != 0 || !text.contains('Python 3')) continue;
+      final r = await exec(exe, [
+        ...pre,
+        '-c',
+        'import sys; print(sys.executable)',
+      ]);
+      final path = '${r.stdout}'.trim();
+      if (r.exitCode == 0 && path.isNotEmpty) {
+        return path.replaceAll(r'\', '/');
+      }
+    } catch (_) {
+      // Not installed: the next one.
+    }
+  }
+  return null;
+}
 
 /// The app's hooks; null = off (tests, or no `python3`). Tests that need
 /// them override with a temporary [ManagedHooks.runBase].

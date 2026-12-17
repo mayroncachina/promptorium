@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../mcp/app_mcp_tools.dart' show appMcpCatalog, appMcpServerName;
+import '../process/platform_process.dart';
 
 /// MCP of a Codex run by `-c` overrides of the App Server (SPEC-105 R7–R9).
 /// Nothing is written to `~/.codex`.
@@ -39,7 +40,7 @@ List<String> codexMcpServerNames(String stdout) {
 /// The real lister. Under `flutter test` it never runs the CLI (no servers).
 Future<List<String>> defaultCodexMcpLister(String exe, String cwd) async {
   if (Platform.environment['FLUTTER_TEST'] == 'true') return const [];
-  final r = await Process.run(exe, const [
+  final r = await runCli(exe, const [
     'mcp',
     'list',
     '--json',

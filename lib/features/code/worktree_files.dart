@@ -386,7 +386,7 @@ class WorktreeFiles {
       await tmp.writeAsString(text, flush: true);
       if (old != null) {
         final now = await tmp.stat();
-        if ((now.mode & 0x1ff) != (old.mode & 0x1ff)) {
+        if (!Platform.isWindows && (now.mode & 0x1ff) != (old.mode & 0x1ff)) {
           await Process.run('chmod', [
             (old.mode & 0x1ff).toRadixString(8),
             tmp.path,

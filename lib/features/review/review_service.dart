@@ -47,6 +47,7 @@ import '../board/board_rules.dart';
 import '../board/widgets/gate_waived_badge.dart' show waivedItemDetail;
 import 'widgets/spec_review_panel.dart';
 import '../../core/fs/user_home.dart';
+import '../../core/process/platform_process.dart';
 
 export 'review_logic.dart';
 
@@ -2215,10 +2216,14 @@ class ReviewService {
     final cmd = config.testCommand;
     if (cmd == null) return null;
     try {
-      final r = await _run('bash', [
-        '-lc',
-        cmd,
-      ], workingDirectory: c.session.worktreePath);
+      // The shell of the platform (SPEC-128 R4): `bash -lc` on Linux, as
+      // before; Git Bash or cmd on Windows, never the WSL.
+      final sh = Platform.isWindows ? platformShell() : null;
+      final r = await _run(
+        sh?.executable ?? 'bash',
+        sh == null ? ['-lc', cmd] : [...sh.args, cmd],
+        workingDirectory: c.session.worktreePath,
+      );
       final out = '${r.stdout}${r.stderr}'.trim().split('\n');
       return (
         r.exitCode == 0,

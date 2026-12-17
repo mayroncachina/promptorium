@@ -5,6 +5,7 @@ import 'dart:io';
 import '../claude/claude_process.dart' show ProcessStarter;
 import '../process/process_runner.dart';
 import 'codex_rpc.dart';
+import '../process/platform_process.dart';
 
 /// Lowest Codex CLI the app accepts (épico #332, decisão 10).
 const codexMinVersion = '0.170.0';
@@ -236,7 +237,7 @@ Future<Process> _start(
   List<String> args, {
   String? workingDirectory,
   Map<String, String>? environment,
-}) => Process.start(exe, args, workingDirectory: workingDirectory);
+}) => startCli(exe, args, workingDirectory: workingDirectory);
 
 /// SPEC-096 R10a: without the sandbox the Codex never runs outside a
 /// worktree (Prompt, sessions in the project root) nor without full access.

@@ -18,6 +18,7 @@ import 'codex_neutral.dart';
 import 'codex_quota.dart' show codexRateLimitUpdates;
 import 'codex_rpc.dart';
 import '../fs/user_home.dart';
+import '../process/platform_process.dart';
 
 class CodexModel {
   const CodexModel(this.id, this.efforts, this.modalities);
@@ -83,7 +84,8 @@ class CodexProvider implements AgentProvider {
     }
     final Process process;
     // SPEC-096 R15: the real App Server leads its own process group.
-    final group = starter == null && _setsidAvailable();
+    // Windows: no setsid, but taskkill /T ends the tree (SPEC-128 R6).
+    final group = starter == null && (Platform.isWindows || _setsidAvailable());
     try {
       process = await (starter ?? (group ? _startGroup : _start))(
         executable,
@@ -189,6 +191,14 @@ class CodexProvider implements AgentProvider {
     if (exe.contains('/') && !File(exe).existsSync()) {
       throw ProcessException(exe, args, 'não encontrado');
     }
+    if (Platform.isWindows) {
+      return _start(
+        exe,
+        args,
+        workingDirectory: workingDirectory,
+        environment: environment,
+      );
+    }
     return Process.start(
       'setsid',
       [exe, ...args],
@@ -202,12 +212,16 @@ class CodexProvider implements AgentProvider {
     List<String> args, {
     String? workingDirectory,
     Map<String, String>? environment,
-  }) => Process.start(
-    exe,
-    args,
-    workingDirectory: workingDirectory,
-    environment: environment,
-  );
+  }) {
+    // Windows: `codex.cmd` of npm becomes `node codex.js` (SPEC-128 R3).
+    final cli = cliCommand(exe, environment: environment);
+    return Process.start(
+      cli.executable,
+      [...cli.prefix, ...args],
+      workingDirectory: workingDirectory,
+      environment: environment,
+    );
+  }
 }
 
 /// `-c` key of the instructions override (SPEC-104 R1).
