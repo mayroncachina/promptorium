@@ -70,7 +70,12 @@ void main() {
           orElse: () => '',
         );
         final m = RegExp(r'command="((?:[^"\\]|\\.)*)"').firstMatch(pre);
-        if (m != null) fake.hooksList = listFor(m.group(1)!);
+        // The TOML string unescaped: on Windows the path has `\\`.
+        if (m != null) {
+          fake.hooksList = listFor(
+            m.group(1)!.replaceAllMapped(RegExp(r'\\(.)'), (e) => e[1]!),
+          );
+        }
         fake.hooksListError = listError;
         servers.add(fake);
         return fake;
@@ -144,7 +149,9 @@ void main() {
       ]);
       expect(
         overrides.first,
-        contains('${hooks.dirOf(id)}/promptorium_hook.py'),
+        contains(
+          '${hooks.dirOf(id)}/promptorium_hook.py'.replaceAll(r'\', r'\\'),
+        ),
       );
       expect(overrides.first, contains('--provedor codex'));
       final all = args.join(' ');

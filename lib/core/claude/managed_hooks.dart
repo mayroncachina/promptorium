@@ -449,7 +449,8 @@ def format_file(cfg, path, cwd, log):
         ok, out = r.returncode == 0, (r.stdout + r.stderr)[-2000:]
     except subprocess.TimeoutExpired:
         ok, out = False, "tempo esgotado (60 s)"
-    rel = os.path.relpath(full, cwd or HERE)
+    # `/` on every system: the activity shows lib/a.dart, not lib\\a.dart.
+    rel = os.path.relpath(full, cwd or HERE).replace(os.sep, "/")
     log({"evento": "formatado", "arquivo": rel, "ok": ok, "saida": out.strip()})
 
 

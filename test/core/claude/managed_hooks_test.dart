@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/claude/managed_hooks.dart';
+import 'package:promptorium/core/process/platform_process.dart'
+    show platformShell;
 
 void main() {
   group('rules', () {
@@ -191,6 +193,9 @@ void main() {
         ],
         'formatar': 'dart format {arquivo}',
         'segredos': '${tmp.path}/run/s1/secrets.json',
+        // Windows: the shell of the formatter (SPEC-130).
+        if (Platform.isWindows)
+          'shell': [platformShell().executable, ...platformShell().args],
       });
     });
 
