@@ -329,6 +329,25 @@ Future<Process> startCli(
   );
 }
 
+/// The command that installs [tool] on this system (SPEC-132 R3): `winget`
+/// on Windows, `apt` on Linux. Tools: git, gh, glab, python. Null for an
+/// unknown tool.
+String? installCommand(String tool, {bool? windows}) => _win(windows)
+    ? switch (tool) {
+        'git' => 'winget install Git.Git',
+        'gh' => 'winget install GitHub.cli',
+        'glab' => 'winget install GLab.GLab',
+        'python' => 'winget install Python.Python.3.12',
+        _ => null,
+      }
+    : switch (tool) {
+        'git' => 'sudo apt install git',
+        'gh' => 'sudo apt install gh',
+        'glab' => 'sudo apt install glab',
+        'python' => 'sudo apt install python3',
+        _ => null,
+      };
+
 /// Where Chrome and Edge are installed on Windows (SPEC-139 R1), in order:
 /// Chrome per machine, per user, then Edge (it comes with Windows and
 /// speaks the same DevTools protocol).

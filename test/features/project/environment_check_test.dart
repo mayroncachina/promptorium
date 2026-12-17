@@ -99,6 +99,26 @@ class FakeProbe implements EnvironmentProbe {
 
   @override
   Future<EnvItem> clipboard() => _wait(() => clipboardItem);
+
+  @override
+  Future<EnvItem> shell() => _wait(
+    () => const EnvItem(
+      EnvKind.shell,
+      EnvState.ok,
+      title: 'Shell dos comandos',
+      line: 'bash',
+    ),
+  );
+
+  @override
+  Future<EnvItem> python() => _wait(
+    () => const EnvItem(
+      EnvKind.python,
+      EnvState.ok,
+      title: 'Python 3 (hooks)',
+      line: 'python3 encontrado',
+    ),
+  );
 }
 
 void main() {
@@ -398,7 +418,7 @@ void main() {
       'checks everything at once; the hosting item only with a CLI',
       () async {
         final probe = FakeProbe()..gate = Completer();
-        final c = EnvironmentChecker(probe);
+        final c = EnvironmentChecker(probe, windows: false);
         addTearDown(c.dispose);
         c.checkAll(input);
         expect(c.items.map((i) => i.state).toSet(), {EnvState.checking});
@@ -406,6 +426,8 @@ void main() {
           EnvKind.git,
           EnvKind.claude,
           EnvKind.folder,
+          EnvKind.shell,
+          EnvKind.python,
           EnvKind.clipboard,
         ]);
         probe.gate!.complete();
@@ -544,4 +566,8 @@ class _SlowFirst implements EnvironmentProbe {
   Future<String?> branchError(String name) => inner.branchError(name);
   @override
   Future<EnvItem> clipboard() => inner.clipboard();
+  @override
+  Future<EnvItem> shell() => inner.shell();
+  @override
+  Future<EnvItem> python() => inner.python();
 }
