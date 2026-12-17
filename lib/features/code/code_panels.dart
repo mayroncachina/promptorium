@@ -13,6 +13,7 @@ import '../../ui/theme/tokens.dart';
 import '../project/project_config.dart';
 import '../sessions/widgets/session_style.dart';
 import '../../core/fs/user_home.dart';
+import '../../core/process/process_runner.dart' show lenientUtf8;
 
 // --- Problemas ---------------------------------------------------------------------
 
@@ -590,16 +591,25 @@ Future<List<SearchHit>> searchWorktree(
 }) async {
   if (query.isEmpty) return const [];
   if (useRipgrep ?? await ripgrepAvailable()) {
-    final r = await Process.run('rg', [
-      '--json',
-      '--fixed-strings',
-      '--smart-case',
-      '--max-count',
-      '50',
-      '--',
-      query,
-      '.',
-    ], workingDirectory: root);
+    final r = await Process.run(
+      'rg',
+      [
+        '--json',
+        // `lib/a.dart`, never `.\\lib\\a.dart` on Windows (SPEC-134).
+        '--path-separator',
+        '/',
+        '--fixed-strings',
+        '--smart-case',
+        '--max-count',
+        '50',
+        '--',
+        query,
+        '.',
+      ],
+      workingDirectory: root,
+      stdoutEncoding: lenientUtf8,
+      stderrEncoding: lenientUtf8,
+    );
     return parseRipgrepJson('${r.stdout}', root).take(limit).toList();
   }
   final hits = <SearchHit>[];

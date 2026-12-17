@@ -152,7 +152,13 @@ class SkillCatalog {
 
   /// Never waits on a username/password prompt.
   static Future<ProcessResult> _defaultRun(String exe, List<String> args) =>
-      Process.run(exe, args, environment: const {'GIT_TERMINAL_PROMPT': '0'});
+      Process.run(
+        exe,
+        args,
+        environment: const {'GIT_TERMINAL_PROMPT': '0'},
+        stdoutEncoding: lenientUtf8,
+        stderrEncoding: lenientUtf8,
+      );
 
   String cloneDir(CatalogRepo r) => '$baseDir/${r.owner}__${r.name}';
 
