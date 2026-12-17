@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +30,12 @@ void main() {
       repo,
       run: (exe, args) {
         calls.add(args);
-        return Process.run(exe, args);
+        return Process.run(
+          exe,
+          args,
+          stdoutEncoding: utf8,
+          stderrEncoding: utf8,
+        );
       },
     ),
     defaultBranch: 'main',

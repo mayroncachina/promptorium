@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -19,7 +20,12 @@ void main() {
   final fixture = File('test/fixtures/debts/debitos.md').readAsStringSync();
 
   Future<String> git(List<String> args, {String? at}) async {
-    final r = await Process.run('git', ['-C', at ?? root, ...args]);
+    final r = await Process.run(
+      'git',
+      ['-C', at ?? root, ...args],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
     if (r.exitCode != 0) throw StateError('git $args: ${r.stderr}');
     return '${r.stdout}';
   }

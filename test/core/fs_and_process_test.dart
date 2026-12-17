@@ -62,7 +62,9 @@ void main() {
     final files = WorktreeFiles(tmp.path);
     await files.write('run.sh', 'echo 2\n');
     expect(f.readAsStringSync(), 'echo 2\n');
-    expect(f.statSync().mode & 0x1ff, 0x1ed); // 0755
+    if (!Platform.isWindows) {
+      expect(f.statSync().mode & 0x1ff, 0x1ed); // 0755
+    }
     expect(tmp.listSync().map((e) => e.uri.pathSegments.last), ['run.sh']);
   });
 }
