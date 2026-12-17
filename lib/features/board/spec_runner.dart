@@ -4256,7 +4256,9 @@ class SpecRunner {
     } catch (e) {
       debugPrint('spec ${done.specId}: próxima etapa não iniciada — $e');
       // SPEC-109 R8: why the next step waits.
+      // SPEC-135 R10: the provider may be gone by now (slow git).
       if (e is SpecRunException &&
+          _ref.mounted &&
           _ref.read(quotaDiverterProvider).waitOf(done.specId!) != null) {
         await _manager.note(done.id, e.message, error: true);
       }

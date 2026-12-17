@@ -266,8 +266,17 @@ EditDiff? editDiffOf(
 }
 
 String? _replace(String text, String old, String neu, bool all) {
-  if (old.isEmpty || !text.contains(old)) return null;
-  return all ? text.replaceAll(old, neu) : text.replaceFirst(old, neu);
+  if (old.isEmpty) return null;
+  if (text.contains(old)) {
+    return all ? text.replaceAll(old, neu) : text.replaceFirst(old, neu);
+  }
+  // SPEC-135 R7b: a CRLF file (Windows) and an edit written with `\n`:
+  // applied on the text without `\r`, and the CRLF comes back after.
+  if (!text.contains('\r\n') || old.contains('\r\n')) return null;
+  final lf = text.replaceAll('\r\n', '\n');
+  if (!lf.contains(old)) return null;
+  final out = all ? lf.replaceAll(old, neu) : lf.replaceFirst(old, neu);
+  return out.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
 }
 
 /// File text after the edit, or null when it cannot be known.

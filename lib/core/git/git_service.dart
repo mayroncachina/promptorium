@@ -259,6 +259,59 @@ class TreeChange {
   String toString() => '${kind.name} $path';
 }
 
+/// The `-c` options the app adds to its git calls on Windows (SPEC-135);
+/// empty on Linux, so the calls stay the same there.
+///
+/// Every call: `core.longpaths=true` (worktrees pass 260 characters) and
+/// `core.quotepath=false` (file names with accents come as they are).
+/// Calls that capture or put back files (restore points, undo, fork) also
+/// get `core.autocrlf=false` and `core.safecrlf=false`, so a file comes back
+/// byte for byte, whatever the `core.autocrlf=true` of Git for Windows
+/// would do (R8a). Never set globally.
+List<String> gitPlatformArgs(
+  List<String> args, {
+  bool scratchIndex = false,
+  bool? windows,
+}) {
+  if (!(windows ?? Platform.isWindows)) return const [];
+  String sub = '';
+  for (var i = 0; i < args.length; i++) {
+    final a = args[i];
+    if (a == '-c' || a == '-C') {
+      i++;
+      continue;
+    }
+    if (a.startsWith('-')) continue;
+    sub = a;
+    break;
+  }
+  final exact =
+      scratchIndex ||
+      const {
+        'stash',
+        'read-tree',
+        'restore',
+        'reset',
+        'checkout-index',
+      }.contains(sub);
+  return [
+    '-c',
+    'core.longpaths=true',
+    '-c',
+    'core.quotepath=false',
+    if (exact) ...['-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false'],
+  ];
+}
+
+/// "Permission denied" / "being used by another process": a folder held by
+/// a process (Windows), worth trying again.
+bool isFolderInUse(GitException e) {
+  final t = e.stderr.toLowerCase();
+  return t.contains('permission denied') ||
+      t.contains('being used by another process') ||
+      t.contains('device or resource busy');
+}
+
 /// Git operations on one repository (`git -C <repoRoot> …`).
 class GitService {
   GitService(this.repoRoot, {ProcessRunner? run, String? worktreesBase})
@@ -300,7 +353,12 @@ class GitService {
 
   /// [git] with `GIT_INDEX_FILE=<indexFile>` (a scratch index).
   Future<String> _git(List<String> args, {String? indexFile}) async {
-    final full = ['-C', repoRoot, ...args];
+    final full = [
+      ...gitPlatformArgs(args, scratchIndex: indexFile != null),
+      '-C',
+      repoRoot,
+      ...args,
+    ];
     final ProcessResult r;
     try {
       r = indexFile == null
@@ -450,18 +508,54 @@ class GitService {
 
   /// `git worktree remove [--force] <path>` (the branch is kept; see
   /// [deleteBranch]).
+  ///
+  /// Windows (SPEC-135 R4, R5): a folder with a process inside cannot be
+  /// deleted, so a "Permission denied" is tried again (3 times, ~2 s),
+  /// and the result is read from `git worktree list`: once git took the
+  /// worktree off its list, the removal counts as done and the empty folder
+  /// left behind is deleted when it can be.
   Future<void> removeWorktree(String path, {bool force = false}) async {
     try {
       await beforeRemoveWorktree?.call(path);
     } catch (e) {
       debugPrint('antes de remover o worktree $path — $e');
     }
-    await git([
+    final args = [
       'worktree',
       'remove',
       if (force) '--force',
       _arg(path, 'caminho'),
-    ]);
+    ];
+    if (!Platform.isWindows) {
+      await git(args);
+      return;
+    }
+    GitException? last;
+    for (var i = 0; i < 4; i++) {
+      if (i > 0) {
+        await Future<void>.delayed(Duration(milliseconds: 250 * i));
+      }
+      try {
+        await git(args);
+        return;
+      } on GitException catch (e) {
+        last = e;
+        final listed = (await listWorktrees()).any(
+          (w) => samePath(w.path, path),
+        );
+        if (!listed) {
+          try {
+            final dir = Directory(path);
+            if (dir.existsSync()) dir.deleteSync(recursive: true);
+          } on FileSystemException {
+            // Still in use: the Higiene removes the empty folder later.
+          }
+          return;
+        }
+        if (!isFolderInUse(e)) rethrow;
+      }
+    }
+    throw last!;
   }
 
   /// `git branch -d|-D <branch>`.
@@ -1019,6 +1113,16 @@ class GitService {
       for (final p in list)
         if (present.contains(p)) p,
     ];
+    // Deletions first (SPEC-135 R8b): on NTFS `Foo.dart` and `foo.dart` are
+    // the same file, so a rename of the letter case only ("deleted" +
+    // "added") deleted the file just restored. Deleted first, the restore
+    // then writes it back with the case of [sha].
+    for (final p in list) {
+      if (present.contains(p)) continue;
+      final f = File('$repoRoot/$p');
+      if (f.existsSync() || Link('$repoRoot/$p').existsSync()) f.deleteSync();
+      _removeEmptyParents(p);
+    }
     for (var i = 0; i < back.length; i += chunk) {
       await git([
         '--literal-pathspecs',
@@ -1028,12 +1132,6 @@ class GitService {
         '--',
         ...back.sublist(i, (i + chunk).clamp(0, back.length)),
       ]);
-    }
-    for (final p in list) {
-      if (present.contains(p)) continue;
-      final f = File('$repoRoot/$p');
-      if (f.existsSync() || Link('$repoRoot/$p').existsSync()) f.deleteSync();
-      _removeEmptyParents(p);
     }
     await unstage(list);
   }
