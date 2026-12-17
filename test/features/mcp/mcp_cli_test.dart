@@ -29,7 +29,6 @@ ProcessResult ok(String out, {int code = 0, String err = ''}) =>
 
 /// What an npx MCP server runs as (SPEC-138: `cmd /c` on Windows).
 final _npx = Platform.isWindows ? ['cmd', '/c', 'npx'] : ['npx'];
-final _npxText = _npx.join(' ');
 
 void main() {
   group('parseMcpList (saída real do CLI 2.1.300)', () {
