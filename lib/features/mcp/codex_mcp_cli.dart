@@ -341,8 +341,7 @@ List<String> buildCodexMcpAddArgs(CodexMcpAddRequest r) {
         '$key=$value',
       ],
       '--',
-      cmd,
-      ...r.args,
+      ...windowsMcpCommand(cmd, r.args),
     ];
   }
   final url = r.url?.trim() ?? '';

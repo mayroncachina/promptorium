@@ -44,16 +44,25 @@ Future<String> writeMcpConfig(
   // Empty and 0600 before the token goes in. Windows has no chmod: the
   // file keeps the ACL of the user's profile, which only they can read
   // (SPEC-128 R8, SPEC-138 R1).
-  await f.writeAsString('');
-  final chmod = await chmodUnlessWindows('600', [f.path]);
+  // Written beside and renamed (SPEC-138): a failure never leaves an
+  // empty config that the CLI would read as broken.
+  final tmp = File('${f.path}.tmp');
+  await tmp.writeAsString('');
+  final chmod = await chmodUnlessWindows('600', [tmp.path]);
   if (chmod != null && chmod.exitCode != 0) {
-    await f.delete().catchError((Object _) => f);
+    await tmp.delete().catchError((Object _) => tmp);
     throw FileSystemException('chmod 600 falhou: ${chmod.stderr}', f.path);
   }
-  await f.writeAsString(
-    jsonEncode(mcpConfigJson(port: port, token: grant.token)),
-    flush: true,
-  );
+  try {
+    await tmp.writeAsString(
+      jsonEncode(mcpConfigJson(port: port, token: grant.token)),
+      flush: true,
+    );
+    await tmp.rename(f.path);
+  } catch (_) {
+    await tmp.delete().catchError((Object _) => tmp);
+    rethrow;
+  }
   return f.path;
 }
 
