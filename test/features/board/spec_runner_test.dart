@@ -897,7 +897,7 @@ status: aprovada
         ..writeAsStringSync('00:45 +10: All tests passed!\n');
       Directory('$repo/.promptorium').createSync();
       File('$repo/.promptorium/config.yml').writeAsStringSync(
-        'testes: cat ${out.path}\nverificacao:\n  tentativas: 0\n',
+        "testes: cat '${out.path}'\nverificacao:\n  tentativas: 0\n",
       );
       await runner.runNext(spec.id);
       await settle();
@@ -994,7 +994,7 @@ status: aprovada
       final release = File('$repo.libera');
       Directory('$repo/.promptorium').createSync();
       File('$repo/.promptorium/config.yml').writeAsStringSync(
-        'testes: while [ ! -f ${release.path} ]; do sleep 0.05; done\n',
+"testes: while [ ! -f '${release.path}' ]; do sleep 0.05; done\n",
       );
       final runner = c.read(specRunnerProvider);
       await runner.runNext(spec.id);

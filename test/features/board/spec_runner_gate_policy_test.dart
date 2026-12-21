@@ -38,7 +38,7 @@ void main() {
     final flag = '${tmp.path}/passou';
     f = await OrchestratorFixture.create(
       config:
-          'testes: test -f $flag || { touch $flag; exit 1; }\n'
+          "testes: test -f '$flag' || { touch '$flag'; exit 1; }\n"
           'verificacao:\n'
           '  quando-falhar:\n'
           '    testes: [rerodar 1, parar]\n',
@@ -75,7 +75,7 @@ void main() {
     final flag = '${tmp.path}/passou';
     f = await OrchestratorFixture.create(
       config:
-          'testes: test -f $flag || { touch $flag; exit 1; }\n'
+          "testes: test -f '$flag' || { touch '$flag'; exit 1; }\n"
           'verificacao:\n'
           '  quando-falhar:\n'
           '    testes: [rerodar 1, parar]\n',
