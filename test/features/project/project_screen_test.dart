@@ -129,7 +129,10 @@ Future<(ProviderContainer, AppDatabase)> pumpProject(
     final ws = await db
         .into(db.workspaces)
         .insertReturning(
-          WorkspacesCompanion.insert(path: path, name: path.split('/').last),
+          WorkspacesCompanion.insert(
+            path: path,
+            name: path.split(RegExp(r'[\\/]')).last,
+          ),
         );
     await AppSettingsRepo(db).setInt(AppSettingKeys.activeWorkspace, ws.id);
     if (data != null) {
