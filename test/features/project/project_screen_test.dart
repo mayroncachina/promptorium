@@ -1007,7 +1007,10 @@ void main() {
     final (c2, db) = await pumpProject(
       tester,
       data: const ProjectPlanData(vision: vision),
-      path: '/home/x/workspace/receitas',
+      // A path with a drive on Windows: one without is refused there.
+      path: Platform.isWindows
+          ? r'D:\workspace\receitas'
+          : '/home/x/workspace/receitas',
     );
     await tester.tap(find.byKey(const ValueKey('project-delete')));
     await tester.pumpAndSettle();
