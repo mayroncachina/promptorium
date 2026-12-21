@@ -5,6 +5,7 @@ import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/features/project/spec_auto_planner.dart';
 
 import '../board/board_ops_test.dart' show spec;
+import '../../helpers/temp_dir.dart';
 
 /// Issue #313: a plan saved by hand is committed (only its file), so the
 /// root stays clean for the merge.
@@ -23,10 +24,11 @@ void main() {
     File('${tmp.path}/outro.txt').writeAsStringSync('a\n');
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<void> initRepo() async {
     await run(['init', '-q', '-b', 'main']);
+    await run(['config', 'core.autocrlf', 'false']);
     await run(['config', 'user.email', 't@t']);
     await run(['config', 'user.name', 't']);
     await run(['add', '.']);

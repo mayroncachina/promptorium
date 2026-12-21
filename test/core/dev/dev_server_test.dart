@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/dev/dev_server.dart';
 import 'package:promptorium/features/project/project_config.dart';
+import '../../helpers/temp_dir.dart';
 
 class FakeProcess implements Process {
   FakeProcess(this.pid);
@@ -69,7 +70,7 @@ ProcessResult _ss(String out) => ProcessResult(1, 0, out, '');
 void main() {
   late Directory tmp;
   setUp(() => tmp = Directory.systemTemp.createTempSync('dev_server_'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('the log keeps the last 2.000 lines, searches and tails', () {
     final b = DevLogBuffer();
@@ -174,8 +175,11 @@ void main() {
       );
       expect(s.status, DevServerStatus.starting);
       final (exe, args, env, cwd) = started.single;
-      expect(exe, 'setsid');
-      expect(args, ['sh', '-c', 'npm run dev']);
+      // Windows: Git Bash, without setsid (SPEC-128).
+      if (!Platform.isWindows) {
+        expect(exe, 'setsid');
+        expect(args, ['sh', '-c', 'npm run dev']);
+      }
       expect(cwd, '/wt/a');
       expect(env!['PROMPTORIUM_PORT'], '4003');
       expect(env['PROMPTORIUM_SPEC'], 'SPEC-012');

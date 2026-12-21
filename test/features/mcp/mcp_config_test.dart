@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/mcp/mcp_config.dart';
+import '../../helpers/temp_dir.dart';
 
 const secrets = [
   'SEGREDO-USER',
@@ -70,7 +71,7 @@ void main() {
       }),
     );
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('três escopos, precedência local > projeto > usuário', () async {
     final snap = await McpRegistry(

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers/platform_tools.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/core/providers/agent_provider.dart' show PromptMode;
 import 'package:promptorium/features/prompt/conversation_manager.dart';
@@ -44,6 +45,7 @@ import 'spec_action_lock_test.dart' show FakeDesigner, otherSpec;
 import 'prototype_thumbnails_test.dart' show FakeBrowser;
 import 'spec_file_test.dart' show sample;
 import 'spec_questions_panel_test.dart' show FakeQuestionOptions;
+import '../../helpers/temp_dir.dart';
 
 /// Real file IO does not run under FakeAsync: let it run, then pump, until
 /// [until] holds (up to 15 s of real time: the full suite runs files in
@@ -61,12 +63,24 @@ Future<void> settleIo(WidgetTester tester, {bool Function()? until}) async {
     // faster than real time, so a slow IO does not run out a timer (a
     // toast) before the condition holds.
     await tester.pump(i < 6 ? const Duration(milliseconds: 20) : lap);
-    if (i >= 5 && (until?.call() ?? true)) return;
+    if (i >= 5 && _holds(until)) return;
+  }
+}
+
+/// [until], with a file locked by a write still going on (Windows, errno 32)
+/// read as "not yet".
+bool _holds(bool Function()? until) {
+  if (until == null) return true;
+  try {
+    return until();
+  } on FileSystemException catch (e) {
+    if (e.osError?.errorCode == 32) return false;
+    rethrow;
   }
 }
 
 String readSpec(Directory tmp) =>
-    File('${tmp.path}/specs/SPEC-002-sessoes.md').readAsStringSync();
+    readTextSync('${tmp.path}/specs/SPEC-002-sessoes.md');
 
 // Legacy editor tests isolate filesystem events; discovery is tested separately.
 class QuietWorkspaceWatcher extends WorkspaceWatcher {
@@ -141,7 +155,7 @@ void main() {
     File('${tmp.path}/specs/SPEC-002-sessoes.md').writeAsStringSync(sample);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<ProviderContainer> pump(
     WidgetTester tester,

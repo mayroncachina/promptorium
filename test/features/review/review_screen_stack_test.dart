@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -377,7 +378,13 @@ void main() {
     }
     expect(
       [for (final (exe, args, cwd) in launched) '$exe ${args.join(' ')}@$cwd'],
-      ['gnome-terminal @/wt', 'code /wt@/wt'],
+      [
+        // Windows opens PowerShell with `start` (SPEC-128).
+        Platform.isWindows
+            ? 'cmd.exe /c start  powershell.exe -NoExit@/wt'
+            : 'gnome-terminal @/wt',
+        'code /wt@/wt',
+      ],
     );
     await tester.tap(find.byKey(const ValueKey('review-wt-run')));
     for (var i = 0; i < 5; i++) {

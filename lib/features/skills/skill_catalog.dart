@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../agents/agent_file.dart';
 import '../agents/agent_repository.dart' show agentHomeProvider;
 import 'skill_repository.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// Skill catalogs: GitHub repositories with one folder per skill
 /// (`<name>/SKILL.md` or `skills/<name>/SKILL.md`, + support files). Each one is cloned to
@@ -219,7 +220,17 @@ class SkillCatalog {
     final dir = cloneDir(r);
     if (!await Directory('$dir/.git').exists()) {
       await Directory(baseDir).create(recursive: true);
-      final res = await _exec('git', ['clone', '-q', '--', _urlFor(r), dir]);
+      // The catalog is a cache of the upstream bytes: Git for Windows'
+      // autocrlf would turn LF into CRLF and every skill would look changed.
+      final res = await _exec('git', [
+        'clone',
+        '-q',
+        '-c',
+        'core.autocrlf=false',
+        '--',
+        _urlFor(r),
+        dir,
+      ]);
       if (res.exitCode != 0) {
         throw CatalogException(
           'Não foi possível clonar ${r.slug}: ${_lastLine(res)}',
@@ -275,7 +286,7 @@ class SkillCatalog {
       if (!await root.exists()) continue;
       await for (final d in root.list()) {
         if (d is! Directory) continue;
-        final name = d.path.split('/').last;
+        final name = pathlib.basename(d.path);
         if (name.startsWith('.') || (base.isEmpty && name == 'skills')) {
           continue;
         }

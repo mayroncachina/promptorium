@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,8 +84,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('codex-open-terminal')));
     await tester.pumpAndSettle();
     expect(opened, hasLength(1));
-    // A shell only: the person runs `codex login`.
-    expect(opened.single.$2, isEmpty);
+    // A shell only: the person runs `codex login`. On Windows the terminal
+    // (`wt -d <folder>`) gets only the folder.
+    expect(opened.single.$2.skip(Platform.isWindows ? 2 : 0), isEmpty);
   });
 
   testWidgets('R1 + P1: flows chips (Prompt and Sessões on, the others with '

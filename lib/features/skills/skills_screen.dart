@@ -17,6 +17,7 @@ import 'widgets/installed_view.dart';
 import 'widgets/provider_badge.dart';
 import 'widgets/skill_dialogs.dart';
 import '../../core/fs/user_home.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// Skills: the installed ones (project / global, editable; plugins and
 /// built-in ones read-only) and the catalogs on GitHub (read-only: install
@@ -480,7 +481,7 @@ class _InstalledListState extends ConsumerState<_InstalledList> {
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 2, 10, 4),
               child: Text(
-                '${err.path.split('/').reversed.skip(1).first}: '
+                '${pathlib.basename(pathlib.dirname(err.path))}: '
                 'skills/list: ${err.message}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

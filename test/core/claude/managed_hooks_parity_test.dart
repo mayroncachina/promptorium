@@ -7,11 +7,13 @@ import 'package:promptorium/core/secrets/secret_rules.dart';
 
 import '../git/git_test_utils.dart';
 import '../secrets/fake_secrets.dart';
+import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-103 R2, R11: the same script decides the same for equivalent
 /// Claude Code and Codex events, and answers in each one's format.
 void main() {
-  final hasPython = Process.runSync('which', ['python3']).exitCode == 0;
+  final hasPython = python3 != null;
   late Directory tmp;
   late String repo;
   late ManagedHooks hooks;
@@ -32,14 +34,15 @@ void main() {
     );
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// Runs the script as [provider] would; returns (exit, stdout, stderr).
   Future<(int, String, String)> run(
     Map<String, Object?> event, {
     String provider = 'claude',
   }) async {
-    final p = await Process.start('python3', [
+    final p = await Process.start(python3!.first, [
+      ...python3!.skip(1),
       '${hooks.dirOf('s1')}/promptorium_hook.py',
       if (provider != 'claude') ...['--provedor', provider],
     ], workingDirectory: repo);

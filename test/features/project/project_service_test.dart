@@ -789,16 +789,38 @@ void main() {
     expect(Directory(ws.path).existsSync(), isTrue);
     expect(await c.read(workspacesRepoProvider).getById(ws.id), isNotNull);
 
-    expect(isUnsafeProjectPath('/', home: '/home/u'), isTrue);
-    expect(isUnsafeProjectPath('/home', home: '/home/u'), isTrue);
-    expect(isUnsafeProjectPath('/home/u', home: '/home/u'), isTrue);
-    expect(isUnsafeProjectPath('/home/u/', home: '/home/u'), isTrue);
-    expect(isUnsafeProjectPath('relativo/x', home: '/home/u'), isTrue);
-    expect(isUnsafeProjectPath('/srv', home: '/home/u'), isTrue);
+    expect(isUnsafeProjectPath('/', home: '/home/u', windows: false), isTrue);
     expect(
-      isUnsafeProjectPath('/home/u/workspace/app', home: '/home/u'),
+      isUnsafeProjectPath('/home', home: '/home/u', windows: false),
+      isTrue,
+    );
+    expect(
+      isUnsafeProjectPath('/home/u', home: '/home/u', windows: false),
+      isTrue,
+    );
+    expect(
+      isUnsafeProjectPath('/home/u/', home: '/home/u', windows: false),
+      isTrue,
+    );
+    expect(
+      isUnsafeProjectPath('relativo/x', home: '/home/u', windows: false),
+      isTrue,
+    );
+    expect(
+      isUnsafeProjectPath('/srv', home: '/home/u', windows: false),
+      isTrue,
+    );
+    expect(
+      isUnsafeProjectPath(
+        '/home/u/workspace/app',
+        home: '/home/u',
+        windows: false,
+      ),
       isFalse,
     );
-    expect(isUnsafeProjectPath('/srv/app', home: '/home/u'), isFalse);
+    expect(
+      isUnsafeProjectPath('/srv/app', home: '/home/u', windows: false),
+      isFalse,
+    );
   });
 }

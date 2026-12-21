@@ -37,6 +37,7 @@ import 'environment_check_test.dart' show FakeProbe;
 import '../../ui/preferences_test.dart' show unmount;
 import '../sessions/session_test_utils.dart' show FakeCli;
 import 'spec_auto_planner_test.dart' show answerFor;
+import '../../helpers/temp_dir.dart';
 
 const vision = VisionPlan(
   name: 'Receitas da família',
@@ -128,7 +129,10 @@ Future<(ProviderContainer, AppDatabase)> pumpProject(
     final ws = await db
         .into(db.workspaces)
         .insertReturning(
-          WorkspacesCompanion.insert(path: path, name: path.split('/').last),
+          WorkspacesCompanion.insert(
+            path: path,
+            name: path.split(RegExp(r'[\\/]')).last,
+          ),
         );
     await AppSettingsRepo(db).setInt(AppSettingKeys.activeWorkspace, ws.id);
     if (data != null) {
@@ -1006,7 +1010,10 @@ void main() {
     final (c2, db) = await pumpProject(
       tester,
       data: const ProjectPlanData(vision: vision),
-      path: '/home/x/workspace/receitas',
+      // A path with a drive on Windows: one without is refused there.
+      path: Platform.isWindows
+          ? r'D:\workspace\receitas'
+          : '/home/x/workspace/receitas',
     );
     await tester.tap(find.byKey(const ValueKey('project-delete')));
     await tester.pumpAndSettle();
@@ -1051,7 +1058,7 @@ void main() {
     setUp(() {
       tmp = Directory.systemTemp.createTempSync('promptorium-queue-');
     });
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     testWidgets('R5: the option comes on; off, the creation works as before '
         'and no spec is planned', (tester) async {

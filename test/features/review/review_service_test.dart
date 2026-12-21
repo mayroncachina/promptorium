@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:promptorium/core/process/platform_process.dart' show whichCommand;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:promptorium/core/git/diff_parser.dart';
 import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/core/secrets/secret_guard.dart';
@@ -29,6 +31,8 @@ import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
 import '../board/spec_runner_test.dart' as steps_test show resultLine;
 import '../tasks/task_rules_test.dart' show resultLine;
+import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 /// `which` / `gh` simulated; everything else runs for real.
 class FakeCommands {
@@ -58,7 +62,7 @@ class FakeCommands {
     String? workingDirectory,
   }) async {
     calls.add((exe, args, workingDirectory));
-    if (exe == 'which') {
+    if (exe == whichCommand) {
       await gate?.future;
       return ProcessResult(1, hasGh ? 0 : 1, hasGh ? '/usr/bin/gh\n' : '', '');
     }
@@ -101,7 +105,7 @@ class HostedTestGit extends GitService {
   Future<String> git(List<String> args) async {
     final result = await super.git(args);
     if (args.take(2).join(' ') == 'remote get-url' &&
-        result.trim().startsWith('/')) {
+        p.isAbsolute(result.trim())) {
       return 'git@github.com:o/r.git';
     }
     return result;
@@ -139,7 +143,7 @@ void main() {
       'UTF-8 with replacement', () async {
     final c = ProviderContainer();
     addTearDown(c.dispose);
-    final r = await c.read(commandRunnerProvider)('sh', [
+    final r = await c.read(commandRunnerProvider)(shExecutable, [
       '-c',
       r"printf 'a\377b'; printf 'c\376d' >&2",
     ]);
@@ -155,7 +159,7 @@ void main() {
     repo = await createRepo(tmp);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// Session with a worktree and a task; the "agent" commits a change to
   /// `a.txt` (line 2) and leaves `b.txt` modified-uncommitted + `novo.txt`
@@ -646,7 +650,7 @@ void main() {
       final before = (await gitIn(repo, ['rev-parse', 'HEAD'])).trim();
       final hook = File('$repo/.git/hooks/pre-commit')
         ..writeAsStringSync('#!/bin/sh\nexit 1\n');
-      await Process.run('chmod', ['+x', hook.path]);
+      await chmod('+x', hook.path);
       await expectLater(
         e.review.merge(
           e.sessionId,
@@ -719,7 +723,7 @@ void main() {
         // The merge deletes the previous branch (post-merge hook on the root).
         final hook = File('$repo/.git/hooks/post-merge')
           ..writeAsStringSync('#!/bin/sh\ngit branch -D outra\n');
-        await Process.run('chmod', ['+x', hook.path]);
+        await chmod('+x', hook.path);
         final result = await e.review.merge(
           e.sessionId,
           options: const MergeOptions(switchBase: true, stash: true),
@@ -795,7 +799,7 @@ void main() {
       final e = await setUpSession();
       final hook = File('$repo/.git/hooks/pre-commit')
         ..writeAsStringSync('#!/bin/sh\nexit 1\n');
-      await Process.run('chmod', ['+x', hook.path]);
+      await chmod('+x', hook.path);
       await expectLater(
         e.review.merge(e.sessionId),
         throwsA(isA<ReviewException>()),
@@ -1292,7 +1296,7 @@ void main() {
     expect(a.reason, contains('DT-55'));
     expect(
       cmds.calls.every(
-        (c) => c.$1 == 'which' && c.$2.single == 'glab' || c.$1 == 'glab',
+        (c) => c.$1 == whichCommand && c.$2.single == 'glab' || c.$1 == 'glab',
       ),
       isTrue,
     );
@@ -1954,7 +1958,7 @@ void specReviewTests() {
     await gitIn(repo, ['commit', '-q', '-m', 'spec']);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('one Review item per spec; merge → Feito, steps done, file '
       'concluída, every session merged', () async {
@@ -2156,7 +2160,7 @@ void specReviewTests() {
     final (c, id) = await specInReview();
     final hook = File('$repo/.git/hooks/pre-commit')
       ..writeAsStringSync('#!/bin/sh\nexit 1\n');
-    await Process.run('chmod', ['+x', hook.path]);
+    await chmod('+x', hook.path);
     final r = await c
         .read(reviewServiceProvider)
         .merge(id, options: const MergeOptions(skipHooks: true));

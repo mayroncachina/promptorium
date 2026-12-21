@@ -624,6 +624,7 @@ void main() {
       );
       final elsewhere = Directory('${f.tmp.path}/alheio')..createSync();
       await gitIn(elsewhere.path, ['init', '-q']);
+      await gitIn(elsewhere.path, ['config', 'core.autocrlf', 'false']);
       expect(
         await d.notOwnWorktree(f.repo, elsewhere.path),
         contains('não é um worktree deste projeto'),

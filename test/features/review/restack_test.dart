@@ -14,6 +14,7 @@ import 'package:promptorium/features/review/review_service.dart';
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-032 R6, R7, R15: the base of a stacked spec is redone after its
 /// mother entered `main`, in a real repository.
@@ -38,7 +39,7 @@ void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('promptorium-stack-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// main ← pr/mae (SPEC-029, `m.txt`) ← pr/filha (SPEC-031, `c.txt`), each
   /// in its own worktree; the child's session is in Review.

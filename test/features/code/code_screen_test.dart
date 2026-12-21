@@ -18,6 +18,7 @@ import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
 import '../specs/specs_screen_test.dart' show settleIo;
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -34,7 +35,7 @@ void main() {
     await gitIn(repo, ['commit', '-q', '-m', 'lib']);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<(ProviderContainer, Workspace)> pump(
     WidgetTester tester, {

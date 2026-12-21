@@ -198,7 +198,7 @@ String _kib(int bytes) => bytes < 1024
 /// instruction files apply. [cwd] outside [root] gives only [root].
 List<String> _chain(String root, String cwd) {
   final rel = relativeToRoot(cwd, root);
-  if (rel == '.' || rel.startsWith('/') || rel.startsWith('~')) return [root];
+  if (rel == '.' || isOutsideRoot(rel)) return [root];
   final out = [root];
   var cur = root;
   for (final part in rel.split('/')) {
@@ -248,6 +248,7 @@ Future<RunContext> collectRunContextAt(
   final prefix =
       (await _git(root, ['rev-parse', '--show-prefix']))?.trim() ?? '';
   if (top == null || top.isEmpty || gitDir == null || gitDir.isEmpty) {
+    debugPrint('contexto da tentativa: sem repositório em $root');
     return collectRunContext(input);
   }
   final tmp = await Directory.systemTemp.createTemp('promptorium-redo-ctx-');
@@ -261,6 +262,10 @@ Future<RunContext> collectRunContextAt(
           'git',
           [
             '--no-optional-locks',
+            // Byte for byte as committed: the autocrlf=true of Git for
+            // Windows would export CRLF and every file would look changed.
+            '-c',
+            'core.autocrlf=false',
             '--git-dir=$gitDir',
             '--work-tree=$export',
             ...args,
@@ -269,7 +274,13 @@ Future<RunContext> collectRunContextAt(
           environment: {'GIT_INDEX_FILE': index},
           stdoutEncoding: utf8,
         );
-        if (r.exitCode != 0) return null;
+        if (r.exitCode != 0) {
+          debugPrint(
+            'contexto da tentativa: git ${args.first} falhou — '
+            '${(r.stderr as String).trim()}',
+          );
+          return null;
+        }
         final out = r.stdout as String;
         if (args.first != 'status') return out;
         // The scratch index is [commit]'s, HEAD is the branch's: what
@@ -279,16 +290,24 @@ Future<RunContext> collectRunContextAt(
           for (final rec in out.split('\x00'))
             if (rec.length > 3 && rec[1] != ' ') rec,
         ].join('\x00');
-      } on ProcessException {
+      } on ProcessException catch (e) {
+        debugPrint('contexto da tentativa: git não rodou — $e');
         return null;
       }
     }
 
+    // [path] relative to [top] with `/`, null outside. git prints the long
+    // name; the input may carry the 8.3 one of %TEMP% (Windows): compare
+    // both expanded.
+    String? relTop(String path) =>
+        relativeWithin(top, path) ??
+        (Platform.isWindows
+            ? relativeWithin(longPath(top), longPath(path))
+            : null);
+
     String? specRel;
-    if (input.specPath case final p? when !p.startsWith('/')) {
-      final abs = '${input.cwd}/$p';
-      final rel = relativeToRoot(abs, top);
-      if (!rel.startsWith('/') && !rel.startsWith('~')) specRel = rel;
+    if (input.specPath case final p? when !isAbsolutePath(p)) {
+      specRel = relTop('${input.cwd}/$p');
     }
     bool wanted(String path) {
       final name = path.split('/').last;
@@ -310,7 +329,10 @@ Future<RunContext> collectRunContextAt(
       '--full-tree',
       commit,
     ]);
-    if (listed == null) return await collectRunContext(input);
+    if (listed == null) {
+      debugPrint('contexto da tentativa: ls-tree de $commit falhou');
+      return await collectRunContext(input);
+    }
     final paths = [
       for (final p in listed.split('\x00'))
         if (p.isNotEmpty && wanted(p)) p,
@@ -349,8 +371,8 @@ Future<RunContext> collectRunContextAt(
     }
 
     String map(String path) {
-      if (_same(path, top)) return export;
-      final rel = relativeWithin(top, path);
+      if (_same(path, top) || samePath(path, top)) return export;
+      final rel = relTop(path);
       if (rel != null) return '$export/$rel';
       return path;
     }
@@ -372,7 +394,7 @@ Future<RunContext> collectRunContextAt(
       agent: input.agent,
       stepKind: input.stepKind,
       quotaDivert: input.quotaDivert,
-      specPath: input.specPath?.startsWith('/') ?? false
+      specPath: isAbsolutePath(input.specPath ?? '')
           ? map(input.specPath!)
           : input.specPath,
       stepBodies: input.stepBodies,
@@ -422,7 +444,7 @@ Future<RunContext> collectRunContext(
   }
   String? specAbs;
   if (input.specPath case final p?) {
-    specAbs = p.startsWith('/') ? p : '${input.cwd}/$p';
+    specAbs = isAbsolutePath(p) ? p : '${input.cwd}/$p';
   }
   final specRel = specAbs == null
       ? null
@@ -454,7 +476,7 @@ Future<RunContext> collectRunContext(
   // ---- git, in one batch for every file ----
   final tracked = [
     for (final f in instr) f.rel,
-    if (spec != null && !spec.rel.startsWith('/') && !spec.rel.startsWith('~'))
+    if (spec != null && !isOutsideRoot(spec.rel))
       spec.rel,
     if (memory != null && memoryHere) memory.rel,
   ];
@@ -557,7 +579,7 @@ Future<RunContext> collectRunContext(
 
   // ---- R3 spec ----
   if (spec != null) {
-    final inside = !spec.rel.startsWith('/') && !spec.rel.startsWith('~');
+    final inside = !isOutsideRoot(spec.rel);
     final isDirty = inside && dirty.contains(spec.rel);
     items.add(
       RunContextItem(

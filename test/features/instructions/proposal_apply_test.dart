@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:promptorium/core/providers/instructions_files.dart';
 import 'package:promptorium/core/providers/workspace_assets.dart';
 import 'package:promptorium/features/instructions/interview_data.dart';
 import 'package:promptorium/features/instructions/proposal_apply.dart';
+import '../../helpers/temp_dir.dart';
 
 const agents =
     '# vitrine\n\n'
@@ -35,11 +37,17 @@ InstructionProposalHunk hunk(
 Future<String> repo(Directory tmp) async {
   final root = tmp.path;
   Future<void> git(List<String> args) async {
-    final r = await Process.run('git', ['-C', root, ...args]);
+    final r = await Process.run(
+      'git',
+      ['-C', root, ...args],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
     if (r.exitCode != 0) fail('git ${args.join(' ')}: ${r.stderr}');
   }
 
   await git(['init', '-q', '-b', 'main']);
+  await git(['config', 'core.autocrlf', 'false']);
   await git(['config', 'user.email', 'teste@example.com']);
   await git(['config', 'user.name', 'Teste']);
   await git(['config', 'commit.gpgsign', 'false']);
@@ -53,7 +61,8 @@ Future<String> repo(Directory tmp) async {
 }
 
 Future<String> gitOut(String root, List<String> args) async =>
-    '${(await Process.run('git', ['-C', root, ...args])).stdout}'.trim();
+    '${(await Process.run('git', ['-C', root, ...args], stdoutEncoding: utf8)).stdout}'
+        .trim();
 
 void main() {
   group('applyHunkText', () {
@@ -201,7 +210,7 @@ void main() {
   group('applyInstructionProposal (R19, R21)', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('proposal-'));
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     test('writes only the accepted trechos; a conflict is not written, and '
         '"Desfazer" puts the files back', () async {
@@ -324,7 +333,7 @@ void main() {
   group('readCommitTarget (R21)', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('target-'));
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     test('on the base: no warning', () async {
       final root = await repo(tmp);

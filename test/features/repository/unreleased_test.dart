@@ -8,6 +8,7 @@ import 'package:promptorium/features/repository/releases/unreleased.dart';
 import '../../core/git/git_test_utils.dart';
 import 'fake_gh.dart';
 import 'release_timeline_test.dart' show commit;
+import '../../helpers/temp_dir.dart';
 
 RawCommit c(String subject, {String body = '', int parents = 1}) => RawCommit(
   sha: '${subject.hashCode.abs()}abcdef0123',
@@ -171,7 +172,7 @@ void main() {
         tmp = Directory.systemTemp.createTempSync('promptorium-unr-');
         repo = await createRepo(tmp);
       });
-      tearDown(() => tmp.deleteSync(recursive: true));
+      tearDown(() => deleteTempDir(tmp));
 
       test('no tag: everything since the first commit, 0.1.0, the '
           "Promptorium's groups", () async {

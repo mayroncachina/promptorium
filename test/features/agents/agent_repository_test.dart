@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/agents/agent_file.dart';
 import 'package:promptorium/features/agents/agent_repository.dart';
 import 'package:promptorium/features/sessions/agent_names.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -25,7 +27,7 @@ void main() {
     repo = AgentRepository(home: home, workspacePath: ws);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('lists global and project agents; project overrides global', () async {
     write(
@@ -193,7 +195,7 @@ void main() {
   test('MCP server names come from ~/.claude.json and .mcp.json', () async {
     write('$home/.claude.json', '''
 {"mcpServers": {"youtrack": {"type": "http", "url": "x", "headers": {"Authorization": "secret"}}},
- "projects": {"$ws": {"mcpServers": {"local-db": {"command": "x"}}},
+ "projects": {${jsonEncode(ws)}: {"mcpServers": {"local-db": {"command": "x"}}},
               "/outro": {"mcpServers": {"nao": {}}}}}
 ''');
     write('$ws/.mcp.json', '{"mcpServers": {"context7": {"command": "npx"}}}');

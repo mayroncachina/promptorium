@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:promptorium/core/claude/run_extensions.dart';
 import 'package:promptorium/core/mcp/app_mcp_config.dart';
 import 'package:promptorium/core/mcp/app_mcp_server.dart';
@@ -51,8 +52,10 @@ void main() {
         },
       },
     });
-    // rw------- (0600).
-    expect(File(path).statSync().mode & 0x1ff, 0x180);
+    // rw------- (0600); Windows has no POSIX modes.
+    if (!Platform.isWindows) {
+      expect(File(path).statSync().mode & 0x1ff, 0x180);
+    }
     await deleteMcpConfig(path);
     expect(File(path).existsSync(), isFalse);
   });
@@ -206,5 +209,5 @@ void main() {
 /// Every path under [dir] but `.git`.
 List<String> _tree(String dir) => [
   for (final e in Directory(dir).listSync(recursive: true))
-    if (!e.path.contains('/.git/') && !e.path.endsWith('/.git')) e.path,
+    if (!p.split(p.relative(e.path, from: dir)).contains('.git')) e.path,
 ]..sort();

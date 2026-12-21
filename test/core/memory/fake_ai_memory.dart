@@ -3,6 +3,10 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../helpers/temp_dir.dart';
+import 'package:promptorium/core/process/platform_process.dart'
+    show gitBashPath;
+
 /// A fake `ai-memory` executable for the SPEC-098 tests: a shell script in a
 /// temporary folder (an isolated HOME with `~/.local/bin`, or a PATH dir)
 /// that answers each subcommand with canned output and appends every
@@ -15,12 +19,24 @@ class FakeAiMemory {
   final Directory binDir;
 
   String get home => p.join(root.path, 'home');
-  String get executable => p.join(binDir.path, 'ai-memory');
+  /// On Windows a `.cmd` that runs the script with Git Bash (SPEC-130).
+  String get executable =>
+      p.join(binDir.path, Platform.isWindows ? 'ai-memory.cmd' : 'ai-memory');
+  String get _script => p.join(binDir.path, 'ai-memory');
   File get log => File(p.join(root.path, 'calls.log'));
 
   /// Every recorded call: `[args, cwd]` per line.
-  List<String> get calls =>
-      log.existsSync() ? log.readAsLinesSync() : const <String>[];
+  /// On Windows the cwd column comes as `C:/...` (`pwd -W`) and is
+  /// normalized to the system's separators.
+  List<String> get calls => [
+    if (log.existsSync())
+      for (final l in log.readAsLinesSync())
+        if (Platform.isWindows && l.contains('\t'))
+          '${l.substring(0, l.lastIndexOf('\t'))}\t'
+              '${p.normalize(l.substring(l.lastIndexOf('\t') + 1))}'
+        else
+          l,
+  ];
 
   /// Creates the script. [version] is printed by `--version` (null = the
   /// binary exits 127, as a broken one); [replies] maps a subcommand key
@@ -51,7 +67,8 @@ class FakeAiMemory {
     final script = StringBuffer()
       ..writeln('#!/bin/sh')
       ..writeln(
-        'printf "%s\\t%s\\n" "\$*" "\$(pwd)" >> ${_quote(fake.log.path)}',
+        'printf "%s\\t%s\\n" "\$*" "\$(pwd${Platform.isWindows ? ' -W' : ''})" '
+        '>> ${_quote(fake.log.path)}',
       );
     if (version == null) {
       script.writeln('exit 127');
@@ -85,18 +102,31 @@ class FakeAiMemory {
         ..writeln('esac')
         ..writeln('exit 2');
     }
-    File(fake.executable).writeAsStringSync(script.toString());
-    await Process.run('chmod', ['+x', fake.executable]);
+    File(fake._script).writeAsStringSync(script.toString());
+    if (Platform.isWindows) {
+      final bash = gitBashPath() ?? 'bash';
+      File(
+        fake.executable,
+      ).writeAsStringSync('@"$bash" "%~dp0ai-memory" %*\r\n');
+    } else {
+      await Process.run('chmod', ['+x', fake._script]);
+    }
     return fake;
   }
 
   /// PATH with only the fake's folder (and the system's, for `sh`).
-  Map<String, String> environment({bool onPath = true}) => {
-    'PATH': [if (onPath) binDir.path, '/usr/bin', '/bin'].join(':'),
-    'HOME': home,
-  };
+  Map<String, String> environment({bool onPath = true}) => Platform.isWindows
+      ? {
+          'PATH': [if (onPath) binDir.path, r'C:\Windows\System32'].join(';'),
+          'USERPROFILE': home,
+          'HOME': home,
+        }
+      : {
+          'PATH': [if (onPath) binDir.path, '/usr/bin', '/bin'].join(':'),
+          'HOME': home,
+        };
 
-  Future<void> dispose() => root.delete(recursive: true);
+  Future<void> dispose() async => deleteTempDir(root);
 
   static String _quote(String s) => "'${s.replaceAll("'", "'\\''")}'";
 }

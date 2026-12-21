@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 import '../../helpers/test_db.dart';
 import '../../ui/preferences_test.dart' show unmount;
 import 'instructions_view_test.dart' show settle, waitFor;
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-113 T3: Projeto › Instruções — the editor (R8), the CLAUDE.md
 /// import (R9), who reads (R10), the size (R11) and the nested files (R12).
@@ -26,7 +28,7 @@ void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('instructions-ed-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   void write(String rel, String text) {
     final f = File('${tmp.path}/$rel');
@@ -444,7 +446,7 @@ void main() {
     expect(find.byType(NoticeBox), findsNothing);
     expect(File('${tmp.path}/AGENTS.md').existsSync(), isFalse);
     expect(read('CLAUDE.md'), '# a\n');
-    expect(tmp.listSync(recursive: true).map((e) => e.path.split('/').last), [
+    expect(tmp.listSync(recursive: true).map((e) => p.basename(e.path)), [
       'CLAUDE.md',
     ]);
     // The button opens the dialog of the unification (T4).

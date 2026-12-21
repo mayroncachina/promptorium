@@ -155,8 +155,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('~/.codex/config.toml'), findsOneWidget);
-    expect(find.text('~/.local/share/ai-memory/hooks/codex/'), findsOneWidget);
+    expect(find.text(nat('~/.codex/config.toml')), findsOneWidget);
+    expect(find.text(nat('~/.local/share/ai-memory/hooks/codex/')), findsOneWidget);
     expect(find.byKey(const ValueKey('ai-memory-backup-note')), findsOneWidget);
     expect(find.byKey(const ValueKey('ai-memory-trust-note')), findsOneWidget);
     expect(find.text('O app não escreve nesses arquivos.'), findsOneWidget);
@@ -195,8 +195,8 @@ void main() {
       find.text('Ligar o ai-memory no Claude Code e Codex'),
       findsOneWidget,
     );
-    expect(find.text('~/.claude/settings.json'), findsOneWidget);
-    expect(find.text('~/.codex/config.toml'), findsOneWidget);
+    expect(find.text(nat('~/.claude/settings.json')), findsOneWidget);
+    expect(find.text(nat('~/.codex/config.toml')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ai-memory-link-cancel')));
     await tester.pumpAndSettle();
     expect(ran, isEmpty);
@@ -221,3 +221,6 @@ void main() {
     expect(ran, isEmpty);
   });
 }
+
+String nat(String path) =>
+    Platform.isWindows ? path.replaceAll('/', r'\') : path;

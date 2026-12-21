@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:promptorium/core/process/platform_process.dart' show whichCommand;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/gh_cli.dart';
 import 'package:promptorium/core/git/git_service.dart';
@@ -11,6 +12,7 @@ import 'package:promptorium/core/git/issue_host.dart';
 
 import '../../core/git/fake_glab.dart';
 import '../../core/git/fake_issues.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   test(
@@ -51,7 +53,7 @@ void main() {
         (exe, args, {workingDirectory}) async => ProcessResult(
           1,
           0,
-          exe == 'which' ? '/usr/bin/glab' : '',
+          exe == whichCommand ? '/usr/bin/glab' : '',
           exe == 'glab' ? 'Invalid token provided' : '',
         ),
       );
@@ -94,13 +96,13 @@ void main() {
     final calls = <(String, List<String>)>[];
     final host = GithubHost((exe, args, {workingDirectory}) async {
       calls.add((exe, args));
-      return ProcessResult(1, 0, exe == 'which' ? '/bin/gh' : '', '');
+      return ProcessResult(1, 0, exe == whichCommand ? '/bin/gh' : '', '');
     });
     expect(
       (await host.availability('/repo', 'enterprise.example')).available,
       isTrue,
     );
-    expect(calls.map((c) => c.$1), ['which', 'gh']);
+    expect(calls.map((c) => c.$1), [whichCommand, 'gh']);
     expect(calls[0].$2, ['gh']);
     expect(calls[1].$2, ['auth', 'status', '--hostname', 'enterprise.example']);
   });
@@ -118,8 +120,8 @@ void main() {
       final result = await GithubHost(
         (exe, args, {workingDirectory}) async => ProcessResult(
           1,
-          exe == 'which' ? 0 : 1,
-          exe == 'which' ? '/bin/gh' : '',
+          exe == whichCommand ? 0 : 1,
+          exe == whichCommand ? '/bin/gh' : '',
           fixture.$1,
         ),
       ).availability('/repo', 'github.com');
@@ -139,12 +141,12 @@ void main() {
       'network problem (SPEC-116 R3)', () async {
     for (final host in [
       GithubHost(
-        (exe, args, {workingDirectory}) async => exe == 'which'
+        (exe, args, {workingDirectory}) async => exe == whichCommand
             ? ProcessResult(1, 0, '/fake/bin/gh', '')
             : ProcessResult(1, 127, '', 'gh: command not found'),
       ),
       GitlabHost(
-        (exe, args, {workingDirectory}) async => exe == 'which'
+        (exe, args, {workingDirectory}) async => exe == whichCommand
             ? ProcessResult(1, 0, '/fake/bin/glab', '')
             : ProcessResult(1, 127, '', 'glab: command not found'),
       ),
@@ -189,7 +191,7 @@ void main() {
         'main',
       ], workingDirectory: root.path);
     });
-    tearDown(() => root.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(root));
 
     Future<void> remote(String name, String url) => Process.run('git', [
       'remote',
@@ -304,7 +306,7 @@ void main() {
         'main',
       ], workingDirectory: root.path);
     });
-    tearDown(() => root.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(root));
 
     Future<void> remote(String url) => Process.run('git', [
       'remote',

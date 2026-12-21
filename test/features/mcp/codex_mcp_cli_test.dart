@@ -33,6 +33,10 @@ Map<String, dynamic> statusFixture() =>
     jsonDecode(File('$fixtures/mcp-status.json').readAsStringSync())
         as Map<String, dynamic>;
 
+/// What an npx MCP server runs as (SPEC-138: `cmd /c` on Windows).
+final _npx = Platform.isWindows ? ['cmd', '/c', 'npx'] : ['npx'];
+final _npxText = _npx.join(' ');
+
 void main() {
   setUp(CodexRpc.live.clear);
 
@@ -260,13 +264,13 @@ void main() {
         '--env',
         'DATABASE_URL=postgres://u:segredo@h/db',
         '--',
-        'npx',
+        ..._npx,
         '-y',
         '@mcp/postgres',
       ]);
       expect(
         codexMcpAddPreview(stdio),
-        'codex mcp add postgres-dev --env DATABASE_URL=$mcpMask -- npx -y '
+        'codex mcp add postgres-dev --env DATABASE_URL=$mcpMask -- $_npxText -y '
         '@mcp/postgres',
       );
       expect(buildCodexMcpAddArgs(http), [

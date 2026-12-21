@@ -18,6 +18,7 @@ import 'package:promptorium/features/judge/judge_service.dart';
 import '../../core/secrets/fake_secrets.dart';
 import '../../helpers/test_db.dart';
 import '../judge/judge_test_helpers.dart';
+import '../../helpers/temp_dir.dart';
 
 const _gateGreen = JudgeGate(
   checks: [JudgeGateCheck(name: 'testes', ok: true)],
@@ -161,7 +162,7 @@ void main() {
       );
     });
 
-    tearDown(() => dir.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(dir));
 
     ProviderContainer container({
       String? auto,

@@ -20,6 +20,7 @@ import '../../core/secrets/fake_secrets.dart';
 import '../../helpers/test_db.dart';
 import '../prompt/prompt_test_utils.dart';
 import '../sessions/session_test_utils.dart' show settle;
+import '../../helpers/temp_dir.dart';
 
 /// A `can_use_tool` for a Bash [command].
 Map<String, dynamic> bashAsk(String id, String command) => {
@@ -70,7 +71,7 @@ void main() {
     provider = FakeAgentProvider();
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<List<String>> events(int id) async => [
     for (final e in await c.read(conversationsRepoProvider).events(id)) e.json,

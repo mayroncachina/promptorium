@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as pathlib;
 
 import '../../core/claude/usage_tracker.dart' show planWindowExpired;
 import '../../core/git/git_service.dart';
@@ -730,7 +731,7 @@ class ConflictResolver {
     ]) {
       try {
         var p = (await wt.git(['rev-parse', '--git-path', path])).trim();
-        if (!p.startsWith('/')) p = '${wt.repoRoot}/$p';
+        if (!pathlib.isAbsolute(p)) p = pathlib.join(wt.repoRoot, p);
         if (FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound) {
           return 'Ainda há $what em andamento no worktree: termine-o e faça '
               'commit antes de conferir.';

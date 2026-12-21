@@ -15,6 +15,7 @@ import '../board/canvas_fixture.dart' show loadAppFonts;
 import 'instructions_view_test.dart' show settle, waitFor;
 import 'interview_view_test.dart' show shot;
 import 'proposal_apply_test.dart' show agents, claude, gitOut, repo;
+import '../../helpers/temp_dir.dart';
 
 /// The proposal of the mock `5-proposta.png`.
 const mockProposal = InstructionProposal(
@@ -69,7 +70,7 @@ void main() {
   late String root;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('proposal-view-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Finder key(String k) => find.byKey(ValueKey(k));
 

@@ -268,7 +268,12 @@ void main() {
             root,
             run: (exe, args) async {
               await Future<void>.delayed(const Duration(milliseconds: 300));
-              return Process.run(exe, args);
+              return Process.run(
+                exe,
+                args,
+                stdoutEncoding: utf8,
+                stderrEncoding: utf8,
+              );
             },
           ),
         ),
@@ -294,6 +299,7 @@ void main() {
   test('a repository without commits and a folder without git', () async {
     final empty = Directory('${tmp.path}/vazio')..createSync();
     await gitIn(empty.path, ['init', '-q']);
+    await gitIn(empty.path, ['config', 'core.autocrlf', 'false']);
     await boot();
     final r = await restore.start(
       workspaceId: wsId,

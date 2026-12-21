@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:promptorium/features/repository/hygiene/hygiene_scan.dart';
 import '../../core/git/git_test_utils.dart';
 import 'fake_gh.dart';
 import 'hygiene_fixture.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -26,7 +28,12 @@ void main() {
       f.repo,
       run: (exe, args) {
         if (exe == 'git') calls.add(args);
-        return Process.run(exe, args);
+        return Process.run(
+          exe,
+          args,
+          stdoutEncoding: utf8,
+          stderrEncoding: utf8,
+        );
       },
     );
     report = await scanHygiene(
@@ -45,14 +52,14 @@ void main() {
     now = DateTime(2026, 11, 7, 10);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   HygieneCleaner cleaner() =>
       HygieneCleaner(git, remote: 'origin', clock: () => now);
   MergedBranch branch(String name) =>
       report.merged.firstWhere((b) => b.name == name);
   WorktreeItem worktree(String name) =>
-      report.worktrees.firstWhere((w) => w.path == f.wt(name));
+      report.worktrees.firstWhere((w) => samePath(w.path, f.wt(name)));
   Future<bool> localExists(String b) async =>
       await GitService(f.repo).resolveRef('refs/heads/$b') != null;
   Future<bool> remoteExists(String b) async =>
@@ -156,7 +163,8 @@ void main() {
     final u = await c.undo(o);
     expect(u.errors, isEmpty);
     expect(u.branches, containsAll(['wt/fechado', 'feat/squash']));
-    expect(u.worktrees, [f.wt('wt-fechado')]);
+    expect(u.worktrees, hasLength(1));
+    expect(samePath(u.worktrees.single, f.wt('wt-fechado')), isTrue);
     expect(
       await GitService(f.repo).resolveRef('refs/heads/feat/squash'),
       squashSha,

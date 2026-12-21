@@ -5,6 +5,7 @@ import 'package:promptorium/core/git/diff_parser.dart';
 import 'package:promptorium/core/git/git_service.dart';
 
 import 'git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -16,7 +17,7 @@ void main() {
     repo = await createRepo(tmp);
     git = GitService(repo, worktreesBase: '${tmp.path}/wt');
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<ProcessResult> apply(String patch, List<String> flags) async {
     final f = File('${tmp.path}/hunk.patch')..writeAsStringSync(patch);

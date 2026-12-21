@@ -15,6 +15,7 @@ import 'package:promptorium/features/instructions/interview_controller.dart';
 import 'package:promptorium/features/sessions/session_manager.dart'
     show sessionIdGeneratorProvider;
 
+import '../../helpers/temp_dir.dart';
 import '../../core/codex/fake_codex.dart';
 import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart' show FakeCli, until;
@@ -128,6 +129,7 @@ void main() {
     File('$repo/AGENTS.md').writeAsStringSync('# app\n\n## Regras\n- PT-BR.\n');
     File('$repo/CLAUDE.md').writeAsStringSync('@AGENTS.md\n');
     git(repo, ['init', '-q']);
+    git(repo, ['config', 'core.autocrlf', 'false']);
     git(repo, ['add', '.']);
     git(repo, [
       '-c',
@@ -152,7 +154,7 @@ void main() {
     for (final s in servers) {
       await s.finish();
     }
-    tmp.deleteSync(recursive: true);
+    deleteTempDir(tmp);
   });
 
   InterviewController ctl([ProviderContainer? on]) =>

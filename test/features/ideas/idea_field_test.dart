@@ -12,6 +12,7 @@ import 'package:promptorium/features/sessions/widgets/session_style.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
 
 import 'idea_import_test.dart' show FakePoppler;
+import '../../helpers/temp_dir.dart';
 
 /// The field on a 1440×900 page, with the file chooser answering [picks]
 /// in order and PDFs read by [poppler].
@@ -103,7 +104,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('idea-field-');
     h = IdeaHarness(tmp);
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   final source = find.byKey(const ValueKey('idea-source'));
   final choice = find.byKey(const ValueKey('idea-choice'));

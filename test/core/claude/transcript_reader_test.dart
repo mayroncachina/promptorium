@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/claude/transcript_reader.dart';
+import '../../helpers/temp_dir.dart';
 
 String _line(String toolId, String? original) => jsonEncode({
   'type': 'user',
@@ -23,7 +24,7 @@ void main() {
   late Directory dir;
 
   setUp(() => dir = Directory.systemTemp.createTempSync('transcript'));
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   test('encodes the cwd like Claude Code', () {
     expect(

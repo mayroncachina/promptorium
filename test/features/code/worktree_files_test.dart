@@ -5,6 +5,7 @@ import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/features/code/worktree_files.dart';
 
 import '../../core/git/git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -34,7 +35,7 @@ void main() {
     files = WorktreeFiles(repo);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test(
     'tree lists files respecting .gitignore, hides .git, marks A/M/D/?',

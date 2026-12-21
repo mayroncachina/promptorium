@@ -19,6 +19,8 @@ import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
 import '../tasks/task_rules_test.dart' show resultLine;
 import 'review_service_test.dart' show FakeCommands, HostedTestGit;
+import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 /// `gh` of the review tests plus the logs and reruns of GitHub Actions.
 class CiCommands extends FakeCommands {
@@ -246,7 +248,7 @@ void main() {
     repo = await createRepo(tmp);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<Env> setUpPr() => setUpCiPr(tmp, repo);
 
@@ -526,7 +528,7 @@ void main() {
           ..writeAsStringSync(
             '#!/bin/sh\necho "proteção da branch" >&2\nexit 1\n',
           );
-        await Process.run('chmod', ['+x', hook.path]);
+        await chmod('+x', hook.path);
         await e.fixer.fix(e.id);
         await settle();
         final sha = await e.commit('fix.txt');

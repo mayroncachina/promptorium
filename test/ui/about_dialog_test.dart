@@ -322,7 +322,7 @@ void main() {
       );
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('about-version'))).data,
-        'v0.8.0 · Linux',
+        'v0.8.0 · ${Platform.isWindows ? 'Windows' : 'Linux'}',
       );
       await tester.tap(find.byKey(const ValueKey('about-repo')));
       await tester.tap(find.byKey(const ValueKey('about-history')));

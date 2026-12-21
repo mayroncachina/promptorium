@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_shutdown.dart';
 import 'update_check.dart';
 import '../process/platform_process.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// Picks the Linux package of a release: `.deb` when [preferDeb] (pkexec is
 /// available), `.tar.gz` otherwise; falls back to the other format. Null when
@@ -405,7 +406,7 @@ exec "$exe" >>"$log/promptorium.log" 2>&1
           ['-xzf'],
           r.exitCode != 0
               ? '${r.stderr}'.trim()
-              : 'o pacote não tem ${exe.path.split('/').last}',
+              : 'o pacote não tem ${pathlib.basename(exe.path)}',
           r.exitCode,
         );
       }

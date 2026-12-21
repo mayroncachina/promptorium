@@ -11,6 +11,7 @@ import 'package:promptorium/features/review/pr_import.dart';
 import '../../core/git/git_test_utils.dart';
 import '../sessions/session_test_utils.dart';
 import 'ci_fixer_test.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   group('SPEC-073 R1, R9 · checks com detalhe', () {
@@ -106,7 +107,7 @@ void main() {
       repo = await createRepo(tmp);
     });
 
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     Future<Env> auto({bool on = true}) async {
       final e = await setUpCiPr(tmp, repo);

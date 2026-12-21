@@ -310,15 +310,25 @@ Future<SpecPrint> preparePrint(
 
 /// Removes the temporary files of [prints] (discarding the draft, R4, or
 /// after the copy, R10). Missing files are fine.
+///
+/// On Windows a print the screen was still reading (its thumbnail) is locked
+/// for a moment (errno 32): the delete waits and tries again rather than
+/// leaving the file behind.
 Future<void> deletePrintFiles(Iterable<SpecPrint> prints) async {
   for (final s in prints) {
-    try {
-      final f = File(s.path);
-      if (await f.exists()) await f.delete();
-      final dir = f.parent;
-      if (await dir.exists() && await dir.list().isEmpty) await dir.delete();
-    } on FileSystemException {
-      // Already gone or not ours to remove.
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final f = File(s.path);
+        if (await f.exists()) await f.delete();
+        final dir = f.parent;
+        if (await dir.exists() && await dir.list().isEmpty) await dir.delete();
+        break;
+      } on FileSystemException catch (e) {
+        final locked = Platform.isWindows && e.osError?.errorCode == 32;
+        // Already gone or not ours to remove.
+        if (!locked || attempt >= 10) break;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
     }
   }
 }

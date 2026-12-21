@@ -30,6 +30,7 @@ import 'spec_action_lock_test.dart' show FakeDesigner;
 import 'spec_file_test.dart' show sample;
 import 'spec_planner_test.dart' show plannerOutput, resultLine;
 import 'specs_screen_test.dart' show settleIo;
+import '../../helpers/temp_dir.dart';
 
 Finder key(String k) => find.byKey(ValueKey(k));
 
@@ -46,7 +47,7 @@ void main() {
     File('${tmp.path}/specs/SPEC-002-sessoes.md').writeAsStringSync(sample);
     designer = null;
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// Specs screen at [size], with a button that does what the shell does.
   Future<void> pump(

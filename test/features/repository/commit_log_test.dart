@@ -6,6 +6,7 @@ import 'package:promptorium/features/repository/graph/commit_log.dart';
 import 'package:promptorium/features/repository/graph/lane_layout.dart';
 
 import '../../core/git/git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// Commits [message] on the current branch (a file per commit).
 Future<String> commitIn(String repo, String message) async {
@@ -59,7 +60,7 @@ void main() {
     log = CommitLog(GitService(repo), defaultBranch: 'main', remote: 'origin');
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('decorations: HEAD, local, remote, tag; stash and internal refs '
       'left out', () {

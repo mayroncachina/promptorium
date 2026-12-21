@@ -6,6 +6,7 @@ import 'package:promptorium/core/git/worktree_setup.dart';
 import 'package:promptorium/core/process/shell_runner.dart';
 
 import 'git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -21,7 +22,7 @@ void main() {
     Directory('$repo/config').createSync();
     File('$repo/config/local.json').writeAsStringSync('{}');
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('copies only ignored files that exist; runs preparar with the '
       'worktree variables', () async {

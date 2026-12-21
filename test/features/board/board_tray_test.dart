@@ -15,6 +15,7 @@ import 'package:promptorium/features/board/board_screen.dart';
 import 'package:promptorium/features/board/widgets/board_tray.dart';
 import 'package:promptorium/ui/shell/navigation.dart';
 
+import '../../helpers/temp_dir.dart';
 import '../../core/git/fake_issues.dart';
 import '../specs/specs_screen_test.dart' show settleIo;
 import 'canvas_fixture.dart';
@@ -288,7 +289,7 @@ void main() {
       ),
     }) async {
       root = Directory.systemTemp.createTempSync('tray-issues-');
-      addTearDown(() => root.deleteSync(recursive: true));
+      addTearDown(() => deleteTempDir(root));
       Directory('${root.path}/specs').createSync();
       File('${root.path}/specs/SPEC-023.md').writeAsStringSync(
         '---\nid: SPEC-023\nstatus: aprovada\nissue: 226\n---\n# Pix\n',

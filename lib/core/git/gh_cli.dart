@@ -335,9 +335,8 @@ class GhCli {
 
   /// Whether `gh` is installed (`which gh`).
   Future<bool> ghAvailable() async {
-    if (Platform.isWindows) return findExecutable('gh') != null;
     try {
-      final r = await _run('which', ['gh'], workingDirectory: cwd);
+      final r = await _run(whichCommand, ['gh'], workingDirectory: cwd);
       return r.exitCode == 0 && '${r.stdout}'.trim().isNotEmpty;
     } on ProcessException {
       return false;

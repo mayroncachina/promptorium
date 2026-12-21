@@ -6,6 +6,7 @@ import 'package:promptorium/features/debts/debt_files.dart';
 import 'package:promptorium/features/debts/debt_item.dart';
 import 'package:promptorium/features/debts/debt_table.dart';
 import 'package:promptorium/features/project/project_config.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-112 R1, R2, R4, R5: the files on disk.
 void main() {
@@ -13,7 +14,7 @@ void main() {
   final fixture = File('test/fixtures/debts/debitos.md').readAsStringSync();
 
   setUp(() => dir = Directory.systemTemp.createTempSync('debts_'));
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   String read(String rel) => File('${dir.path}/$rel').readAsStringSync();
 

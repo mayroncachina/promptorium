@@ -16,6 +16,7 @@ import 'spec_action_lock_test.dart'
 import 'spec_questions_panel_test.dart'
     show FakeApplier, FakeQuestionOptions, questionsSpec, releaseEditor;
 import 'specs_screen_test.dart' show settleIo;
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-059: "Responder perguntas" in the center of the screen.
 void main() {
@@ -30,7 +31,7 @@ void main() {
     File(specPath(tmp)).writeAsStringSync(questionsSpec);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   String disk() => File(specPath(tmp)).readAsStringSync();
 

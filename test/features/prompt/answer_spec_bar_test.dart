@@ -16,6 +16,7 @@ import 'package:promptorium/features/specs/spec_service.dart';
 import 'package:promptorium/ui/shell/navigation.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
 
+import '../../helpers/temp_dir.dart';
 import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
 import 'prompt_test_utils.dart';
@@ -79,7 +80,7 @@ Future<Harness> pumpPrompt(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final tmp = Directory.systemTemp.createTempSync('promptorium-answer-bar-');
-  addTearDown(() => tmp.deleteSync(recursive: true));
+  addTearDown(() => deleteTempDir(tmp));
   final db = memoryDatabase();
   final ws = await addWorkspace(db, tmp.path);
   final conv = await db

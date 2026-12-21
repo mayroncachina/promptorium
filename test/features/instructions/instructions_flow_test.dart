@@ -16,6 +16,7 @@ import '../../ui/preferences_test.dart' show unmount;
 import '../board/canvas_fixture.dart' show loadAppFonts;
 import 'instructions_view_test.dart' show settle, waitFor;
 import 'proposal_apply_test.dart' show agents, claude, repo;
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-113 T3 + T5 + T6: in Projeto › Instruções the interview hands its
 /// proposal to the tab, and applying it goes back to the editor with the
@@ -24,7 +25,7 @@ void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('instructions-flow-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Finder key(String k) => find.byKey(ValueKey(k));
 

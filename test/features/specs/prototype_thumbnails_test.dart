@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/process/process_runner.dart';
 import 'package:promptorium/features/specs/prototype/prototype_service.dart';
 import 'package:promptorium/features/specs/prototype/prototype_thumbnails.dart';
+import '../../helpers/temp_dir.dart';
 
 /// 1×1 PNG.
 const png1x1 = [
@@ -50,7 +51,7 @@ void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('promptorium-thumb-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   ProviderContainer container(FakeBrowser b) {
     final c = ProviderContainer(

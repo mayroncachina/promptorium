@@ -13,6 +13,7 @@ import '../../features/sessions/session_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../git/git_test_utils.dart';
 import 'mcp_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 McpGrant grant(
   String token, {
@@ -207,7 +208,7 @@ void main() {
   group('R2 · end of the process', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('promptorium-mcp-'));
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     test('a session gets a grant of its workspace, revoked with its file '
         'when the process ends', () async {

@@ -9,12 +9,14 @@ import 'package:promptorium/core/secrets/secret_rules.dart';
 
 import '../git/git_test_utils.dart';
 import '../secrets/fake_secrets.dart';
+import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-118 R7, D9: the hook "Níveis de permissão" answers in the order
 /// HUMAN ONLY → Vigia de segredos → `allow` for AUTO, and `allow` only in
 /// "Por níveis".
 void main() {
-  final hasPython = Process.runSync('which', ['python3']).exitCode == 0;
+  final hasPython = python3 != null;
   late Directory tmp;
   late String repo;
   late ManagedHooks hooks;
@@ -43,14 +45,15 @@ void main() {
     hooks = ManagedHooks(runBase: '${tmp.path}/run');
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// The hook's answer to [tool] with [input]; null = no answer (ASK).
   Future<Map<String, dynamic>?> run(
     String tool,
     Map<String, Object?> input,
   ) async {
-    final p = await Process.start('python3', [
+    final p = await Process.start(python3!.first, [
+      ...python3!.skip(1),
       '${hooks.dirOf('s1')}/promptorium_hook.py',
     ], workingDirectory: repo);
     p.stdin.add(
@@ -130,7 +133,8 @@ void main() {
       Map<String, Object?> input,
       String id,
     ) async {
-      final p = await Process.start('python3', [
+      final p = await Process.start(python3!.first, [
+        ...python3!.skip(1),
         '${hooks.dirOf('s1')}/promptorium_hook.py',
       ], workingDirectory: repo);
       p.stdin.add(

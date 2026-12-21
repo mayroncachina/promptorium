@@ -3,11 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/bugs/bug_contract.dart';
 import 'package:promptorium/features/bugs/bug_dismissals.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('bugs-descartados'));
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   File file() => File('${dir.path}/$bugDismissalsRelPath');
 

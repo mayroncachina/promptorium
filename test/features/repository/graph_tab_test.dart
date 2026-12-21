@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/gh_cli.dart';
 import 'package:promptorium/core/git/git_service.dart';
@@ -30,6 +31,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 import '../../core/git/git_test_utils.dart';
 import 'commit_log_test.dart' show buildHistory, commitIn;
 import 'fake_gh.dart';
+import '../../helpers/temp_dir.dart';
 
 class _Settings extends AppSettingsController {
   @override
@@ -105,7 +107,7 @@ void main() {
     gh = FakeGh();
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   RepositoryInfo info() =>
       RepositoryInfo(path: repo, defaultBranch: 'main', remote: 'origin');
@@ -722,7 +724,10 @@ void main() {
       expect(w.isRefChange('$gitDir/refs/promptorium/SPEC-1/a'), isFalse);
       expect(w.isRefChange('$gitDir/HEAD'), isTrue);
       expect(w.isRefChange('$gitDir/refs/heads/spec/050-x'), isTrue);
-      expect(w.dirs(), contains('$gitDir/refs/heads/spec'));
+      expect(
+        w.dirs().map(p.normalize),
+        contains(p.normalize('$gitDir/refs/heads/spec')),
+      );
       await gitIn(repo, ['branch', 'spec/099-nova']);
       await changed.future.timeout(const Duration(seconds: 5));
     });

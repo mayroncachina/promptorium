@@ -12,6 +12,7 @@ import 'package:promptorium/features/issues/issue_availability.dart';
 import 'package:promptorium/features/specs/spec_file.dart';
 
 import 'fake_bug_store.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory dir;
@@ -37,7 +38,7 @@ void main() {
     specs = [];
     debts = [];
   });
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   ProviderContainer container({IssueHostClient? client}) {
     final c = ProviderContainer(

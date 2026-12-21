@@ -9,6 +9,7 @@ import 'package:promptorium/features/instructions/unify_dialog.dart';
 import 'package:promptorium/features/instructions/unify_service.dart';
 
 import 'unify_service_test.dart' show vitrineAgents, vitrineClaude;
+import '../../helpers/temp_dir.dart';
 
 /// Fails the `rename` of the CLAUDE.md: the second file of the Unificar.
 class _FailClaude extends InstructionsFs {
@@ -33,7 +34,7 @@ void main() {
     claude = File('${dir.path}/CLAUDE.md')..writeAsStringSync(vitrineClaude);
     agents = File('${dir.path}/AGENTS.md')..writeAsStringSync(vitrineAgents);
   });
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   /// Real file IO completes outside the fake clock: lets it run, in small
   /// real steps, until [done] (up to 20 s).

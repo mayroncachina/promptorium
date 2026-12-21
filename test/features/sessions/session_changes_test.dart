@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/features/sessions/session_changes.dart';
 
 import '../../core/git/git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-111: what a session in a worktree changed, also after the work was
 /// committed (by the app at the end of a Codex turn, or by the agent).
@@ -18,7 +20,7 @@ void main() {
     dir,
     run: (exe, args) {
       calls.add(args);
-      return Process.run(exe, args);
+      return Process.run(exe, args, stdoutEncoding: utf8, stderrEncoding: utf8);
     },
   );
 
@@ -30,7 +32,7 @@ void main() {
     calls = [];
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<void> commitIn(String dir, String msg) async {
     await gitIn(dir, ['add', '-A']);

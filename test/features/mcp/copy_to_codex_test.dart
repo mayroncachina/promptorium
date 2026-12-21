@@ -49,6 +49,10 @@ McpServerConfig httpCfg(String name, List<String> headers, {String? type}) =>
       headerKeys: headers,
     );
 
+/// What an npx MCP server runs as (SPEC-138: `cmd /c` on Windows).
+final _npx = Platform.isWindows ? ['cmd', '/c', 'npx'] : ['npx'];
+final _npxText = _npx.join(' ');
+
 void main() {
   group('tradução (R6)', () {
     test(
@@ -63,7 +67,7 @@ void main() {
           'add',
           'postgres-dev',
           '--',
-          'npx',
+          ..._npx,
           '-y',
           '@mcp/postgres',
           '--token',
@@ -77,7 +81,7 @@ void main() {
           '--env',
           'DATABASE_URL=postgres://u:segredo@localhost/vitrine',
           '--',
-          'npx',
+          ..._npx,
           '-y',
           '@mcp/postgres',
           '--token',
@@ -85,7 +89,7 @@ void main() {
         ]);
         expect(
           codexMcpAddPreview(withValues),
-          'codex mcp add postgres-dev --env DATABASE_URL=$mcpMask -- npx -y '
+          'codex mcp add postgres-dev --env DATABASE_URL=$mcpMask -- $_npxText -y '
           '@mcp/postgres --token $mcpMask',
         );
         // An empty field means "do not copy that value".
@@ -314,13 +318,13 @@ void main() {
         expect(find.text('vale em todos os projetos'), findsOneWidget);
         expect(
           preview(tester),
-          'codex mcp add pg -- npx -y @mcp/postgres --token $mcpMask',
+          'codex mcp add pg -- $_npxText -y @mcp/postgres --token $mcpMask',
         );
         await tester.tap(find.byKey(const ValueKey('mcp-copy-values')));
         await tester.pump();
         expect(
           preview(tester),
-          'codex mcp add pg --env DATABASE_URL=$mcpMask -- npx -y '
+          'codex mcp add pg --env DATABASE_URL=$mcpMask -- $_npxText -y '
           '@mcp/postgres --token $mcpMask',
         );
         await tester.tap(find.byKey(const ValueKey('mcp-copy-submit')));

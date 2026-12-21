@@ -11,6 +11,7 @@ import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../sessions/session_manager_test.dart' show permissionLine;
 import '../sessions/session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 Task task(
   String code, {
@@ -85,7 +86,7 @@ void main() {
       repo = await createRepo(tmp);
     });
 
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     test('running → Em execução; result success → Review; markDone → '
         'Feito and a new run does not undo it', () async {

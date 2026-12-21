@@ -18,6 +18,7 @@ import 'package:promptorium/features/specs/specs_screen.dart' show SpecPreview;
 import '../../../helpers/test_db.dart';
 import '../../sessions/session_test_utils.dart';
 import 'print_test_utils.dart';
+import '../../../helpers/temp_dir.dart';
 
 Future<(int, int)> sizeOf(String path) async {
   final codec = await ui.instantiateImageCodec(await File(path).readAsBytes());
@@ -30,7 +31,7 @@ void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('promptorium-prints-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   group('preparePrint (R3, R4)', () {
     test('a large print is reduced to 1568 px keeping the proportion, as '
@@ -390,7 +391,7 @@ void main() {
     );
     expect(
       (img.image as FileImage).file.path,
-      '/w/docs/mockups/spec-073/print-1.png',
+      p.normalize('/w/docs/mockups/spec-073/print-1.png'),
     );
     expect(img.semanticLabel, 'Print 1: o botão cortado');
   });

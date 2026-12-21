@@ -13,6 +13,7 @@ import 'package:promptorium/features/sessions/session_manager.dart';
 import '../../features/sessions/session_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../git/git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-098 T2 (R2, R6): the variables each kind of execution gets, and
 /// nothing at all without the ai-memory binary.
@@ -42,7 +43,7 @@ void main() {
   group('runs', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('ai-memory-env-'));
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     Future<Map<String, String>?> auxiliaryEnv(String? executable) async {
       final cli = FakeCli();

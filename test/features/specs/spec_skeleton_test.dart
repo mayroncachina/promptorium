@@ -20,6 +20,7 @@ import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
 import 'spec_file_test.dart' show sample;
 import 'specs_screen_test.dart' show QuietWorkspaceWatcher, settleIo;
+import '../../helpers/temp_dir.dart';
 
 void motionOn() {
   AppMotion.enabled = true;
@@ -92,7 +93,7 @@ void main() {
     }
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// The screen with SPEC-002 open.
   Future<(ProviderContainer, GatedSpecs)> pump(WidgetTester tester) async {

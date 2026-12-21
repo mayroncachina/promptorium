@@ -37,6 +37,8 @@ class FakeClipboard {
     run: run,
     runBinary: runBinary,
     environment: wayland ? const {'WAYLAND_DISPLAY': 'wayland-0'} : const {},
+    // The xclip / wl-paste fakes are the Linux path (SPEC-129 has Windows).
+    windows: false,
   );
 }
 

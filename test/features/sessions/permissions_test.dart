@@ -11,6 +11,7 @@ import 'package:promptorium/features/sessions/session_manager.dart';
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import 'session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   test('--tools allow list; Perguntar is read-only with no MCP server', () {
@@ -73,7 +74,7 @@ void main() {
       tmp = Directory.systemTemp.createTempSync('promptorium-perm-');
       repo = await createRepo(tmp);
     });
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     test('refused in the root; a root session resumes in default; the mode '
         'of a live session changes with a control_request', () async {

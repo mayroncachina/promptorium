@@ -27,6 +27,9 @@ class FakeMcpRunner {
 ProcessResult ok(String out, {int code = 0, String err = ''}) =>
     ProcessResult(1, code, out, err);
 
+/// What an npx MCP server runs as (SPEC-138: `cmd /c` on Windows).
+final _npx = Platform.isWindows ? ['cmd', '/c', 'npx'] : ['npx'];
+
 void main() {
   group('parseMcpList (saída real do CLI 2.1.300)', () {
     test('conectado, falhou (stdio e http) e aguardando aprovação', () {
@@ -98,7 +101,7 @@ void main() {
         [
           'mcp', 'add', '-s', 'project', '-t', 'stdio', //
           '-e', 'GITHUB_TOKEN=abc', '-e', 'B=2', //
-          '--', 'gh', 'npx', '-y', 'server-github',
+          '--', 'gh', ..._npx, '-y', 'server-github',
         ],
       );
     });
@@ -171,7 +174,7 @@ void main() {
       'X-Y': '1',
     });
     expect(() => parseKeyValues('semvalor'), throwsA(isA<McpException>()));
-    expect(splitCommandLine('npx -y "my pkg" \'a b\' c\\ d'), [
+    expect(splitCommandLine('npx -y "my pkg" \'a b\' c\\ d', windows: false), [
       'npx',
       '-y',
       'my pkg',

@@ -26,6 +26,7 @@ import 'session_manager.dart';
 import 'widgets/composer.dart' show uiPermissionModes;
 import 'widgets/session_style.dart';
 import 'widgets/levels_mode_panel.dart';
+import 'package:path/path.dart' as pathlib;
 
 /// "Nova sessão" (title bar button / Ctrl+N; "Testar em sessão" of the
 /// Agentes screen passes [agent]). Returns the new session id.
@@ -694,7 +695,7 @@ class _NewSessionDialogState extends ConsumerState<NewSessionDialog> {
                             const TextSpan(text: 'o worktree da sessão\n'),
                             TextSpan(
                               text:
-                                  '${ws == null ? '' : '${ws.path.split('/').last}/'}'
+                                  '${ws == null ? '' : '${pathlib.basename(ws.path)}/'}'
                                   '.git: worktrees/<wt>, objects, refs, logs',
                               style: const TextStyle(fontFamily: AppFonts.mono),
                             ),

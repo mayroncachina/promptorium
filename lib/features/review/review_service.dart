@@ -8,6 +8,7 @@ import 'dart:math' show max;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/claude/claude_args.dart' show ClaudePermissionMode;
 import '../../core/git/diff_parser.dart';
@@ -2075,7 +2076,7 @@ class ReviewService {
     final wt = _git(root);
     var dir = (await wt.git(['rev-parse', '--git-path', 'rebase-merge']))
         .trim();
-    if (!dir.startsWith('/')) dir = '$root/$dir';
+    if (!p.isAbsolute(dir)) dir = p.join(root, dir);
     if (!Directory(dir).existsSync()) return const RebaseStatus();
     int read(String name) =>
         int.tryParse(
@@ -3061,9 +3062,9 @@ class ReviewService {
         ]) {
           final path = (await main.git(['rev-parse', '--git-path', marker]))
               .trim();
-          final absolute = path.startsWith('/')
+          final absolute = p.isAbsolute(path)
               ? path
-              : '${c.workspace.path}/$path';
+              : p.join(c.workspace.path, path);
           if (await FileSystemEntity.type(absolute) !=
               FileSystemEntityType.notFound) {
             throw ReviewException('Operação git em andamento: $marker');

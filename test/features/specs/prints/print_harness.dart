@@ -21,6 +21,7 @@ import '../spec_action_lock_test.dart' show FakeDesigner;
 import '../spec_file_test.dart' show sample;
 import '../specs_screen_test.dart' show QuietWorkspaceWatcher, settleIo;
 import 'print_test_utils.dart';
+import '../../../helpers/temp_dir.dart';
 
 Finder key(String k) => find.byKey(ValueKey(k));
 
@@ -58,7 +59,7 @@ void setUpPrintHarness() {
     picked = null;
     clipboardText = null;
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 }
 
 Future<void> pump(WidgetTester tester) async {

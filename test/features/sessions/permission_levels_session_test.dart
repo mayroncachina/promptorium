@@ -25,6 +25,7 @@ import '../../core/git/git_test_utils.dart';
 import '../../core/secrets/fake_secrets.dart';
 import '../../helpers/test_db.dart';
 import 'session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// A `can_use_tool` of the Claude Code for a Bash [command].
 String bashRequest(String id, String command, {Map<String, Object?>? extra}) =>
@@ -59,7 +60,7 @@ void main() {
     repo = await createRepo(tmp);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<
     ({

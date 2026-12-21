@@ -178,6 +178,10 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
+/// What an npx MCP server runs as (SPEC-138: `cmd /c` on Windows).
+final _npx = Platform.isWindows ? ['cmd', '/c', 'npx'] : ['npx'];
+final _npxText = _npx.join(' ');
+
 void main() {
   for (final size in const [Size(1366, 768), Size(1100, 700)]) {
     testWidgets(
@@ -294,7 +298,7 @@ void main() {
         .data!;
     expect(
       preview,
-      'codex mcp add pg --env DATABASE_URL=$mcpMask -- npx -y @mcp/postgres',
+      'codex mcp add pg --env DATABASE_URL=$mcpMask -- $_npxText -y @mcp/postgres',
     );
     expect(find.textContaining('segredo'), findsOneWidget); // only the field
     await tester.ensureVisible(find.byKey(const ValueKey('mcp-add-submit')));

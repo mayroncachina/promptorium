@@ -21,6 +21,7 @@ import '../../core/claude/claude_event_test.dart' show permissionRequestLine;
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import 'session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 String permissionLine(String requestId, {String toolUseId = 'toolu_01'}) =>
     permissionRequestLine
@@ -36,7 +37,7 @@ void main() {
     repo = await createRepo(tmp);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test(
     'create with resumeFrom ("Continuar como sessão" do Prompt): new '

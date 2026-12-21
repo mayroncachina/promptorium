@@ -23,6 +23,7 @@ import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
 import 'spec_file_test.dart' show sample;
 import 'specs_screen_test.dart' show QuietWorkspaceWatcher, settleIo;
+import '../../helpers/temp_dir.dart';
 
 /// "Planejar" without the CLI: the test decides when (and how) it ends.
 class FakeDesigner extends SpecDesigner {
@@ -164,7 +165,7 @@ void main() {
     File(specPath(tmp)).writeAsStringSync(sample);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   FakeDesigner make(Ref ref) => designer = FakeDesigner(ref);
 

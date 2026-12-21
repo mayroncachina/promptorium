@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:promptorium/core/fs/user_home.dart' show samePath;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 import '../../core/git/git_test_utils.dart';
 import 'fake_gh.dart';
 import 'release_timeline_test.dart' show commit;
+import '../../helpers/temp_dir.dart';
 
 class _Settings extends AppSettingsController {
   _Settings(this.initial);
@@ -48,7 +50,7 @@ void main() {
     repo = await createRepo(tmp);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   group('R1 · Repositório in the sidebar', () {
     test('comes after Review, Ctrl+0 is the tenth item and the layout '
@@ -83,7 +85,7 @@ void main() {
         '${tmp.path}/wt',
         (root) => GitService(root),
       );
-      expect(info.path, repo);
+      expect(samePath(info.path, repo), isTrue, reason: info.path);
       expect(info.remote, 'origin');
       expect(info.defaultBranch, 'main');
       expect(info.headline, 'repo · origin · main');
