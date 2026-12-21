@@ -296,11 +296,18 @@ Future<RunContext> collectRunContextAt(
       }
     }
 
+    // [path] relative to [top] with `/`, null outside. git prints the long
+    // name; the input may carry the 8.3 one of %TEMP% (Windows): compare
+    // both expanded.
+    String? relTop(String path) =>
+        relativeWithin(top, path) ??
+        (Platform.isWindows
+            ? relativeWithin(longPath(top), longPath(path))
+            : null);
+
     String? specRel;
     if (input.specPath case final p? when !isAbsolutePath(p)) {
-      final abs = '${input.cwd}/$p';
-      final rel = relativeToRoot(abs, top);
-      if (!isOutsideRoot(rel)) specRel = rel;
+      specRel = relTop('${input.cwd}/$p');
     }
     bool wanted(String path) {
       final name = path.split('/').last;
@@ -364,8 +371,8 @@ Future<RunContext> collectRunContextAt(
     }
 
     String map(String path) {
-      if (_same(path, top)) return export;
-      final rel = relativeWithin(top, path);
+      if (_same(path, top) || samePath(path, top)) return export;
+      final rel = relTop(path);
       if (rel != null) return '$export/$rel';
       return path;
     }
