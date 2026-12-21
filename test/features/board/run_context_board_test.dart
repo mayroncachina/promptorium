@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers/temp_dir.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart';
 import 'package:promptorium/features/board/spec_runner.dart';
@@ -113,7 +114,7 @@ void main() {
     expect(input?.root, session.worktreePath);
 
     // The worktree was removed: nothing to compare with.
-    Directory(session.worktreePath).deleteSync(recursive: true);
+    deleteTempDir(Directory(session.worktreePath));
     expect(await m.runContextInputFor(f.spec.id, 'R1'), isNull);
   });
 

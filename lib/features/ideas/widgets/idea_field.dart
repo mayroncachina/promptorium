@@ -220,7 +220,8 @@ class _IdeaFieldState extends ConsumerState<IdeaField> {
     await _import(
       first.path,
       notice: files.length > 1
-          ? 'Importamos só ${first.name}; o campo recebe um arquivo por vez.'
+          ? 'Importamos só ${pathlib.basename(first.path)}; o campo recebe '
+                'um arquivo por vez.'
           : null,
     );
   }

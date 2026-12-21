@@ -442,6 +442,17 @@ class RunContext {
   int get hashCode => encode().hashCode;
 }
 
+/// Whether [path] is absolute, on Linux (`/…`) or Windows (`C:\…`,
+/// `C:/…`, `\\server\…`), whatever system reads it.
+bool isAbsolutePath(String path) =>
+    path.startsWith('/') ||
+    path.startsWith(r'\\') ||
+    RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
+
+/// Whether a [relativeToRoot] result points outside the root: an absolute
+/// path or one under `~`.
+bool isOutsideRoot(String rel) => rel.startsWith('~') || isAbsolutePath(rel);
+
 /// [path] relative to [root] when inside it; `~/…` under [home]; else as is
 /// (the caller redacts it, R9).
 String relativeToRoot(String path, String root, {String? home}) {
