@@ -7,6 +7,7 @@ import 'package:promptorium/features/repository/activity/activity_log.dart';
 
 import '../../core/git/git_test_utils.dart';
 import 'commit_log_test.dart' show buildHistory, commitIn;
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -23,7 +24,7 @@ void main() {
     ActivityLogReader.clearMemory();
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   ActivityLogReader reader({bool isolate = false}) => ActivityLogReader(
     GitService(
@@ -45,7 +46,9 @@ void main() {
   );
 
   /// `git log` calls made since the last [clear].
-  int logCalls() => calls.where((a) => a.length > 2 && a[2] == 'log').length;
+  // The git subcommand, past `-C <repo>` and the `-c` of Windows.
+  bool isLog(List<String> a) => a.contains('log');
+  int logCalls() => calls.where(isLog).length;
 
   test('reads the default branch and the spec/* branches with numstat, '
       'tags and the trailer', () async {
@@ -136,7 +139,7 @@ void main() {
       next.log.commits.skip(3).map((c) => c.sha),
       first.log.commits.map((c) => c.sha),
     );
-    final log = calls.firstWhere((a) => a.length > 2 && a[2] == 'log');
+    final log = calls.firstWhere(isLog);
     expect(log, contains('--not'));
   });
 

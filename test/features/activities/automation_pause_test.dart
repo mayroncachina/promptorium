@@ -17,6 +17,7 @@ import '../../helpers/test_db.dart';
 import '../board/spec_runner_test.dart' show resultLine, specText;
 import '../review/ci_fixer_test.dart';
 import '../sessions/session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// A top-level `assistant` line with [blocks].
 String assistant(String id, List<Map<String, dynamic>> blocks) => jsonEncode({
@@ -168,7 +169,7 @@ void main() {
       ciRepo = await createRepo(ciTmp);
     });
 
-    tearDown(() => ciTmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(ciTmp));
 
     test('paused, a red PR does not go to the agent', () async {
       final e = await setUpCiPr(ciTmp, ciRepo);

@@ -261,6 +261,10 @@ Future<RunContext> collectRunContextAt(
           'git',
           [
             '--no-optional-locks',
+            // Byte for byte as committed: the autocrlf=true of Git for
+            // Windows would export CRLF and every file would look changed.
+            '-c',
+            'core.autocrlf=false',
             '--git-dir=$gitDir',
             '--work-tree=$export',
             ...args,

@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import '../helpers/temp_dir.dart';
 
 /// SPEC-029 R4: install.sh installs the mark from 16 to 512 px and the SVG
 /// into hicolor; uninstall.sh removes them.
@@ -11,7 +12,7 @@ void main() {
   late Directory data;
 
   setUp(() => data = Directory.systemTemp.createTempSync('promptorium-icons'));
-  tearDown(() => data.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(data));
 
   test('install.sh --icons-only instala a marca e uninstall.sh remove', () {
     final env = {'XDG_DATA_HOME': data.path, 'HOME': data.path};

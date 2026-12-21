@@ -6,6 +6,7 @@ import 'package:promptorium/features/skills/skill_catalog.dart';
 import 'package:promptorium/features/skills/skill_repository.dart';
 
 import '../../core/git/repo_setup_test.dart' show gitRun;
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -64,7 +65,7 @@ void main() {
       workspacePath: '${tmp.path}/ws',
     );
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<SkillEntry> createSkill(
     SkillRepository repo,

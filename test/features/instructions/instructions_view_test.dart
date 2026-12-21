@@ -14,13 +14,14 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 
 import '../../helpers/test_db.dart';
 import '../../ui/preferences_test.dart' show unmount;
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-104 T3: Ferramentas → Instruções (R2, R3, R4, R5).
 void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('instructions-view-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   void write(String rel, String text) {
     final f = File('${tmp.path}/$rel');

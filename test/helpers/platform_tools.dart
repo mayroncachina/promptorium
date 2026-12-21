@@ -53,3 +53,19 @@ List<String>? _python3() {
   }
   return null;
 }
+
+/// Reads [path] as text. On Windows a file the app is writing right now is
+/// locked (errno 32): wait a little and read again, as the app would see it
+/// once the write ends. On Linux it is a plain read.
+String readTextSync(String path) {
+  for (var i = 0;; i++) {
+    try {
+      return File(path).readAsStringSync();
+    } on FileSystemException catch (e) {
+      if (!Platform.isWindows || e.osError?.errorCode != 32 || i >= 50) {
+        rethrow;
+      }
+      sleep(const Duration(milliseconds: 20));
+    }
+  }
+}

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/specs/spec_file.dart';
 import 'package:promptorium/features/specs/spec_version.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-116 (T6) · the "Versão" of the Nova spec.
 void main() {
@@ -18,7 +19,7 @@ void main() {
   group('the version of the project', () {
     late Directory root;
     setUp(() => root = Directory.systemTemp.createTempSync('spec-version-'));
-    tearDown(() => root.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(root));
 
     void spec(String name, String versao) =>
         File('${root.path}/docs/specs/$name')

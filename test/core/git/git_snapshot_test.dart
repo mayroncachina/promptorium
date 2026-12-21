@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/git_service.dart';
 
 import 'git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-084 R2, R3, R4, R8: the restore point of a turn and the git steps
 /// of the undo, always in temporary repositories.
@@ -22,7 +23,7 @@ void main() {
     git = GitService(repo);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   File f(String p) => File('$repo/$p');
 

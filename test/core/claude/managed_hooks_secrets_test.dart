@@ -8,6 +8,7 @@ import 'package:promptorium/core/secrets/secret_rules.dart';
 import '../git/git_test_utils.dart';
 import '../secrets/fake_secrets.dart';
 import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-085 R1, R16: the Vigia de segredos branch of the app's hook.
 void main() {
@@ -40,7 +41,7 @@ void main() {
     await prepare();
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// Runs the hook for a Bash [command] in [cwd]; returns its stdout.
   Future<String> run(String command, {String? cwd}) async {

@@ -17,6 +17,7 @@ import 'spec_action_lock_test.dart'
     show FakeDesigner, desktop, editorOf, key, pumpSpecs, specPath, startDesign;
 import 'spec_file_test.dart' show sample;
 import 'specs_screen_test.dart' show focusedIn, settleIo, tabTo;
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -28,7 +29,7 @@ void main() {
     File(specPath(tmp)).writeAsStringSync(sample);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   FakeDesigner make(ref) => designer = FakeDesigner(ref);
 

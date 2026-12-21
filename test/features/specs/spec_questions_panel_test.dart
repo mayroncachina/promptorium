@@ -17,6 +17,7 @@ import 'spec_file_test.dart' as file_test show oldFormatSpec;
 import 'spec_action_lock_test.dart'
     show FakeDesigner, editorOf, key, pumpSpecs, specPath;
 import 'specs_screen_test.dart' show settleIo;
+import '../../helpers/temp_dir.dart';
 
 /// Alternatives of the Claude held until the test completes them.
 class FakeQuestionOptions extends SpecQuestionOptions {
@@ -111,7 +112,7 @@ void main() {
     File(specPath(tmp)).writeAsStringSync(questionsSpec);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   String disk() => File(specPath(tmp)).readAsStringSync();
 

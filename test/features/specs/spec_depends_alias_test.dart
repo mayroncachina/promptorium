@@ -8,6 +8,7 @@ import 'package:promptorium/features/specs/specs_screen.dart'
 
 import 'spec_action_lock_test.dart';
 import 'specs_screen_test.dart' show settleIo;
+import '../../helpers/temp_dir.dart';
 
 String spec(String head) =>
     '---\nid: SPEC-002\nstatus: aprovada\ndesign: dispensado\n$head---\n\n'
@@ -108,7 +109,7 @@ void main() {
       File(specPath(tmp)).writeAsStringSync(spec('depende: [SPEC-001]\n'));
     });
 
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     testWidgets('R2: the notice, "Trocar agora" changes the editor without '
         'saving, and saving writes depende-de', (tester) async {

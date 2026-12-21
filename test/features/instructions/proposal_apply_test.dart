@@ -7,6 +7,7 @@ import 'package:promptorium/core/providers/instructions_files.dart';
 import 'package:promptorium/core/providers/workspace_assets.dart';
 import 'package:promptorium/features/instructions/interview_data.dart';
 import 'package:promptorium/features/instructions/proposal_apply.dart';
+import '../../helpers/temp_dir.dart';
 
 const agents =
     '# vitrine\n\n'
@@ -209,7 +210,7 @@ void main() {
   group('applyInstructionProposal (R19, R21)', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('proposal-'));
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     test('writes only the accepted trechos; a conflict is not written, and '
         '"Desfazer" puts the files back', () async {
@@ -332,7 +333,7 @@ void main() {
   group('readCommitTarget (R21)', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('target-'));
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     test('on the base: no warning', () async {
       final root = await repo(tmp);

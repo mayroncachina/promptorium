@@ -6,6 +6,7 @@ import 'package:promptorium/core/git/git_service.dart';
 import 'package:promptorium/core/git/repo_setup.dart';
 
 import 'git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// Real git with a fixed identity and no signing (independent of the
 /// machine's global config).
@@ -29,7 +30,7 @@ void main() {
   final setup = RepoSetup(run: gitRun);
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('promptorium-setup-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Directory folderWithFile(String name) {
     final dir = Directory('${tmp.path}/$name')..createSync();

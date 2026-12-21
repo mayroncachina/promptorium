@@ -11,6 +11,7 @@ import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/specs/prototype/prototype_thumbnails.dart';
 
 import 'fake_body_host.dart';
+import '../../helpers/temp_dir.dart';
 
 /// 1×1 PNG.
 const png1x1 = [
@@ -75,7 +76,7 @@ void main() {
     repo = '${tmp.path}/repo';
     Directory(repo).createSync();
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   void touch(String rel, [String content = 'x']) => File('$repo/$rel')
     ..parent.createSync(recursive: true)

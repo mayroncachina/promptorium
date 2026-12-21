@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/features/ideas/idea_import.dart';
+import '../../helpers/temp_dir.dart';
 
 /// A `pdfinfo` / `pdftotext` stand-in: [pages] is what each page prints.
 class FakePoppler {
@@ -46,7 +47,7 @@ void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('idea-import-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   File write(String name, Object content) {
     final f = File('${tmp.path}/$name');

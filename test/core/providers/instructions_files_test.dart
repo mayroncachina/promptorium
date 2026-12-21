@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:promptorium/core/providers/instructions_files.dart';
 import 'package:promptorium/core/providers/workspace_assets.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-113 T1: the import of the `CLAUDE.md` (R1, R9), the safe write of
 /// the two files (R5) and the size against the Codex limit (R11).
@@ -16,7 +17,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('instructions-files-');
     root = tmp.path;
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   String path(String name) => '$root/$name';
   void write(String name, String text) =>

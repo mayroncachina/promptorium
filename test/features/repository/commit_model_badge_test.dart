@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 
 import '../../core/git/git_test_utils.dart';
 import 'fake_gh.dart';
+import '../../helpers/temp_dir.dart';
 
 class _Settings extends AppSettingsController {
   @override
@@ -52,7 +54,7 @@ void main() {
     calls = [];
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test(
     'commitOriginsOf lê várias origens numa chamada, na ordem pedida',
@@ -70,7 +72,12 @@ void main() {
         repo,
         run: (exe, args) {
           calls.add(args);
-          return Process.run(exe, args);
+          return Process.run(
+            exe,
+            args,
+            stdoutEncoding: utf8,
+            stderrEncoding: utf8,
+          );
         },
       );
       final got = await git.commitOriginsOf([c, a, b]);
@@ -129,7 +136,12 @@ void main() {
               root,
               run: (exe, args) {
                 calls.add(args);
-                return Process.run(exe, args);
+                return Process.run(
+                  exe,
+                  args,
+                  stdoutEncoding: utf8,
+                  stderrEncoding: utf8,
+                );
               },
             ),
           ),

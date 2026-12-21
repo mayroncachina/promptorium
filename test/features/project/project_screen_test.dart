@@ -37,6 +37,7 @@ import 'environment_check_test.dart' show FakeProbe;
 import '../../ui/preferences_test.dart' show unmount;
 import '../sessions/session_test_utils.dart' show FakeCli;
 import 'spec_auto_planner_test.dart' show answerFor;
+import '../../helpers/temp_dir.dart';
 
 const vision = VisionPlan(
   name: 'Receitas da família',
@@ -1051,7 +1052,7 @@ void main() {
     setUp(() {
       tmp = Directory.systemTemp.createTempSync('promptorium-queue-');
     });
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     testWidgets('R5: the option comes on; off, the creation works as before '
         'and no spec is planned', (tester) async {

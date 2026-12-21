@@ -21,6 +21,7 @@ import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
 import '../tasks/task_rules_test.dart' show resultLine;
+import '../../helpers/temp_dir.dart';
 
 /// `gh` simulated for "Trazer PR"; git runs for real.
 class FakePrGh {
@@ -193,7 +194,7 @@ void main() {
     await gitIn(repo, ['push', '-q', 'origin', 'main']);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// Publishes a PR on the remote: a branch [head] (unless [fork]) and
   /// `refs/pull/<n>/head`, with one commit changing `pr.txt`.

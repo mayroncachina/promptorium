@@ -10,6 +10,7 @@ import 'package:promptorium/core/secrets/secret_rules.dart';
 import '../git/git_test_utils.dart';
 import '../secrets/fake_secrets.dart';
 import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-118 R7, D9: the hook "Níveis de permissão" answers in the order
 /// HUMAN ONLY → Vigia de segredos → `allow` for AUTO, and `allow` only in
@@ -44,7 +45,7 @@ void main() {
     hooks = ManagedHooks(runBase: '${tmp.path}/run');
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// The hook's answer to [tool] with [input]; null = no answer (ASK).
   Future<Map<String, dynamic>?> run(

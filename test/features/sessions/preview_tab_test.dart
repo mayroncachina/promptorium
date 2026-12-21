@@ -16,6 +16,7 @@ import 'package:promptorium/features/sessions/widgets/preview_tab.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
 
 import '../../core/dev/dev_server_test.dart' show FakeProcInfo, FakeProcess;
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-051 R2, R3, R4, R5: the server control of the header and the
 /// Preview tab.
@@ -43,7 +44,7 @@ void main() {
     sent = [];
     ssOut = '';
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   DevServerRegistry registry() => DevServerRegistry(
     runDir: '${tmp.path}/run',

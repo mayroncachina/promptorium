@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/claude/claude_args.dart';
 import 'package:promptorium/core/codex/codex_cli.dart';
+import 'package:promptorium/core/fs/user_home.dart' show samePath;
 import 'package:promptorium/core/git/worktree_roots.dart';
 import 'package:promptorium/core/providers/provider_availability.dart';
 import 'package:promptorium/core/providers/provider_preferences.dart';
@@ -109,13 +110,18 @@ void main() {
       '(never the whole .git) and empty in the project root', () async {
     await gitIn(root, ['worktree', 'add', '-q', '${tmp.path}/w1', '-b', 'w1']);
     final roots = worktreeWritableRoots('${tmp.path}/w1');
-    expect(roots, [
+    final want = [
       '$root/.git/worktrees/w1',
       '$root/.git/objects',
       '$root/.git/refs',
       '$root/.git/logs',
-    ]);
-    expect(roots, isNot(contains('$root/.git')));
+    ];
+    // Same folders; on Windows git answers long names and backslashes.
+    expect(roots, hasLength(want.length));
+    for (var i = 0; i < want.length; i++) {
+      expect(samePath(roots[i], want[i]), isTrue, reason: roots[i]);
+    }
+    expect(roots.any((r) => samePath(r, '$root/.git')), isFalse);
     expect(worktreeWritableRoots(root), isEmpty);
   });
 

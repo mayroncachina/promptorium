@@ -17,6 +17,7 @@ import '../../core/codex/fake_codex.dart';
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import 'session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-048 R2 / R8: the marking variables reach only the agent sessions,
 /// and only with `git: marcar-commits-de-agente` on.
@@ -31,7 +32,7 @@ void main() {
     hooks = AgentGitHooks('${tmp.path}/git-hooks');
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<void> markOn(bool on) => ProjectConfig.save(
     repo,

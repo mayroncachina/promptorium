@@ -8,6 +8,7 @@ import 'package:promptorium/data/providers.dart';
 
 import '../../features/sessions/session_test_utils.dart';
 import '../../helpers/test_db.dart';
+import '../../helpers/temp_dir.dart';
 
 const usageText = '''
 You are currently using your subscription to power your Claude Code usage
@@ -85,7 +86,7 @@ void main() {
     setUp(
       () => tmp = Directory.systemTemp.createTempSync('promptorium-usage-'),
     );
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     /// Fake `claude`: an executable shell script.
     String fakeClaude(String body) {

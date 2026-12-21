@@ -8,6 +8,7 @@ import 'package:promptorium/features/sessions/session_manager.dart';
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import 'session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// DT-23: the agent's budget (`agent_settings`) and `maxTurns` (frontmatter)
 /// become `--max-budget-usd` / `--max-turns`, also on `--resume`.
@@ -15,7 +16,7 @@ void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('promptorium-limits-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   List<String> valueOf(List<String> args, String flag) {
     final i = args.indexOf(flag);

@@ -7,6 +7,7 @@ import 'package:promptorium/core/process/platform_process.dart'
     show platformShell;
 
 import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   group('rules', () {
@@ -73,7 +74,7 @@ void main() {
       tmp = Directory.systemTemp.createTempSync('promptorium-hooks-');
       hooks = ManagedHooks(runBase: '${tmp.path}/run');
     });
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     Future<String> runHook(Map<String, Object?> event) async {
       final p = await Process.start(python3!.first, [

@@ -10,6 +10,7 @@ import 'package:promptorium/core/git/git_service.dart';
 import 'git_test_utils.dart';
 
 import 'package:promptorium/core/fs/user_home.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -21,7 +22,7 @@ void main() {
     repo = await createRepo(tmp);
     git = GitService(repo, worktreesBase: '${tmp.path}/worktrees');
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('show and mergeBase (SPEC-082 R7)', () async {
     final head = (await git.headSha())!;

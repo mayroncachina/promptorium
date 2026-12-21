@@ -23,6 +23,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 import 'package:promptorium/ui/theme/tokens.dart';
 
 import '../../helpers/test_db.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-048 R1, R6, R7: the Git group of Configuração do projeto, the ⓘ
 /// tooltip and the confirmation of turning the marking on.
@@ -57,7 +58,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('promptorium-config-view-');
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<void> insertWorkspace(WidgetTester tester) async {
     final db = memoryDatabase();

@@ -15,6 +15,7 @@ import 'package:promptorium/features/sessions/session_manager.dart';
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import 'session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 String init({
   String model = 'claude-sonnet-5-5',
@@ -68,7 +69,7 @@ void main() {
     ]);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test(
     'SPEC-121 R1, D2, D3: one record per start, linked to the run event, '

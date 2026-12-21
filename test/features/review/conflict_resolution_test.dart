@@ -22,6 +22,7 @@ import '../board/orchestrator/orchestrator_fixture.dart' show rateLimitLine;
 import '../board/spec_runner_test.dart' as steps_test show resultLine;
 import '../sessions/session_test_utils.dart';
 import 'review_service_test.dart' show FakeCommands;
+import '../../helpers/temp_dir.dart';
 
 const _spec = '''---
 id: SPEC-001
@@ -259,7 +260,7 @@ index 1111111..2222222 100644
       repo = await createRepo(tmp);
     });
 
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     StepGate gate() => StepGate(git: GitService(repo), shell: runShell);
 
@@ -344,7 +345,7 @@ index 1111111..2222222 100644
       await gitIn(repo, ['commit', '-q', '-m', 'spec']);
     });
 
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     Future<Env> setUpEnv({String config = ''}) async {
       final cli = FakeCli();

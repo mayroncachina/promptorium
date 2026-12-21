@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:promptorium/core/system/worktree_launcher.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/critique/knowledge_base.dart';
@@ -170,7 +171,10 @@ void main() {
       find.byKey(const ValueKey('knowledge-open-docs/arquitetura/camadas.md')),
     );
     await tester.pumpAndSettle();
-    expect(_opened.single.last, '$_root/docs/arquitetura/camadas.md');
+    expect(
+      p.normalize(_opened.single.last),
+      p.normalize('$_root/docs/arquitetura/camadas.md'),
+    );
   });
 
   testWidgets('sem a pasta: "Criar docs/arquitetura/" grava o README', (

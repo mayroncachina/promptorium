@@ -12,6 +12,7 @@ import 'package:promptorium/features/vibe/vibe_numbers.dart';
 
 import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
+import '../../helpers/temp_dir.dart';
 
 /// The VIBE as a spec (SPEC-069 R3, R12).
 void main() {
@@ -183,7 +184,7 @@ void main() {
       await gitIn(wt, ['add', '.']);
       await gitIn(wt, ['commit', '-q', '-m', 'VIBE-001: pedido']);
     });
-    tearDown(() => tmp.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tmp));
 
     test('moves the file and its references to the next free number', () async {
       final w = await db

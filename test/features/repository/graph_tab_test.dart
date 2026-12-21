@@ -31,6 +31,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 import '../../core/git/git_test_utils.dart';
 import 'commit_log_test.dart' show buildHistory, commitIn;
 import 'fake_gh.dart';
+import '../../helpers/temp_dir.dart';
 
 class _Settings extends AppSettingsController {
   @override
@@ -106,7 +107,7 @@ void main() {
     gh = FakeGh();
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   RepositoryInfo info() =>
       RepositoryInfo(path: repo, defaultBranch: 'main', remote: 'origin');

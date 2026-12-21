@@ -8,6 +8,7 @@ import 'package:promptorium/features/board/test_count.dart';
 import 'package:promptorium/features/project/project_config.dart';
 
 import '../../core/git/git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -22,7 +23,7 @@ void main() {
     start = (await git.headSha())!;
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Future<GateReport> gate(
     ProjectConfig config, {

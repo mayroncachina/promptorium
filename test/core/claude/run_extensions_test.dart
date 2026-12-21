@@ -14,6 +14,7 @@ import '../../features/prompt/prompt_test_utils.dart';
 import '../../features/sessions/session_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../git/git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// `system/init` of CLI 2.1.308 (trimmed): one user plugin, three
 /// built-in, a plugin MCP server, two of the user and a claude.ai one.
@@ -53,7 +54,7 @@ void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('promptorium-ext-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('settings JSON: enabledPlugins false and deniedMcpServers; empty when '
       'nothing is off', () {

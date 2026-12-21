@@ -5,6 +5,7 @@ import 'package:promptorium/core/git/agent_trailer.dart';
 import 'package:promptorium/core/git/git_service.dart';
 
 import 'git_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   late Directory tmp;
@@ -17,7 +18,7 @@ void main() {
     git = GitService(repo, worktreesBase: '${tmp.path}/wt');
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// Commit with a fixed committer date and optional trailer.
   Future<void> commit(String msg, DateTime at, {String? trailer}) async {

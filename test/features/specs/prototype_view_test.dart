@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers/platform_tools.dart';
 import 'package:promptorium/core/process/process_runner.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/specs/prototype/prototype_delete.dart';
@@ -29,6 +30,7 @@ import '../sessions/session_test_utils.dart';
 import 'prototype_files_test.dart' show spec;
 import 'prototype_thumbnails_test.dart' show FakeBrowser;
 import 'specs_screen_test.dart' show QuietWorkspaceWatcher, settleIo;
+import '../../helpers/temp_dir.dart';
 
 /// Fake browser that also records `xdg-open`.
 class Runner extends FakeBrowser {
@@ -68,10 +70,9 @@ void main() {
     agentWait = (_) async {};
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
-  String specFile() =>
-      File('${tmp.path}/specs/SPEC-022-prototipo.md').readAsStringSync();
+  String specFile() => readTextSync('${tmp.path}/specs/SPEC-022-prototipo.md');
 
   Future<ProviderContainer> pump(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1440, 900);

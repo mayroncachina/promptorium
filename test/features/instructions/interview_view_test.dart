@@ -18,6 +18,7 @@ import '../../ui/preferences_test.dart' show unmount;
 import '../board/canvas_fixture.dart' show loadAppFonts;
 import '../sessions/session_test_utils.dart' show FakeCli;
 import 'instructions_view_test.dart' show settle, waitFor;
+import '../../helpers/temp_dir.dart';
 
 InterviewQuestion q(
   String id,
@@ -118,7 +119,7 @@ void main() {
     File('${tmp.path}/AGENTS.md').writeAsStringSync('# vitrine\n');
     cli = FakeCli();
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Finder key(String k) => find.byKey(ValueKey(k));
 

@@ -19,6 +19,7 @@ import 'package:promptorium/ui/theme/app_theme.dart';
 
 import 'fake_gh.dart';
 import 'hygiene_fixture.dart';
+import '../../helpers/temp_dir.dart';
 
 class _Settings extends AppSettingsController {
   _Settings(this.initial);
@@ -97,7 +98,7 @@ void main() {
     );
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Finder key(String k) => find.byKey(ValueKey(k));
 

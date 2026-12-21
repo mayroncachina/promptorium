@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers/temp_dir.dart';
 import 'package:promptorium/core/claude/claude_args.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/debt_links_repo.dart';
@@ -414,7 +415,7 @@ status: aprovada
 
     tearDown(() {
       c.dispose();
-      tmp.deleteSync(recursive: true);
+      deleteTempDir(tmp);
     });
 
     Future<Map<String, StepStatus>> states() async {

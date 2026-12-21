@@ -12,6 +12,7 @@ import 'package:promptorium/core/git/issue_host.dart';
 
 import '../../core/git/fake_glab.dart';
 import '../../core/git/fake_issues.dart';
+import '../../helpers/temp_dir.dart';
 
 void main() {
   test(
@@ -190,7 +191,7 @@ void main() {
         'main',
       ], workingDirectory: root.path);
     });
-    tearDown(() => root.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(root));
 
     Future<void> remote(String name, String url) => Process.run('git', [
       'remote',
@@ -305,7 +306,7 @@ void main() {
         'main',
       ], workingDirectory: root.path);
     });
-    tearDown(() => root.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(root));
 
     Future<void> remote(String url) => Process.run('git', [
       'remote',

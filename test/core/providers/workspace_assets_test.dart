@@ -6,6 +6,7 @@ import 'package:promptorium/core/providers/workspace_assets.dart';
 import 'package:promptorium/features/context/context_sources.dart';
 import 'package:promptorium/features/context/context_tracker.dart';
 import 'package:path/path.dart' as p;
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-104 T2: the instruction files of a project, the generated
 /// `AGENTS.md` (hash + marker) and "duas fontes" (R3, R4, R5), and the
@@ -18,7 +19,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('workspace-assets-');
     root = tmp.path;
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   void write(String rel, String text) {
     final f = File('$root/$rel');

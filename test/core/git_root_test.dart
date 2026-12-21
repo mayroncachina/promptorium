@@ -1,17 +1,19 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/git_root.dart';
 import 'package:path/path.dart' as p;
+import '../helpers/temp_dir.dart';
 
 Future<ProcessResult> realRun(String exe, List<String> args) =>
-    Process.run(exe, args);
+    Process.run(exe, args, stdoutEncoding: utf8, stderrEncoding: utf8);
 
 void main() {
   late Directory tmp;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('promptorium-git-'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('resolves the repository root from a subfolder (real git)', () async {
     final init = await Process.run('git', ['init', '-q', tmp.path]);

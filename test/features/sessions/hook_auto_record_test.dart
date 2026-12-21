@@ -14,6 +14,7 @@ import '../../core/git/git_test_utils.dart';
 import '../../core/secrets/fake_secrets.dart';
 import '../../helpers/test_db.dart';
 import 'session_test_utils.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-126 R11 (decisão final): o AUTO liberado pelo hook de níveis do
 /// Claude Code entra no registro da sessão, mascarado e uma vez por ação;
@@ -27,7 +28,7 @@ void main() {
     repo = await createRepo(tmp);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('as linhas "auto" do hook vão para o registro da sessão', () async {
     final hooks = ManagedHooks(runBase: '${tmp.path}/run');

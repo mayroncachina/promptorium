@@ -5,6 +5,7 @@ import 'package:promptorium/core/git/agent_trailer.dart';
 
 import 'git_test_utils.dart';
 import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 /// Runs git in [dir] with [env] added (an agent session's environment).
 Future<ProcessResult> gitEnv(
@@ -52,7 +53,7 @@ void main() {
     repo = await createRepo(tmp);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   Map<String, String> envOf(String model, String origin, {String? session}) =>
       hooks.environment(

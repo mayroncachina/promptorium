@@ -20,6 +20,7 @@ import '../prompt/prompt_test_utils.dart' show SilentConversationManager;
 import '../sessions/session_test_utils.dart';
 import 'spec_file_test.dart' show sample;
 import 'specs_screen_test.dart' show QuietWorkspaceWatcher, settleIo;
+import '../../helpers/temp_dir.dart';
 
 /// Specs or Prompt, following the navigation (as the app shell does: each
 /// visit mounts the screen again).
@@ -43,7 +44,7 @@ void main() {
     file().writeAsStringSync(sample);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// Specs screen with SPEC-002 synced; [draft] pre-fills the unsaved text
   /// left in the editor (R9).

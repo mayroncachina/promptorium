@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers/platform_tools.dart';
 import 'package:promptorium/core/git/gh_cli.dart';
 import 'package:promptorium/core/git/gh_issues.dart';
 import 'package:promptorium/data/providers.dart';
@@ -294,8 +295,7 @@ void main() {
       return spec;
     }
 
-    String file() =>
-        File('${root.path}/specs/SPEC-024-carrinho.md').readAsStringSync();
+    String file() => readTextSync('${root.path}/specs/SPEC-024-carrinho.md');
 
     Finder key(String k) => find.byKey(ValueKey(k));
 

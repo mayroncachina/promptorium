@@ -8,6 +8,7 @@ import 'package:promptorium/core/secrets/secret_rules.dart';
 import '../git/git_test_utils.dart';
 import '../secrets/fake_secrets.dart';
 import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-103 R2, R11: the same script decides the same for equivalent
 /// Claude Code and Codex events, and answers in each one's format.
@@ -33,7 +34,7 @@ void main() {
     );
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// Runs the script as [provider] would; returns (exit, stdout, stderr).
   Future<(int, String, String)> run(

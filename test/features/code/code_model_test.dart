@@ -11,6 +11,7 @@ import '../../core/git/git_test_utils.dart';
 import '../../helpers/test_db.dart';
 import '../sessions/session_test_utils.dart';
 import '../tasks/task_rules_test.dart' show resultLine;
+import '../../helpers/temp_dir.dart';
 
 /// Makes sure the next stat differs from the one the tab saw.
 void touch(String path, String text) {
@@ -29,7 +30,7 @@ void main() {
     repo = await createRepo(tmp);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   ({ProviderContainer c, FakeCli cli}) container() {
     final cli = FakeCli();

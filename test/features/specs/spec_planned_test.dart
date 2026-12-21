@@ -9,6 +9,7 @@ import 'package:promptorium/ui/theme/tokens.dart';
 import 'spec_action_lock_test.dart';
 import 'spec_file_test.dart' show sample;
 import 'specs_screen_test.dart' show settleIo;
+import '../../helpers/temp_dir.dart';
 
 /// SPEC-062: "Planejar de novo" stays in the bar and "Planejada" shows in
 /// the header and in the list.
@@ -22,7 +23,7 @@ void main() {
     File(specPath(tmp)).writeAsStringSync(sample);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   FakeDesigner make(Ref ref) => designer = FakeDesigner(ref);
 

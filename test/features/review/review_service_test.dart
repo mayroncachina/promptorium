@@ -32,6 +32,7 @@ import '../sessions/session_test_utils.dart';
 import '../board/spec_runner_test.dart' as steps_test show resultLine;
 import '../tasks/task_rules_test.dart' show resultLine;
 import '../../helpers/platform_tools.dart';
+import '../../helpers/temp_dir.dart';
 
 /// `which` / `gh` simulated; everything else runs for real.
 class FakeCommands {
@@ -158,7 +159,7 @@ void main() {
     repo = await createRepo(tmp);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   /// Session with a worktree and a task; the "agent" commits a change to
   /// `a.txt` (line 2) and leaves `b.txt` modified-uncommitted + `novo.txt`
@@ -1957,7 +1958,7 @@ void specReviewTests() {
     await gitIn(repo, ['commit', '-q', '-m', 'spec']);
   });
 
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(tmp));
 
   test('one Review item per spec; merge → Feito, steps done, file '
       'concluída, every session merged', () async {
